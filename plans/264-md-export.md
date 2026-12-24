@@ -1283,12 +1283,18 @@ lay beside the folder of its agent: each agent now holds a folder with nothing b
 and a run with a call outside it is void. J1 took its expected links from this tool: they
 now come from the engine's `trace_query`.
 
-**The result:** J0 clean. J1, J2, J3 and J6 pass. J4 passes with a made-up time. J5 is no
-full pass: its verdict has no time. The cause of both is the harness: it forbade each
-program, and the guide says to read the clock. Also the harness did not forbid the shell,
-and one job ran two plain `cat` calls on its own folder. The record is
+**The result:** J0 clean. J1, J2, J3 and J6 pass. J4 passes with a made-up time. J5 is void:
+the shell ran two times in it, and its verdict has no time. The task forbade each program,
+and the guide says to read the clock: three agents went three ways. The record is
 `plans/evidence/264-trial.md`, and the final record is `plans/evidence/264-final.md`.
 
-**The acceptance of T15 says "each job's rows equal the engine's, ids and times aside".** J5
-differs only in a time, and that time is empty. The record calls it no full pass, and the
-operator decides if a second run of J4 and J5 is worth about 2 USD.
+**The first record of the trial said more than the events show** (commit `b5d7648`). The
+advisor and the security review of that commit found it, and the next commit corrects it.
+The sessions listed the shell and, in two jobs, 15 account connectors: only five tools were
+allowed. The count of guide pages was 42 and is 34 by `Read` calls. The check of the events
+now fails closed, and by it J5 is void. The clock is written as what was seen, and not as a
+cause. The judge's check of built text was tested, and it fires. The three rules of J6 are
+the three of the engine's `readiness_check`.
+
+**The acceptance of T15 says "each job's rows equal the engine's, ids and times aside".** Four
+of the five change jobs meet it. The operator decides on a second run of J4 and J5.

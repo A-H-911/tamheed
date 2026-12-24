@@ -1,7 +1,13 @@
 """Plan 264, T15: read the events of one run. Usage: python trial_events.py <trial-root> <job>
 
-It prints what the session held at its start, each path that a tool call named outside the work
-folder (such a run is void), how the run ended, and its cost.
+It prints what the session listed at its start, how the run ended, its cost, and a verdict on
+the folder boundary. The check fails closed. A run is VOID when one of these is true:
+
+- a tool that is not one of the five file tools ran (a call that the session refused is no run)
+- a file tool got an input key that this script does not know
+- a path, a pattern or a glob of a file tool names a place outside the work folder
+
+The boundary is checked after the run. Nothing enforces it during the run.
 """
 import json
 import os
@@ -12,38 +18,64 @@ root, job = Path(sys.argv[1]), sys.argv[2]
 work = os.path.normcase(os.path.realpath(root / "run" / job / "work"))
 events = [json.loads(line) for line in (root / "keys" / job / "events.jsonl").read_text(encoding="utf-8").splitlines()
           if line.strip()]
+PLACES = {"file_path", "path", "pattern", "glob"}  # each of these can name a place
+KNOWN = {
+    "Read": {"file_path", "offset", "limit", "pages"},
+    "Glob": {"pattern", "path"},
+    "Grep": {"pattern", "path", "glob", "type", "output_mode", "-i", "-n", "-o", "-A", "-B", "-C", "context",
+             "head_limit", "offset", "multiline"},
+    "Edit": {"file_path", "old_string", "new_string", "replace_all"},
+    "Write": {"file_path", "content"},
+}
 
 
 def outside(value: str) -> bool:
     if ".." in value.replace("\\", "/").split("/"):
         return True
     place = os.path.normcase(os.path.realpath(os.path.join(work, value.split("*")[0])))
-    return os.path.commonpath([work, place]) != work if place[:1] == work[:1] else True
+    return place[:1] != work[:1] or os.path.commonpath([work, place]) != work
 
 
-calls, escapes = {}, []
+def parts(kind: str):
+    for event in events:
+        message = event.get("message")
+        for part in (message.get("content") if isinstance(message, dict) else None) or []:
+            if isinstance(part, dict) and part.get("type") == kind:
+                yield part
+
+
+def refused(result: dict) -> bool:
+    body = result.get("content")
+    text = body if isinstance(body, str) else " ".join(x.get("text", "") for x in body or [] if isinstance(x, dict))
+    return bool(result.get("is_error")) and text.startswith("Permission to use")
+
+
+results = {part.get("tool_use_id"): part for part in parts("tool_result")}
+calls, void, refusals = {}, [], 0
+for part in parts("tool_use"):
+    name, given = part["name"], part.get("input") or {}
+    calls[name] = calls.get(name, 0) + 1
+    if name not in KNOWN:
+        if refused(results.get(part["id"], {})):
+            refusals += 1
+        else:
+            void.append(f"{name} ran")
+        continue
+    void += [f"{name} got the unknown key {key}" for key in given if key not in KNOWN[name]]
+    for key in PLACES & set(given):
+        # the pattern of Grep is a pattern of text, and it names no place
+        if isinstance(given[key], str) and not (name == "Grep" and key == "pattern") and outside(given[key]):
+            void.append(f"{name} named a place outside in {key}")
+
 for event in events:
     if event.get("type") == "system" and event.get("subtype") == "init":
-        print("init: tools", sorted(event.get("tools", [])))
-        print("init: mcp servers", [s.get("name") for s in event.get("mcp_servers", [])],
-              "| plugins", [p.get("name") for p in event.get("plugins", [])],
-              "| model", event.get("model"), "| skills", len(event.get("skills", [])),
-              "| agents", len(event.get("agents", [])))
-    message = event.get("message")
-    if isinstance(message, str):
-        print("event with a text message:", event.get("type"), event.get("subtype"), message[:160])
-    for part in (message.get("content") if isinstance(message, dict) else None) or []:
-        if isinstance(part, dict) and part.get("type") == "tool_use":
-            calls[part["name"]] = calls.get(part["name"], 0) + 1
-            for key in ("file_path", "path", "pattern", "notebook_path"):
-                value = (part.get("input") or {}).get(key)
-                if isinstance(value, str) and key != "pattern" and outside(value):
-                    escapes.append((part["name"], key))
-                elif isinstance(value, str) and key == "pattern" and part["name"] == "Glob" and outside(value):
-                    escapes.append((part["name"], key))
+        tools = event.get("tools", [])
+        print("listed at the start:", len(tools), "tools,", len([t for t in tools if t.startswith("mcp__")]),
+              "of them of MCP servers |", len(event.get("mcp_servers", [])), "servers |",
+              len(event.get("plugins", [])), "plugins | shell:", [t for t in tools if t in ("Bash", "PowerShell")],
+              "| 'tamheed' in the event:", json.dumps(event).lower().count("tamheed"), "| model", event.get("model"))
     if event.get("type") == "result":
         print("result:", event.get("subtype"), "| turns", event.get("num_turns"), "| cost usd",
               event.get("total_cost_usd"), "| denials", len(event.get("permission_denials") or []))
-print("tool calls:", calls)
-print("VOID: calls that named a place outside the work folder:" if escapes else "no call named a place outside the work folder",
-      escapes or "")
+print("tool calls:", calls, "| refused by the session:", refusals)
+print("VOID:" if void else "the boundary held: each call that ran was a file tool inside the work folder", void or "")
