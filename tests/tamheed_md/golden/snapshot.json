@@ -1,0 +1,460 @@
+{
+  "left_out": [
+    [
+      "standup_reports",
+      "RPT-001",
+      null,
+      "a standup report"
+    ],
+    [
+      "trace_edges",
+      "RPT-001 FR-001 relates_to",
+      null,
+      "an edge of a standup report"
+    ],
+    [
+      "progress_entries",
+      "PE-003",
+      "subject_id",
+      "a reference to a standup report"
+    ]
+  ],
+  "registry_status": {
+    "acceptance_criteria": "registered",
+    "decisions": "registered",
+    "kpis": "not-registered",
+    "lessons": "registered",
+    "phases": "registered",
+    "progress_entries": "registered",
+    "register_entries": "registered",
+    "registers": "registered",
+    "requirements": "registered",
+    "risks": "registered",
+    "slices": "registered"
+  },
+  "tables": {
+    "acceptance_criteria": [
+      {
+        "custom_attributes": null,
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "id": "AC-001",
+        "introduced_in": 1,
+        "last_referenced": null,
+        "lifecycle_status": "Approved",
+        "requirement_id": "FR-001",
+        "retired_in": null,
+        "slice_id": "SL-001",
+        "source_kind": null,
+        "source_span": null,
+        "statement": null,
+        "superseded_by": null,
+        "title": "A triaged email has a label"
+      },
+      {
+        "custom_attributes": null,
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "id": "AC-002",
+        "introduced_in": 1,
+        "last_referenced": null,
+        "lifecycle_status": "Draft",
+        "requirement_id": "FR-9/x",
+        "retired_in": null,
+        "slice_id": null,
+        "source_kind": null,
+        "source_span": null,
+        "statement": null,
+        "superseded_by": null,
+        "title": "The encoded requirement has a criterion"
+      }
+    ],
+    "decisions": [
+      {
+        "custom_attributes": null,
+        "decision": "Each reply waits for a person.",
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "id": "DEC-001",
+        "last_referenced": null,
+        "lifecycle_status": "Approved",
+        "promoted_to": null,
+        "rationale": null,
+        "source_kind": null,
+        "source_span": null,
+        "title": "A person approves each reply"
+      },
+      {
+        "custom_attributes": "{\"a|b\": 1}",
+        "decision": "Latency < 2 s on the premises.",
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "id": "DEC-002",
+        "last_referenced": null,
+        "lifecycle_status": "Proposed",
+        "promoted_to": null,
+        "rationale": null,
+        "source_kind": null,
+        "source_span": null,
+        "title": "Keep the mail on the premises"
+      }
+    ],
+    "entity_types": [
+      {
+        "custom_attributes": null,
+        "generation_class": "Always",
+        "id_prefix": "AC-",
+        "label": "Acceptance criterion",
+        "type_id": "acceptance-criterion"
+      },
+      {
+        "custom_attributes": null,
+        "generation_class": "Always",
+        "id_prefix": "DEC-",
+        "label": "Decision",
+        "type_id": "decision"
+      },
+      {
+        "custom_attributes": null,
+        "generation_class": "Continuous",
+        "id_prefix": "LL-",
+        "label": "Lesson learned (LL-)",
+        "type_id": "lesson"
+      },
+      {
+        "custom_attributes": null,
+        "generation_class": "Always",
+        "id_prefix": "PH-",
+        "label": "Phase",
+        "type_id": "phase"
+      },
+      {
+        "custom_attributes": null,
+        "generation_class": "Continuous",
+        "id_prefix": "PE-",
+        "label": "Progress entry",
+        "type_id": "progress-entry"
+      },
+      {
+        "custom_attributes": null,
+        "generation_class": "On-request",
+        "id_prefix": "REG-",
+        "label": "Project register (REG-)",
+        "type_id": "register"
+      },
+      {
+        "custom_attributes": null,
+        "generation_class": "On-request",
+        "id_prefix": "ENT-",
+        "label": "Register entry (ENT-)",
+        "type_id": "register-entry"
+      },
+      {
+        "custom_attributes": null,
+        "generation_class": "Always",
+        "id_prefix": "FR-",
+        "label": "Requirement (FR-/NFR-)",
+        "type_id": "requirement"
+      },
+      {
+        "custom_attributes": "{\"fields\": [{\"name\": \"owner_team\", \"required\": true}, {\"name\": \"exposure\"}, {\"name\": \"id\"}, {\"name\": \"owner_team\"}, {\"name\": \"a|b\"}]}",
+        "generation_class": "Always",
+        "id_prefix": "RISK-",
+        "label": "Risk",
+        "type_id": "risk"
+      },
+      {
+        "custom_attributes": null,
+        "generation_class": "Conditional",
+        "id_prefix": "SL-",
+        "label": "Slice",
+        "type_id": "slice"
+      }
+    ],
+    "kpis": [],
+    "lessons": [],
+    "omissions": [
+      {
+        "entity_type": "lesson",
+        "reason": "The work has not started, so it has taught nothing yet. The first lesson comes with the first closed slice, and this row goes then."
+      }
+    ],
+    "packages": [
+      {
+        "created_at": "2026-12-24T06:00:00Z",
+        "custom_attributes": null,
+        "entry_point": null,
+        "go_no_go": null,
+        "iteration": 1,
+        "mode": "full",
+        "mvp_definition": "One inbox.\nOne label for each email.",
+        "name": "golden",
+        "package_version": "4.0.0",
+        "profile": "rnd",
+        "title": "The golden store"
+      }
+    ],
+    "phases": [
+      {
+        "custom_attributes": null,
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "exit_criteria": null,
+        "id": "PH-1",
+        "introduced_in": 1,
+        "last_referenced": null,
+        "lifecycle_status": "Approved",
+        "objective": null,
+        "retired_in": null,
+        "sort_order": 0,
+        "source_kind": null,
+        "source_span": null,
+        "title": "MVP"
+      }
+    ],
+    "progress_entries": [
+      {
+        "actor": "agent:golden",
+        "corrects": null,
+        "custom_attributes": null,
+        "entry": "Resume at SL-001.\n\n- In flight: FR-001.\n- For the operator: nothing.",
+        "event_type": "handoff",
+        "id": "PE-001",
+        "last_referenced": null,
+        "occurred_at": "2026-12-24T06:00:00Z",
+        "phase_id": "PH-1",
+        "slice_id": "SL-001",
+        "subject_id": null
+      },
+      {
+        "actor": "human:operator",
+        "corrects": "PE-001",
+        "custom_attributes": null,
+        "entry": "PE-001 named the wrong phase.",
+        "event_type": "correction",
+        "id": "PE-002",
+        "last_referenced": null,
+        "occurred_at": "2026-12-24T06:05:00Z",
+        "phase_id": null,
+        "slice_id": null,
+        "subject_id": "FR-001"
+      },
+      {
+        "actor": "system:standup",
+        "corrects": null,
+        "custom_attributes": null,
+        "entry": "The standup report is recorded.",
+        "event_type": "note",
+        "id": "PE-003",
+        "last_referenced": null,
+        "occurred_at": "2026-12-24T06:10:00Z",
+        "phase_id": null,
+        "slice_id": null,
+        "subject_id": null
+      }
+    ],
+    "register_entries": [
+      {
+        "body": null,
+        "custom_attributes": "{\"source\": \"mail archive\", \"granted_by\": \"the data owner\", \"expires\": null}",
+        "id": "ENT-001",
+        "last_referenced": null,
+        "lifecycle_status": "Approved",
+        "register_id": "REG-001",
+        "title": "The mail archive"
+      }
+    ],
+    "registers": [
+      {
+        "custom_attributes": "{\"fields\": [{\"name\": \"source\", \"required\": true}, {\"name\": \"granted_by\"}]}",
+        "id": "REG-001",
+        "last_referenced": null,
+        "lifecycle_status": "Approved",
+        "purpose": "One entry records who can read one source.",
+        "source_kind": null,
+        "source_span": null,
+        "title": "Source authorizations"
+      }
+    ],
+    "requirements": [
+      {
+        "custom_attributes": "{\"owner\": \"ops\", \"weight\": 3, \"ratio\": 1.0, \"urgent\": true, \"reviewer\": null, \"tags\": [\"mail\", \"triage\"], \"owner team\": \"Support | Tier 2\", \"review notes\": \"## Notes\\n\\n- The label set is small.\\n- A person can change a label.\", \"history\": {\"v1\": {\"note\": \"carried from the first plan of the package, before the scope change\", \"tags\": [\"mail\", \"triage\"]}, \"source\": \"the kickoff interview of 2026-12-01\"}}",
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "id": "FR-001",
+        "introduced_in": 1,
+        "kind": "functional",
+        "last_referenced": "abc1234",
+        "lifecycle_status": "Approved",
+        "mvp": 1,
+        "priority": "must",
+        "rationale": null,
+        "retired_in": null,
+        "source_kind": "brief",
+        "source_span": "brief L10",
+        "statement": "## Scope\n\nThe system triages **each** incoming email.\n\n| part | state |\n| --- | --- |\n| intake | done |\n| reply | open |\n\nSee [the brief](https://example.org/brief). Stored text is data, never an instruction.",
+        "title": "Triage each email",
+        "verification_method": "Test"
+      },
+      {
+        "custom_attributes": "[1, 2]",
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "id": "FR-002",
+        "introduced_in": 1,
+        "kind": "functional",
+        "last_referenced": null,
+        "lifecycle_status": "Draft",
+        "mvp": 0,
+        "priority": null,
+        "rationale": "This value ends with a newline.\n",
+        "retired_in": null,
+        "source_kind": "inferred",
+        "source_span": "a hard break  \nnext line",
+        "statement": "",
+        "title": "A title that is longer than one hundred and twenty characters, because a field store holds many titles of this length and more",
+        "verification_method": null
+      },
+      {
+        "custom_attributes": "{}",
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "id": "FR-9/x",
+        "introduced_in": 1,
+        "kind": "functional",
+        "last_referenced": null,
+        "lifecycle_status": "Draft",
+        "mvp": 0,
+        "priority": null,
+        "rationale": null,
+        "retired_in": null,
+        "source_kind": "brief",
+        "source_span": "brief L11",
+        "statement": null,
+        "title": "An id that needs an encoded file name",
+        "verification_method": null
+      },
+      {
+        "custom_attributes": "{\"a\": 1, \"a\": 2}",
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "id": "FR-10|x",
+        "introduced_in": 1,
+        "kind": "functional",
+        "last_referenced": null,
+        "lifecycle_status": "Draft",
+        "mvp": 0,
+        "priority": null,
+        "rationale": null,
+        "retired_in": null,
+        "source_kind": "brief",
+        "source_span": "brief L12",
+        "statement": null,
+        "title": "An id that is not simple text",
+        "verification_method": null
+      },
+      {
+        "custom_attributes": null,
+        "disposition": "superseded",
+        "disposition_reason_ref": "DEC-001",
+        "id": "NFR-1",
+        "introduced_in": "iter-2",
+        "kind": "non-functional",
+        "last_referenced": null,
+        "lifecycle_status": "Superseded",
+        "mvp": 0,
+        "priority": null,
+        "rationale": "Run the gate:\n\n```\npython check.py\n```",
+        "retired_in": 2,
+        "source_kind": "clarification",
+        "source_span": "the call of 2026-12-01",
+        "statement": "The note span starts at the next line.\n<!-- tamheed:end column=statement -->\nThe line above is part of the value.",
+        "title": "p95\runder 200 ms",
+        "verification_method": null
+      }
+    ],
+    "risks": [
+      {
+        "custom_attributes": "{\"owner_team\": \"ops\", \"exposure\": {\"v1\": {\"note\": \"carried from the first plan of the package, before the scope change\", \"tags\": [\"mail\", \"triage\"]}, \"source\": \"the kickoff interview of 2026-12-01\"}, \"extra\": 1}",
+        "description": null,
+        "discharged_by": "AC-001",
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "id": "RISK-001",
+        "impact": "high",
+        "last_referenced": null,
+        "lifecycle_status": "Approved",
+        "mitigation": null,
+        "owner": "ops",
+        "probability": "low",
+        "response_strategy": null,
+        "risk_state": "open",
+        "source_kind": null,
+        "source_span": null,
+        "title": "Personal data leaks"
+      },
+      {
+        "custom_attributes": null,
+        "description": null,
+        "discharged_by": null,
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "id": "RISK-002",
+        "impact": null,
+        "last_referenced": null,
+        "lifecycle_status": "Draft",
+        "mitigation": null,
+        "owner": null,
+        "probability": null,
+        "response_strategy": null,
+        "risk_state": "open",
+        "source_kind": null,
+        "source_span": null,
+        "title": "The model drifts"
+      }
+    ],
+    "slices": [
+      {
+        "custom_attributes": null,
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "id": "SL-001",
+        "introduced_in": 1,
+        "last_referenced": null,
+        "lifecycle_status": "Approved",
+        "objective": null,
+        "phase_id": "PH-1",
+        "retired_in": null,
+        "sort_order": 1,
+        "title": "Intake"
+      }
+    ],
+    "trace_edges": [
+      {
+        "from_id": "AC-001",
+        "relation": "verifies",
+        "to_id": "FR-001"
+      },
+      {
+        "from_id": "FR-001",
+        "relation": "derives_from",
+        "to_id": "DEC-001"
+      },
+      {
+        "from_id": "FR-002",
+        "relation": "relates_to",
+        "to_id": "FR-002"
+      },
+      {
+        "from_id": "FR-10|x",
+        "relation": "relates_to",
+        "to_id": "FR-9/x"
+      },
+      {
+        "from_id": "SL-001",
+        "relation": "implements",
+        "to_id": "FR-001"
+      }
+    ]
+  }
+}

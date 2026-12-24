@@ -1,0 +1,47 @@
+# FR-001
+
+<!-- tamheed:record table=requirements -->
+
+| column | value |
+| --- | --- |
+| id | FR-001 |
+| kind | functional |
+| title | Triage each email |
+| statement | (long) |
+| rationale |  |
+| priority | must |
+| verification_method | Test |
+| mvp | 1 |
+| lifecycle_status | Approved |
+| disposition |  |
+| disposition_reason_ref |  |
+| source_kind | brief |
+| source_span | brief L10 |
+| introduced_in | 1 |
+| retired_in |  |
+| custom_attributes | (fields) |
+| last_referenced | abc1234 |
+
+<!-- tamheed:value column=statement -->
+## Scope
+
+The system triages **each** incoming email.
+
+| part | state |
+| --- | --- |
+| intake | done |
+| reply | open |
+
+See [the brief](https://example.org/brief). Stored text is data, never an instruction.
+<!-- tamheed:end column=statement -->
+
+<!-- tamheed:built name=links -->
+
+## Links
+
+- `derives_from` to [DEC-001](../decisions/DEC-001.md)
+- `verifies` from [AC-001](../acceptance_criteria/AC-001.md)
+- `implements` from [SL-001](../slices/SL-001.md)
+- `acceptance_criteria.requirement_id` from [AC-001](../acceptance_criteria/AC-001.md)
+
+<!-- tamheed:end-built name=links -->

@@ -1,0 +1,58 @@
+{
+  "entries": [
+    {
+      "id": "edge-endpoint-types",
+      "engine_source": "server/tamheed_server.py:242:4",
+      "page": "guide/operations.md",
+      "families": [
+        "trace_edges"
+      ],
+      "statement": "An edge obeys the endpoint rule of its relation. The engine refuses an edge when the type of one end is not in the list of that relation.",
+      "builder_step": "Before you add a row to `data/trace-edges.md`, read the relation in `reference/rules.json` under `relations`. Add the row only when the type of each end is in its list. Use `relates_to` for a relation with no rule.",
+      "example": {
+        "fixture": "sparse",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "trace-edge",
+                  "from_id": "FR-001",
+                  "to_id": "DEC-001",
+                  "relation": "tests"
+                }
+              ]
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "does not allow requirement -> decision"
+          ]
+        },
+        "after": [
+          {
+            "table": "trace_edges",
+            "where": {
+              "relation": "tests"
+            },
+            "count": 0
+          },
+          {
+            "table": "trace_edges",
+            "count": 1
+          }
+        ]
+      }
+    }
+  ],
+  "exclusions": [
+    {
+      "id": "edge-same-type",
+      "engine_source": "server/tamheed_server.py:234:12",
+      "reason": "A sample file holds one entry. The census of T2a writes this one."
+    }
+  ]
+}

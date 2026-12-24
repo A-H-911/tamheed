@@ -1,0 +1,572 @@
+# The Markdown export format
+
+This file is the contract of the `tamheed_md` tool (plan 264). Every module and every test
+follows it. Where a golden file under `tests/tamheed_md/golden/` and this file differ, this
+file is right and the golden file has a fault.
+
+The builder's page, `guide_static/format.md`, tells the same grammar to a person who works
+in an exported folder. This file adds the types, the function signatures and the refusals.
+
+## 1. The exported folder
+
+```
+<out>/index.md
+<out>/guide/      format.md  families/<table>.md  operations.md  gates.md  readiness.md
+                  builders.md  workflows.md  method.md  not-in-this-export.md  coverage.md
+<out>/data/       package.md  registry.md  omissions.md  trace-edges.md
+                  <table>/<name>.md     the record of one entity
+                  <table>.md            the family table, built text
+<out>/reference/  schema.sql  rules.json  manifest.json
+<out>/.gitattributes
+```
+
+A path in this file is relative to `<out>` and uses `/`.
+
+## 2. Bytes and lines
+
+| Rule | Text |
+|---|---|
+| Encoding | UTF-8 with no byte order mark. |
+| Line end | One newline character (U+000A). Each file ends with one newline. |
+| Line | A line ends at a newline only. A reader splits text on the newline character and never calls `str.splitlines`. |
+| Carriage return | A writer never writes one. A reader removes each one before it reads lines. |
+| Refused bytes | A reader refuses a file that is not UTF-8, and a file that starts with a byte order mark. |
+| Clock | No file holds the time of the export. Two exports of one store are equal byte for byte. |
+| `.gitattributes` | The file holds one line: `* text eol=lf`. |
+
+## 3. Characters
+
+| Name | Definition |
+|---|---|
+| Control character | A character that the pattern `CONTROL` of `tamheed_md/__init__.py` matches: U+0000 to U+0008, U+000B to U+001F, U+0080 to U+009F, U+2028, U+2029, and U+D800 to U+DFFF. Tab, newline and U+007F are not control characters. |
+| Marker text | The text `<!-- tamheed:`. Every hidden line of the format starts with it. |
+| Plain text | Text that holds no control character and no marker text. Only plain text is written as raw lines. |
+| Simple text | Text for which `is_simple` of `tamheed_md/__init__.py` is true. A cell holds simple text as it is. |
+
+Simple text obeys all of these rules:
+
+1. It has 1 to 120 characters.
+2. It holds no newline, no tab and no control character.
+3. It holds none of these six characters: `|`, a backtick, `<`, `[`, `]`, `\`.
+4. It does not start with a space (U+0020) and does not end with one.
+5. It is not one of the four tokens: `""`, `(long)`, `(fenced)`, `(fields)`.
+
+## 4. Names and links
+
+`file_name(text)` gives the one name of a text. A character of `A-Z`, `a-z`, `0-9`, `.`,
+`_` or `-` stays. Each other character becomes `%XX` for each byte of its UTF-8 form, with
+capital hexadecimal digits. Then a `.` at the end of the name becomes `%2E`.
+`name_text(name)` gives the text back and refuses a name that `file_name` does not write.
+
+| Item | Rule |
+|---|---|
+| Entity file | `data/<table>/<file_name(id)>.md` |
+| Path length | A path of more than 200 characters is refused. |
+| Letter case | Two entity files of one table whose names are equal when letter case is ignored are refused. |
+| Link | `[<text>](<target>)`. It is a standard relative Markdown link. The format has no wikilink. |
+| Link text | The id when the id is simple text. If not, the file name of the id. |
+| Link target | The relative path from the file that holds the link. `link_target` writes each `%` of a file name as `%25`. |
+
+The target of a link to the entity `FR-001` of the table `requirements`:
+
+| The link is in | Target |
+|---|---|
+| An entity file | `../requirements/FR-001.md` |
+| A file directly under `data/` | `requirements/FR-001.md` |
+| `index.md` | `data/requirements/FR-001.md` |
+
+A reader takes the id of a link from its target. It takes the last part of the path and
+removes `.md`. Then `target_name` and `name_text` give the id. The folder of the target
+must be the `target` table of the reference. For a reference to `entity_index` and for the
+end of an edge, the folder must be a family table. The text of the link must be the text
+that this section gives. The reader refuses a link that breaks one of these rules. It does
+not look for the file: `validate` does that.
+
+`render` refuses a path that is too long and a clash of letter case with `ValueError`. The
+message names the ids.
+
+## 5. The record
+
+A record is one row of a table. It has four parts, in this order:
+
+1. The marker line `<!-- tamheed:record table=<table> -->`.
+2. The column table.
+3. The value blocks of the column table, in column order.
+4. When a cell is `(fields)`: the field table, then the value blocks of the field table in
+   row order.
+
+One empty line separates two parts. A reader accepts any count of empty lines between two
+parts. A line that is not empty and belongs to no part is refused.
+
+### 5.1 The column table
+
+```
+| column | value |
+| --- | --- |
+| id | FR-001 |
+| title | Triage email |
+| statement | (long) |
+| rationale |  |
+```
+
+It has one row for each column of the table, in the order of `rules["columns"][<table>]`.
+A writer writes a row as `| <name> | <cell> |`, so an empty cell gives `| <name> |  |`.
+A reader removes the spaces (U+0020) around a cell, and accepts any delimiter row that
+GFM accepts.
+
+### 5.2 The cell of a column
+
+The first row that matches gives the one written form of a value.
+
+| # | Value | Cell | Block |
+|---|---|---|---|
+| 1 | null | empty | none |
+| 2 | The empty text | `""` | none |
+| 3 | An integer in an `INTEGER` column | Its digits, with `-` before a negative one | none |
+| 4 | A value that is not null, in a reference column | A link (section 4) | none |
+| 5 | The text of `custom_attributes`, when `fields_of` gives its fields | `(fields)` | The field table (5.5) |
+| 6 | Simple text | The text | none |
+| 7 | Other plain text | `(long)` | A marked block (5.3) |
+| 8 | Text with marker text and no control character | `(fenced)` | A fenced block with a `text` fence (5.4) |
+| 9 | Text with a control character | `(fenced)` | A fenced block with a `json` fence (5.4) |
+
+More rules for the table above:
+
+- Row 3 writes an integer as Python's `str` writes it: `0`, `7`, `-12`.
+- Text in an `INTEGER` column follows rows 6 to 9. Text of the shape `[+-]?[0-9]+` is never
+  simple there, so rows 7 to 9 write it. SQLite keeps text in such a column, and one row of
+  a field store holds some.
+- A reference column is a column that `rules["references"]` lists. `mdrender` writes its
+  cell and `mdparse` reads it. The codec has no part in rows 4 and 5.
+- A reader of an `INTEGER` column reads a cell of the shape `-?(0|[1-9][0-9]*)` as an
+  integer. It refuses each other cell of the shape `[+-]?[0-9]+`.
+- A value that is not null, text or an integer has no form. `source.read` refuses the store.
+  The engine's `entity_upsert` accepts a float in an `INTEGER` column, so such a store can
+  exist.
+
+### 5.3 The marked block
+
+```
+<!-- tamheed:value column=statement -->
+The system triages **each** incoming email.
+
+- It reads the subject.
+- It reads the sender.
+<!-- tamheed:end column=statement -->
+```
+
+The value is the lines between the two marker lines, joined by a newline. No line is added
+and no line is removed. A value that ends with a newline shows one empty line before the
+end marker. A viewer shows the value as formatted Markdown, and the marker lines are HTML
+comments that a viewer hides.
+
+The value of a field names the field in place of the column: `field=<file_name(key)>`.
+
+### 5.4 The fenced block
+
+````
+<!-- tamheed:value column=statement -->
+```text
+A line of the value.
+<!-- tamheed:end column=statement -->
+```
+<!-- tamheed:end column=statement -->
+````
+
+| Part | Rule |
+|---|---|
+| Opening fence | `n` backticks, then `text` or `json`. |
+| `n` | One more than the longest run of backticks in the body, and 3 at least. |
+| Body of a `text` fence | The lines of the value, as in a marked block. |
+| Body of a `json` fence, for the text of a column | One line: the JSON text of the value, which is a JSON string. |
+| Body of a `json` fence, for the value of a field | The JSON text of the value with `indent=2`. |
+| Closing fence | A line of `n` backticks and nothing more. |
+
+A reader of a fenced block finds the closing fence first. The line after the closing fence
+must be the end marker. So a line of the body that looks like an end marker is part of the
+value.
+
+### 5.5 Custom fields
+
+`fields_of(text)` of `tamheed_md/__init__.py` decides. It gives the fields when the text
+obeys all of these rules:
+
+1. It is a JSON object by the engine's rule: each key one time, each number finite.
+2. It nests 64 levels at most.
+3. It holds no integer of more than 1000 digits.
+4. Each key of the object is simple text.
+
+For each other text it gives `None`. Then the text is plain text of the column, and rows 6
+to 9 of section 5.2 apply.
+
+A `Row` holds the fields in their normal form, `fields_text(fields)`: the text that
+`json.dumps(fields, ensure_ascii=False)` gives. So the stored spacing and the stored
+escapes are not part of the record. The type and the order of the keys are. `1`, `true` and
+`1.0` are three values.
+
+```
+| custom field | value |
+| --- | --- |
+| owner | "ops" |
+| weight | 3 |
+| notes | (long) |
+| history | (fenced) |
+```
+
+The field table has one row for each key, in stored order. The key cell is the key. An
+object with no key gives a table with no row.
+
+The first row that matches gives the one written form of a value of a field.
+
+| # | Value | Cell | Block |
+|---|---|---|---|
+| 1 | A value whose JSON text has 120 characters at most. For a string: the string holds no newline. | The JSON text | none |
+| 2 | Another string that is plain text | `(long)` | A marked block (5.3) |
+| 3 | Each other value | `(fenced)` | A fenced block with a `json` fence (5.4) |
+
+The JSON text of a value is the text that `json.dumps(value, ensure_ascii=False)` gives.
+When that text holds a control character, the JSON text is the text that
+`json.dumps(value)` gives. In a cell, each `|` of the JSON text is written as `\u007c`. The
+count of 120 characters applies to the cell. A number that is not finite has no JSON text:
+`encode_attr` refuses it, and `decode_attr` refuses `NaN` and `Infinity`.
+
+### 5.6 One written form
+
+`decode` gives a value only when `encode` of that value gives the same `Written` back.
+`decode_attr` and `encode_attr` obey the same law. So a reader refuses each of these:
+
+- A marked block that holds simple text, or no line.
+- A fenced block that holds plain text.
+- A fence that is too short or too long.
+- An integer with a `+` or with a zero before its first digit.
+- A JSON text with other spacing or other escapes than section 5.5 gives.
+
+`mdparse` also refuses each of these:
+
+- A `(long)` or `(fenced)` cell with no block.
+- A block with no such cell.
+- Two blocks for one cell.
+- A block that is out of order.
+- A field table with one key in two rows.
+- A field table whose fields `fields_of` does not give back from their normal form.
+
+`mdparse` names one line for each refusal:
+
+| Refusal | Line |
+|---|---|
+| A cell: a link, an integer, a token with no block, a column that is unknown or out of order | The row of the cell. |
+| A block: the codec refuses it, it has no cell, it is the second one, it is out of order, it has no end marker | The first marker line of the block. |
+| A field table with no `(fields)` cell | The header row of the field table. |
+| A key in two rows | The second row. |
+| A record of another table | The marker line of the record. |
+| A heading, a byte order mark | Line 1. |
+| A line that belongs to no part | That line. |
+
+## 6. The files under `data/`
+
+One empty line separates two parts of a file. A reader accepts any count of empty lines
+there.
+
+| File | Parts |
+|---|---|
+| `<table>/<name>.md` | The line `# <name>`. One record. The built block `links`. |
+| `package.md` | The line `# Package`. The record of the one row of `packages`. |
+| `registry.md` | The line `# Registry`. One record for each row of `entity_types`. |
+| `omissions.md` | The line `# Omissions`. One record for each row of `omissions`. |
+| `trace-edges.md` | The line `# Trace edges`. The edge table. |
+| `<table>.md` | The line `# <table>`. The built block `table`. |
+
+More rules for the table above:
+
+- `<name>` is `file_name(id)`. A reader refuses an entity file whose `id` cell gives
+  another name, and a record whose table is not the folder of the file.
+- Every exported table has its file, with no row too. Then `registry.md` and `omissions.md`
+  hold the heading line only, and a family has an empty family table and no entity file.
+- The column `entity_type` of `omissions` is not a reference column.
+
+The edge table has one row for each edge. Each end is a link, and the reader takes the id
+from the target of the link. The relation is simple text.
+
+```
+| from_id | to_id | relation |
+| --- | --- | --- |
+| [FR-001](requirements/FR-001.md) | [DEC-001](decisions/DEC-001.md) | derives_from |
+```
+
+## 7. Built text
+
+A built block is text that a rule builds from the records. The record wins over built text.
+The blocks have four names: `links`, `table`, `statistics` and `start-here`.
+
+```
+<!-- tamheed:built name=links -->
+
+(the content)
+
+<!-- tamheed:end-built name=links -->
+```
+
+A writer puts one empty line after the first marker and one before the last. A built block
+never sits in a value block.
+
+### 7.1 `links`, in an entity file
+
+```
+## Links
+
+- `derives_from` to [DEC-001](../decisions/DEC-001.md)
+- `implements` from [SL-001](../slices/SL-001.md)
+- `acceptance_criteria.requirement_id` from [AC-001](../acceptance_criteria/AC-001.md)
+```
+
+The list has three groups, in this order:
+
+1. Each edge whose `from_id` is this entity, in the order of `trace-edges.md`. The line is
+   `` - `<relation>` to <link to to_id> ``.
+2. Each edge whose `to_id` is this entity, in the same order. The line is
+   `` - `<relation>` from <link to from_id> ``.
+3. Each row that names this entity in a reference column. The references come in the order
+   of `rules["references"]`, and only those with `in_links` true. The rows of one reference
+   come in id order. The line is `` - `<table>.<column>` from <link to the row> ``.
+
+When the three groups are empty, the line `No links.` replaces the list. The columns of the
+journal have `in_links` false, as in the engine's `trace_query`: one phase can have
+hundreds of journal rows.
+
+### 7.2 `table`, in a family table
+
+```
+| id | title | statement | lifecycle_status | custom_attributes | owner |
+| --- | --- | --- | --- | --- | --- |
+| [FR-001](requirements/FR-001.md) | Triage email | [(long)](requirements/FR-001.md) | Approved | [(fields)](requirements/FR-001.md) | "ops" |
+```
+
+The table has one column for each column of the family, in schema order, and then one for
+each declared field. It has one row for each record, in id order.
+
+| Cell | Rule |
+|---|---|
+| The `id` column | A link to the entity file. |
+| A reference column | The link of section 4, or empty for null. |
+| A cell of the record that has no block | The same cell. |
+| A cell of the record that has a block or a field table | The token as the text of a link to the entity file: `[(long)](<target>)`. |
+| A declared field that the record holds | The cell of the field, by the two rules above. |
+| A declared field that the record does not hold | empty |
+
+A family declares fields in `custom_attributes.fields` of its row in `registry.md`. A
+register declares the fields of its entries in the same key of its own record. For the
+table `register_entries`, the names of the family come first. Then the names of each
+register come, in id order. A name has a column when it obeys all of these rules:
+
+1. It is a string, and it is simple text.
+2. It is not the name of a column of the table.
+3. It has no column yet.
+
+When `registry_status` of the family is `not-registered`, the line
+`Not registered in this store.` and one empty line come before the table.
+
+### 7.3 `statistics` and `start-here`, in `index.md`
+
+```
+| table | rows | registered |
+| --- | --- | --- |
+| [requirements](data/requirements.md) | 12 | yes |
+| [registry](data/registry.md) | 39 |  |
+| [omissions](data/omissions.md) | 1 |  |
+| [trace-edges](data/trace-edges.md) | 30 |  |
+```
+
+`statistics` has one row for each family of `rules["families"]`, in that order. The last
+cell is `yes` or `no`. Then it has the three last rows of the example, each with an empty
+last cell.
+
+```
+- The package: [package](data/package.md)
+- The kickoff prompt: [PRT-001](data/prompts/PRT-001.md)
+- The latest handoff: [PE-042](data/progress_entries/PE-042.md)
+```
+
+`start-here` has the first line each time. It has the second line when `entry_point` of the
+package names a row of `prompts`. It has the third line when a row of `progress_entries`
+has the event type `handoff`: the last such row in id order.
+
+### 7.4 The rebuild rule
+
+Built text does not change by itself. After a write to a record, the writer rebuilds each
+block that the write changes:
+
+| Write | Blocks to rebuild |
+|---|---|
+| A new entity | Its `links` block. Its row in the family table. The row count in `statistics`. |
+| A changed value | The row in the family table. |
+| A changed reference | The row in the family table. The `links` block of the old target and of the new one. |
+| A new edge or a removed edge | The `links` block of the two ends. The row count of `trace-edges`. |
+| A new handoff, or a changed `entry_point` | `start-here`. |
+
+## 8. Order
+
+| Rows | Order |
+|---|---|
+| The rows of a family | The engine's id order: `in_id_order` of `tamheed_md/__init__.py`. |
+| The rows of `entity_types` and `omissions` | The primary key, as text. |
+| The edges | `from_id`, then `to_id`, then `relation`, each as text. |
+
+Text order is the order of the code points, which is the order of Python's `sorted`.
+
+The id order sorts by three keys:
+
+1. The text up to the first `-`.
+2. The first number after it, as a number.
+3. The whole id, as text.
+
+SQLite does the sort, with the expression `ID_ORDER_SQL`. A test holds that expression
+equal to the engine's own. A reader never sorts ids with `int`. Python reads `1_0` and
+digits outside ASCII as numbers, and SQLite does not.
+
+## 9. What the export leaves out
+
+The export holds 43 of the 44 stored tables. `Snapshot.tables` has one key for each of the
+43, with an empty list for a table with no row.
+
+| Left out | In `Snapshot.tables` | `LeftOut` |
+|---|---|---|
+| Each row of `standup_reports` | The table has no key. | `("standup_reports", <id>, None, "a standup report")` |
+| An edge with a standup report at one end | The edge is absent. | `("trace_edges", "<from_id> <to_id> <relation>", None, "an edge of a standup report")` |
+| A reference column that names a standup report | The value is null. | `(<table>, <id of the row>, <column>, "a reference to a standup report")` |
+
+A standup report is a row of `standup_reports`, found by its id in that table and never by
+the letters of the id. The row of the family in `registry.md` stays.
+
+## 10. The files under `reference/`
+
+| File | Bytes |
+|---|---|
+| `schema.sql` | `facts.schema_sql()`, with one newline at the end. |
+| `rules.json` | `json.dumps(facts.rules(), ensure_ascii=False, indent=2, sort_keys=True)`, with one newline at the end. |
+| `manifest.json` | The same call on the manifest. `export` writes it last. |
+
+`rules()` has exactly these keys. `mdrender` and `mdparse` read the first three, and no
+other fact about the engine.
+
+| Key | Shape |
+|---|---|
+| `columns` | `{<table>: [{"name", "type", "notnull", "pk", "default"}]}` for each exported table, in schema order. `type` is `TEXT` or `INTEGER`. |
+| `families` | `[{"type", "table", "label", "prefix", "class"}]`: the exported families, in the order of the engine's `BASELINE_ENTITY_TYPES`. |
+| `references` | `[{"table", "column", "target", "in_links"}]`, sorted by table and then column. One item for each foreign key of a family table whose parent is `entity_index` or a family table. `target` is that parent. `in_links` is false for the columns of `progress_entries`. |
+| `id_patterns` | `{<table>: [<GLOB pattern>]}` |
+| `allowed_values` | `{<table>: {<column>: [<value>]}}`, from the `CHECK ... IN` sets. |
+| `relations` | `{<relation>: {"from": [<type>], "to": [<type>]}}`. The value is `"SAME_TYPE"` for `supersedes` and `"ANY"` for `relates_to`. |
+| `event_types` | The sorted event types of the journal. |
+| `server_only_events` | `{<event type>: <the tool that writes it>}` |
+| `plugin_skills` | The sorted names that the column `plugin_skill` accepts. |
+| `plain_words` | The word list of the plain-English rule, with each set as a sorted list. |
+| `versions` | `{"tool": TOOL_VERSION, "engine": <plugin version>, "schema": <migration head>}` |
+
+The manifest has exactly these keys:
+
+| Key | Shape |
+|---|---|
+| `versions` | The same object as in `rules.json`. |
+| `package` | The name of the package. |
+| `counts` | `{<table>: <count of exported rows>}` for the 43 tables. |
+| `left_out` | `[{"table", "key", "column", "reason"}]`, in the order of `Snapshot.left_out`. |
+
+## 11. The shared types
+
+`tamheed_md/__init__.py` defines them. No other module defines a type of the same name.
+
+| Name | Definition |
+|---|---|
+| `Row` | `dict[str, None \| str \| int]`: column name to value, in schema order. `custom_attributes` holds the normal form of section 5.5. |
+| `Tables` | `dict[str, list[Row]]`: table name to rows, in the order of section 8. |
+| `LeftOut` | A named tuple: `table`, `key`, `column` (or `None`), `reason`. |
+| `Snapshot` | A named tuple: `tables: Tables`, `left_out: list[LeftOut]`, `registry_status: dict[str, str]`. The last one maps each family table to `registered` or `not-registered`. |
+| `Written` | A named tuple: `form` (`inline`, `marked` or `fenced`) and `text`. |
+| `Files` | `dict[str, bytes]`: a path to the bytes of the file. |
+| `Census` | `dict[str, dict]`: the stem of a census file to its content, `{"entries": [...], "exclusions": [...]}`. |
+
+The `text` of a `Written`:
+
+| `form` | `text` |
+|---|---|
+| `inline` | The cell. |
+| `marked` | The lines between the two marker lines, joined by a newline. |
+| `fenced` | The opening fence, the body and the closing fence, joined by a newline. |
+
+Two rows are equal when Python's `==` says so and each pair of values has one type. A row
+never holds `True`, `False` or a float, so `==` on two rows from this tool is enough.
+
+## 12. The modules
+
+Each module imports the shared code with `from tamheed_md import ...`. A test puts the
+repository root on `sys.path` first. A module that needs the engine calls `use_engine()`
+and then imports `store` or `tamheed_server`. The modules `codec`, `mdparse` and `mdrender`
+never import the engine: they read `rules` only.
+
+| Module | Signatures |
+|---|---|
+| `codec` | `encode(value: None \| str \| int, sql_type: str) -> Written` |
+| | `decode(w: Written, sql_type: str) -> None \| str \| int` |
+| | `encode_attr(value: object) -> Written` |
+| | `decode_attr(w: Written) -> object` |
+| | `class Malformed(ValueError)`, made as `Malformed(reason)`, with the attribute `reason` |
+| `facts` | `schema_sql() -> str` |
+| | `rules() -> dict` |
+| `source` | `read(package_dir) -> Snapshot` |
+| | `class WrongShape(Exception)`, made as `WrongShape(reason)` |
+| | `class Moved(Exception)`, made as `Moved(file)` |
+| `mdparse` | `parse(out_dir) -> Tables` |
+| | `built(out_dir) -> Files` |
+| | `class Malformed(ValueError)`, made as `Malformed(file, line, reason)`, with those three attributes |
+| `mdrender` | `render(snapshot: Snapshot, rules: dict) -> Files` |
+| `export` | `PagesFor = Callable[[Snapshot], Files]` |
+| | `export_data(package_dir, out_dir, pages_for: PagesFor \| None = None) -> None` |
+| | `init(out_dir, name, title, profile, pages_for: PagesFor \| None = None) -> Snapshot` |
+| `validate` | `validate(out_dir, package_dir, pages_for: PagesFor \| None = None) -> Report` |
+| | `validate_snapshot(out_dir, snapshot: Snapshot, pages_for: PagesFor \| None = None) -> Report` |
+| | `Report`, with `code`: 0 clean, 1 differences, 2 error |
+| `guide` | `load_census() -> Census` |
+| | `pages(snapshot: Snapshot, rules: dict, census: Census) -> Files` |
+| `product` | `pages_for(snapshot: Snapshot) -> Files` |
+
+More rules for the table above:
+
+- `encode` covers rows 1 to 3 and 6 to 9 of section 5.2. It raises `Malformed` for a value
+  with no form: a `bool`, a float, bytes, or an integer in a `TEXT` column.
+- `source.read` gives the rows of section 9 in the order of section 8, with
+  `custom_attributes` in its normal form. It takes no lock.
+- `mdparse.parse` reads `reference/rules.json` of the folder for the columns and the
+  references. It gives one key for each table of `rules["columns"]`. It ignores a folder
+  whose name starts with a dot.
+- `mdparse.Malformed` names the file by its path and the line by its number, from 1. When
+  the codec raises its own `Malformed`, `mdparse` raises its own. The line is then the line
+  of the cell, or the first line of the block.
+- `mdparse.built` gives the content of each built block as it is in the folder. The key is
+  `<path>#<name>`, for example `data/requirements/FR-001.md#links`. The value is the lines
+  between the two marker lines, each with its newline. It reads `index.md` too.
+- `mdrender.render` gives the files under `data/` only. It gives the bytes of each built
+  block of those files by the rules of section 7.
+
+## 13. The golden files
+
+`tests/tamheed_md/golden/` holds the pairs that the codec, the reader and the writer meet.
+T0 wrote the three codec files by hand. T0 built `export/` with a private second
+implementation and then read each file against this text. No later task reads that
+implementation, so the reader and the writer stay two separate works.
+
+| File | Content | Met by |
+|---|---|---|
+| `values.json` | `{"name", "sql_type", "value", "form", "text"}`: a value of a column and its `Written`. | `codec`, both ways |
+| `attrs.json` | `{"name", "value", "form", "text"}`: a value of a field and its `Written`. | `codec`, both ways |
+| `refused.json` | `{"name", "kind", "sql_type", "form", "text"}`: a `Written` that `decode` or `decode_attr` refuses. | `codec` |
+| `id_order.json` | Lists of ids in id order. | `tests/tamheed_md/test_shared.py` |
+| `snapshot.json` | `{"tables", "left_out", "registry_status"}`: one small store. | `mdrender`, `mdparse` |
+| `export/` | The export of `snapshot.json`: `data/` and `reference/rules.json`. That `rules.json` holds the three keys that the reader and the writer use, for 15 tables. | `mdrender` gives these bytes. `mdparse` reads them back. |
+| `malformed/cases.json` | `{"file", "as", "line", "reason"}`: a file that replaces the file `as` of `export/`. `parse` refuses it at `line`, and the reason holds the word `reason`. | `mdparse` |
+
+## 14. Two points that wait for the operator
+
+| Point | State |
+|---|---|
+| The target of a link to a file name that holds `%` | This file writes `%25`. The operator opens both forms in Obsidian (check 5 of the T0 stop). |
+| The limit of 120 characters | The plan fixes it. In one field store, 59 of 100 titles are longer, so their cell in the family table is `[(long)](...)`. The operator rules at the T0 stop. |
