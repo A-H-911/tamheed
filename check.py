@@ -49,6 +49,7 @@ SUITES = [
     "tests/test_check_lints.py",
     "tests/test_user_guide.py",
     "tests/test_ste_lint.py",
+    "tests/test_tamheed_md.py",
 ]
 
 # Lint 14 (plan 181, R26): the plain-English roster. A rostered file has zero hard findings at
@@ -97,6 +98,11 @@ _STE_SURFACES = (
     ("plans/briefs/jisr-6.8.0.md", "strict", "en", ()),
     ("plans/briefs/acmp-6.9.0.md", "strict", "en", ()),
     ("plans/briefs/jisr-6.9.0.md", "strict", "en", ()),
+    # plan 264: the Markdown export tool. Its Python and its instruction pages are read by a
+    # builder's agent (strict). Its README is for a person (flavored, placed first).
+    ("tamheed_md/README.md", "flavored", "en", ()),
+    ("tamheed_md/*.py", "strict", "en", ()),
+    ("tamheed_md/*.md", "strict", "en", ()),
 )
 _STE_PENDING: tuple[str, ...] = ()  # every wave has landed (R26: the last wave leaves it empty)
 # Never linted: the linter's own messages name rejected words; a verbatim license; the lab's

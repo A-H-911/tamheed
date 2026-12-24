@@ -485,7 +485,7 @@ tamheed/
 ## Verifying a local checkout
 
 ```bash
-python check.py        # everything CI runs: 13 suites + the lint battery, canonical form, eval fixtures
+python check.py        # everything CI runs: the suites + the lint battery, canonical form, eval fixtures
 ```
 
 ## Contributing

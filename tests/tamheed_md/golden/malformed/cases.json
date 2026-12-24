@@ -1,0 +1,239 @@
+{
+  "about": "Each file replaces the file `as` of ../export. parse refuses the folder with Malformed: file is `as`, line is `line`, and the reason holds the word `reason`.",
+  "cases": [
+    {
+      "as": "data/requirements/FR-002.md",
+      "file": "long-with-no-block.md",
+      "line": 9,
+      "reason": "block"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "block-with-no-cell.md",
+      "line": 65,
+      "reason": "block"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "two-blocks-for-one-cell.md",
+      "line": 65,
+      "reason": "block"
+    },
+    {
+      "as": "data/requirements/FR-002.md",
+      "file": "block-out-of-order.md",
+      "line": 36,
+      "reason": "order"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "links-block-after-a-value-block.md",
+      "line": 52,
+      "reason": "order"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "simple-text-in-a-block.md",
+      "line": 65,
+      "reason": "form"
+    },
+    {
+      "as": "data/requirements/NFR-1.md",
+      "file": "fence-too-long.md",
+      "line": 43,
+      "reason": "form"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "block-with-no-end.md",
+      "line": 50,
+      "reason": "end"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "block-with-no-label.md",
+      "line": 48,
+      "reason": "label"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "label-of-another-column.md",
+      "line": 50,
+      "reason": "label"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "label-with-the-encoded-key.md",
+      "line": 65,
+      "reason": "label"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "integer-with-a-zero-first.md",
+      "line": 14,
+      "reason": "form"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "unknown-column.md",
+      "line": 13,
+      "reason": "column"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "missing-column.md",
+      "line": 11,
+      "reason": "column"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "id-is-not-the-file-name.md",
+      "line": 7,
+      "reason": "name"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "record-of-another-table.md",
+      "line": 3,
+      "reason": "table"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "heading-is-not-the-name.md",
+      "line": 1,
+      "reason": "heading"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "line-in-no-part.md",
+      "line": 48,
+      "reason": "part"
+    },
+    {
+      "as": "data/acceptance_criteria/AC-001.md",
+      "file": "reference-that-is-not-a-link.md",
+      "line": 10,
+      "reason": "link"
+    },
+    {
+      "as": "data/acceptance_criteria/AC-001.md",
+      "file": "link-to-another-table.md",
+      "line": 10,
+      "reason": "link"
+    },
+    {
+      "as": "data/acceptance_criteria/AC-001.md",
+      "file": "link-with-another-text.md",
+      "line": 10,
+      "reason": "link"
+    },
+    {
+      "as": "data/acceptance_criteria/AC-001.md",
+      "file": "wikilink.md",
+      "line": 10,
+      "reason": "link"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "field-key-two-times.md",
+      "line": 29,
+      "reason": "key"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "field-that-is-not-a-number.md",
+      "line": 28,
+      "reason": "form"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "field-table-with-no-fields-cell.md",
+      "line": 25,
+      "reason": "field"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "fields-cell-with-no-field-table.md",
+      "line": 22,
+      "reason": "field"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "byte-order-mark.md",
+      "line": 1,
+      "reason": "mark"
+    },
+    {
+      "as": "data/acceptance_criteria/AC-002.md",
+      "file": "link-target-with-the-file-name-as-it-is.md",
+      "line": 10,
+      "reason": "link"
+    },
+    {
+      "as": "data/requirements/FR-002.md",
+      "file": "fenced-cell-with-a-block-that-is-no-fence.md",
+      "line": 42,
+      "reason": "form"
+    },
+    {
+      "as": "data/requirements/FR-003.md",
+      "file": "fenced-cell-with-no-block.md",
+      "line": 10,
+      "reason": "block"
+    },
+    {
+      "as": "data/requirements/FR-003.md",
+      "file": "closing-fence-with-no-end-marker.md",
+      "line": 35,
+      "reason": "end"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "columns-in-another-order.md",
+      "line": 12,
+      "reason": "column"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "field-blocks-in-another-order.md",
+      "line": 65,
+      "reason": "order"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "two-links-blocks.md",
+      "line": 48,
+      "reason": "built"
+    },
+    {
+      "as": "data/acceptance_criteria/AC-001.md",
+      "file": "left-out-reference-to-an-entity-of-the-folder.md",
+      "line": 14,
+      "reason": "link"
+    },
+    {
+      "as": "data/acceptance_criteria/AC-001.md",
+      "file": "left-out-reference-with-a-name-that-file-name-does-not-write.md",
+      "line": 14,
+      "reason": "link"
+    },
+    {
+      "as": "data/acceptance_criteria/AC-001.md",
+      "file": "left-out-reference-in-a-column-with-one-family.md",
+      "line": 10,
+      "reason": "link"
+    },
+    {
+      "as": "data/trace-edges.md",
+      "file": "two-edges-with-one-key.md",
+      "line": 6,
+      "reason": "key"
+    },
+    {
+      "as": "data/trace-edges.md",
+      "file": "edge-end-that-is-not-a-link.md",
+      "line": 5,
+      "reason": "link"
+    }
+  ]
+}

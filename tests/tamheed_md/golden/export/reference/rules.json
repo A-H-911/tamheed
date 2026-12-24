@@ -1,0 +1,1383 @@
+{
+  "columns": {
+    "acceptance_criteria": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": false,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "title",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "statement",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "requirement_id",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "slice_id",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "'Draft'",
+        "name": "lifecycle_status",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition_reason_ref",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "superseded_by",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "1",
+        "name": "introduced_in",
+        "notnull": true,
+        "pk": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "retired_in",
+        "notnull": false,
+        "pk": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "source_kind",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "source_span",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "custom_attributes",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "last_referenced",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "decisions": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": false,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "title",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "decision",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "rationale",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "lifecycle_status",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition_reason_ref",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "promoted_to",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "source_kind",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "source_span",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "custom_attributes",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "last_referenced",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "entity_types": [
+      {
+        "default": null,
+        "name": "type_id",
+        "notnull": false,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "label",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "id_prefix",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "generation_class",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "custom_attributes",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "kpis": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": false,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "title",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "measure",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "target",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "'Draft'",
+        "name": "lifecycle_status",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition_reason_ref",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "source_kind",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "source_span",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "custom_attributes",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "last_referenced",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "lessons": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": false,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "title",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "statement",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "context",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "recommendation",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "rationale",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "kind",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "category",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "impact_if_followed",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "impact_if_ignored",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "'Proposed'",
+        "name": "lifecycle_status",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "recorded_at",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "confirmed_by",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "confirmed_at",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "0",
+        "name": "pinned",
+        "notnull": true,
+        "pk": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "promoted_to",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "superseded_by",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "custom_attributes",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "last_referenced",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "omissions": [
+      {
+        "default": null,
+        "name": "entity_type",
+        "notnull": false,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "reason",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "packages": [
+      {
+        "default": null,
+        "name": "name",
+        "notnull": false,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "title",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "profile",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "mode",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "1",
+        "name": "iteration",
+        "notnull": true,
+        "pk": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "package_version",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "mvp_definition",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "entry_point",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "go_no_go",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "created_at",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "custom_attributes",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "phases": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": false,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "title",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "objective",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "exit_criteria",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "0",
+        "name": "sort_order",
+        "notnull": true,
+        "pk": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": "'Draft'",
+        "name": "lifecycle_status",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition_reason_ref",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "1",
+        "name": "introduced_in",
+        "notnull": true,
+        "pk": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "retired_in",
+        "notnull": false,
+        "pk": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "source_kind",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "source_span",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "custom_attributes",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "last_referenced",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "progress_entries": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": false,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": "'note'",
+        "name": "event_type",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "entry",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "subject_id",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "actor",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "corrects",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "phase_id",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "slice_id",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "occurred_at",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "custom_attributes",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "last_referenced",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "register_entries": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": true,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "register_id",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "title",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "body",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "'Proposed'",
+        "name": "lifecycle_status",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "custom_attributes",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "last_referenced",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "registers": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": true,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "title",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "purpose",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "'Draft'",
+        "name": "lifecycle_status",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "source_kind",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "source_span",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "custom_attributes",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "last_referenced",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "requirements": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": false,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "kind",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "title",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "statement",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "rationale",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "priority",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "verification_method",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "0",
+        "name": "mvp",
+        "notnull": true,
+        "pk": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": "'Draft'",
+        "name": "lifecycle_status",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition_reason_ref",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "source_kind",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "source_span",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "1",
+        "name": "introduced_in",
+        "notnull": true,
+        "pk": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "retired_in",
+        "notnull": false,
+        "pk": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "custom_attributes",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "last_referenced",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "risks": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": false,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "title",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "description",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "probability",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "impact",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "owner",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "response_strategy",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "mitigation",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "'open'",
+        "name": "risk_state",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "discharged_by",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "'Draft'",
+        "name": "lifecycle_status",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition_reason_ref",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "source_kind",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "source_span",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "custom_attributes",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "last_referenced",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "slices": [
+      {
+        "default": null,
+        "name": "id",
+        "notnull": false,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "title",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "phase_id",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "objective",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "0",
+        "name": "sort_order",
+        "notnull": true,
+        "pk": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": "'Draft'",
+        "name": "lifecycle_status",
+        "notnull": true,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "disposition_reason_ref",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": "1",
+        "name": "introduced_in",
+        "notnull": true,
+        "pk": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "retired_in",
+        "notnull": false,
+        "pk": false,
+        "type": "INTEGER"
+      },
+      {
+        "default": null,
+        "name": "custom_attributes",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "last_referenced",
+        "notnull": false,
+        "pk": false,
+        "type": "TEXT"
+      }
+    ],
+    "trace_edges": [
+      {
+        "default": null,
+        "name": "from_id",
+        "notnull": true,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "to_id",
+        "notnull": true,
+        "pk": true,
+        "type": "TEXT"
+      },
+      {
+        "default": null,
+        "name": "relation",
+        "notnull": true,
+        "pk": true,
+        "type": "TEXT"
+      }
+    ]
+  },
+  "families": [
+    {
+      "class": "Always",
+      "label": "Requirement (FR-/NFR-)",
+      "prefix": "FR-",
+      "table": "requirements",
+      "type": "requirement"
+    },
+    {
+      "class": "Always",
+      "label": "Decision",
+      "prefix": "DEC-",
+      "table": "decisions",
+      "type": "decision"
+    },
+    {
+      "class": "Always",
+      "label": "Risk",
+      "prefix": "RISK-",
+      "table": "risks",
+      "type": "risk"
+    },
+    {
+      "class": "Conditional",
+      "label": "KPI",
+      "prefix": "KPI-",
+      "table": "kpis",
+      "type": "kpi"
+    },
+    {
+      "class": "Always",
+      "label": "Phase",
+      "prefix": "PH-",
+      "table": "phases",
+      "type": "phase"
+    },
+    {
+      "class": "Conditional",
+      "label": "Slice",
+      "prefix": "SL-",
+      "table": "slices",
+      "type": "slice"
+    },
+    {
+      "class": "Always",
+      "label": "Acceptance criterion",
+      "prefix": "AC-",
+      "table": "acceptance_criteria",
+      "type": "acceptance-criterion"
+    },
+    {
+      "class": "Continuous",
+      "label": "Progress entry",
+      "prefix": "PE-",
+      "table": "progress_entries",
+      "type": "progress-entry"
+    },
+    {
+      "class": "Continuous",
+      "label": "Lesson learned (LL-)",
+      "prefix": "LL-",
+      "table": "lessons",
+      "type": "lesson"
+    },
+    {
+      "class": "On-request",
+      "label": "Project register (REG-)",
+      "prefix": "REG-",
+      "table": "registers",
+      "type": "register"
+    },
+    {
+      "class": "On-request",
+      "label": "Register entry (ENT-)",
+      "prefix": "ENT-",
+      "table": "register_entries",
+      "type": "register-entry"
+    }
+  ],
+  "references": [
+    {
+      "column": "disposition_reason_ref",
+      "in_links": true,
+      "table": "acceptance_criteria",
+      "target": "entity_index"
+    },
+    {
+      "column": "requirement_id",
+      "in_links": true,
+      "table": "acceptance_criteria",
+      "target": "requirements"
+    },
+    {
+      "column": "slice_id",
+      "in_links": true,
+      "table": "acceptance_criteria",
+      "target": "slices"
+    },
+    {
+      "column": "superseded_by",
+      "in_links": true,
+      "table": "acceptance_criteria",
+      "target": "acceptance_criteria"
+    },
+    {
+      "column": "disposition_reason_ref",
+      "in_links": true,
+      "table": "decisions",
+      "target": "entity_index"
+    },
+    {
+      "column": "promoted_to",
+      "in_links": true,
+      "table": "decisions",
+      "target": "adrs"
+    },
+    {
+      "column": "disposition_reason_ref",
+      "in_links": true,
+      "table": "kpis",
+      "target": "entity_index"
+    },
+    {
+      "column": "promoted_to",
+      "in_links": true,
+      "table": "lessons",
+      "target": "skills"
+    },
+    {
+      "column": "superseded_by",
+      "in_links": true,
+      "table": "lessons",
+      "target": "lessons"
+    },
+    {
+      "column": "disposition_reason_ref",
+      "in_links": true,
+      "table": "phases",
+      "target": "entity_index"
+    },
+    {
+      "column": "corrects",
+      "in_links": false,
+      "table": "progress_entries",
+      "target": "progress_entries"
+    },
+    {
+      "column": "phase_id",
+      "in_links": false,
+      "table": "progress_entries",
+      "target": "phases"
+    },
+    {
+      "column": "slice_id",
+      "in_links": false,
+      "table": "progress_entries",
+      "target": "slices"
+    },
+    {
+      "column": "subject_id",
+      "in_links": false,
+      "table": "progress_entries",
+      "target": "entity_index"
+    },
+    {
+      "column": "register_id",
+      "in_links": true,
+      "table": "register_entries",
+      "target": "registers"
+    },
+    {
+      "column": "disposition_reason_ref",
+      "in_links": true,
+      "table": "requirements",
+      "target": "entity_index"
+    },
+    {
+      "column": "discharged_by",
+      "in_links": true,
+      "table": "risks",
+      "target": "entity_index"
+    },
+    {
+      "column": "disposition_reason_ref",
+      "in_links": true,
+      "table": "risks",
+      "target": "entity_index"
+    },
+    {
+      "column": "disposition_reason_ref",
+      "in_links": true,
+      "table": "slices",
+      "target": "entity_index"
+    },
+    {
+      "column": "phase_id",
+      "in_links": true,
+      "table": "slices",
+      "target": "phases"
+    }
+  ]
+}
