@@ -324,6 +324,7 @@ does not apply the two bounds of `fields_of`: `mdparse` applies them to the whol
 | A left-out reference in a column that has one family as its `target` | The row of the cell | `link` |
 | A table name in `reference/rules.json` with a character outside `a` to `z` and `_` | Line 1 of that file | `form` |
 | `reference/rules.json` with another shape than section 10 gives, or nested too deep | Line 1 of that file | `form` |
+| A file or a folder of the export whose real place is outside the folder (a symbolic link, a junction) | Line 1 of that path | `place` |
 | A cell that the codec refuses | The row of the cell | `form` |
 | A `(long)` or `(fenced)` cell with no block | The row of the cell | `block` |
 | A `(fields)` cell with no field table | The row of the cell | `field` |
@@ -473,6 +474,18 @@ each declared field. It has one row for each record, in id order.
 | A cell of the record that has a block or a field table | The token as the text of a link to the entity file: `[(long)](<target>)`. |
 | A declared field that the record holds | The cell of the field, by the two rules above. |
 | A declared field that the record does not hold | empty |
+| The `title` cell of a record, when it has a marked block | The token, one space, the preview of the title and the character `…` (U+2026), as the text of that link: `[(long) Triage each email that…](<target>)`. When the preview is empty, the cell is the token alone. |
+
+**The preview of a title** is `preview(text)` of `tamheed_md/__init__.py`:
+
+1. Take the first line of the title.
+2. Write each tab as one space. Do the same for each of the six characters that simple
+   text forbids, and for each control character.
+3. Write each run of spaces as one space, and remove the spaces at the two ends.
+4. Take the first 60 characters, and remove the spaces at the end.
+
+The preview is built text: the record holds the title, and the record wins. A family with
+no `title` column has no preview. A fenced title keeps its token alone.
 
 A family declares fields in `custom_attributes.fields` of its row in `registry.md`. A
 register declares the fields of its entries in the same key of its own record. For the
@@ -689,10 +702,17 @@ More rules for the table above:
   part of the folder. So it refuses a table name that is not made of the letters `a` to `z`
   and `_` only. The refusal is `Malformed` for `reference/rules.json`, line 1, with the word
   `form`. So a name cannot lead outside the folder.
-- `mdparse` follows a symbolic link and a junction inside the folder. `validate` follows a
-  junction and a link to a file. It does not enter a symbolic link to a folder, and it
-  reports the files there as absent. This build has no guard for a link. Do not run the
-  tool on a folder that you do not trust.
+- `mdparse` and `validate` read no file whose real place is outside the folder. A symbolic
+  link and a junction count by the place that they lead to: `inside(folder, path)` of
+  `tamheed_md/__init__.py` decides. `mdparse` raises `Malformed` for such a file or folder,
+  line 1, with the word `place`, before it reads it. `validate` gives the code 1 and one
+  finding for each such path, and reads none of them. A link to a place inside the folder
+  is followed.
+- The two modules ask `inside` for each folder that they enter, and for a file only when
+  the file is itself a symbolic link. A file that is no link has its real place in the
+  folder that holds it, so the check of the folder covers it.
+- A link that leads back to a folder that holds it is not followed. `validate` gives one
+  finding for it, and the code 1.
 - `mdparse.parse` raises `FileNotFoundError` when `reference/rules.json` is absent, and
   `KeyError` when it lacks one of the three keys. `validate` gives the code 2 for each.
 - A `reference/rules.json` that is JSON and has another shape than section 10 gives is not
@@ -764,12 +784,16 @@ Measured on Obsidian 1.16.2, on the export of the golden store (plan 264, sectio
 | Direction in the graph | With a link in each direction, 10 of 14 relations had two arrows. | An incoming entry of `links` is text (7.1). The arrows then equal the relations of the store. |
 | The files that are not entities | `index.md`, the family tables and `trace-edges.md` gave 62 of the 87 lines of the graph. | The export writes no viewer file. `index.md` prints the filter of the graph, and the Excluded files setting as an option. |
 | A value that a viewer reads wrongly | Five things show the rest of the page as code, or hide it. They are an open code fence, `<pre>`, `<script>`, a `$$` block, and a line of `%%`. | The tables and `links` come first (5). A value that ends in an open code fence is fenced (5.2, row 8). |
-| The limit of 120 characters | In one field store, 59 of 100 titles are longer. A family table of 17 columns is narrow at the default width. | The limit stays. The operator looks at the family table again at the M1 stop. |
+| The limit of 120 characters | In one field store, 59 of 100 titles are longer. A family table of 17 columns is narrow at the default width. | The limit stays. A family table shows the token and a preview of 60 characters for a long title (7.2). |
+| The journal in the graph | In one field store the journal is 2,856 of 6,693 nodes and near half of the lines. | `index.md` gives the filter with the journal left out first. |
+| A link of stored prose to a file that the folder does not hold | 124 such targets are nodes of the graph of that store. The switch "Existing files only" removes them and nothing else. | `index.md` names the switch: on to read, off to check the links after an edit. |
 
-The text that `index.md` prints for the graph:
+The text that `index.md` prints for the graph, in this order. It calls each one a reading
+aid: a filter and the switch hide things, and they prove nothing about the folder.
 
 | Text | Use |
 |---|---|
-| `path:/^data\/[a-z_]+\//` | The filter of the graph view, when the export is the vault. It keeps the entity files only. A reader whose export sits below the vault root puts that folder before `data`. |
-| `path:/^data\/[a-z_]+\// -path:data/progress_entries/` | The same filter with the journal left out. One phase can have hundreds of journal entries, and each one is a dot with a line to its phase, its slice and its subject. Measured on the sample: 16 nodes and 11 lines in place of 19 and 15. |
+| `path:/^data\/[a-z_]+\// -path:data/progress_entries/` | The first filter of the graph view, when the export is the vault. It keeps the entity files and leaves the journal out. One phase can have hundreds of journal entries, and each one is a dot with a line to its phase, its slice and its subject. A reader whose export sits below the vault root puts that folder before `data`. |
+| `path:/^data\/[a-z_]+\//` | The second filter. It keeps each entity file, the journal too. |
+| `Existing files only` | A switch of the graph view. It removes each target that is no file: stored prose can link to a file that the folder does not hold. Switch it on to read. Switch it off to check the links after an edit. |
 | `"userIgnoreFilters": ["index.md", "data/trace-edges.md", "/^data\\/[^\\/]+\\.md$/"]` | A line for `.obsidian/app.json`. It also cleans the local graph. Obsidian's search then leaves those files out. |

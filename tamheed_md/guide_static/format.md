@@ -301,6 +301,27 @@ has one row for each entity, in id order.
 A family declares fields in the key `fields` of its record in `data/registry.md`. A
 register declares the fields of its entries in the same key of its own record.
 
+### A long title in the family table
+
+The `title` column is the one exception. When the record holds `(long)` for its title, the
+family table shows the start of that title after the token:
+
+```
+[(long) Triage each email that arrives in the shared inbox within…](requirements/FR-001.md)
+```
+
+That text is a preview and not the value. The record holds the title, and the record wins.
+Make the preview in four steps:
+
+1. Take the first line of the title.
+2. Write each tab as one space. Do the same for each of these characters: `|`, `` ` ``, `<`,
+   `[`, `]` and `\`.
+3. Write each run of spaces as one space, and remove the spaces at the two ends.
+4. Take the first 60 characters, and remove the spaces at the end.
+
+Then write `(long)`, one space, the preview and the character `…`. When the preview is
+empty, write the token alone. A title in a fenced block keeps `(fenced)` alone.
+
 ### The rebuild rule
 
 Built text does not change by itself. After you write to a record, rebuild each block that

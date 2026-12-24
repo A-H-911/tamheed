@@ -9,10 +9,10 @@ import json
 import os
 import posixpath
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Iterator, NamedTuple
 
-from tamheed_md import MARK, Files, Row, Snapshot, Tables, export, facts, file_name, mdparse, name_text
+from tamheed_md import MARK, Files, Row, Snapshot, Tables, export, facts, file_name, inside, mdparse, name_text
 
 _RULES = "reference/rules.json"
 _EDGES = "trace_edges"
@@ -70,7 +70,10 @@ def _check_versions(root: Path, rules: dict) -> None:
     """Stop when another build wrote the folder.
 
     The reader refuses a file that is not JSON, that is nested too deep, or that is not an object.
+    The walk gives the finding for a file whose real place is outside the folder.
     """
+    if not inside(root, root / _RULES):
+        return
     try:
         found = json.loads((root / _RULES).read_bytes())
     except (ValueError, RecursionError):
@@ -80,12 +83,16 @@ def _check_versions(root: Path, rules: dict) -> None:
 
 
 def _compare(root: Path, snapshot: Snapshot, rules: dict, expected: Files) -> Iterator[str]:
-    present = set(_walk(root))
+    present, refused = _walk(root)
+    yield from (f"{name}: {refused[name]}" for name in sorted(refused))
     yield from (f"{name}: the export does not have this file" for name in sorted(present - expected.keys()))
-    yield from (f"{name}: the file is absent" for name in sorted(expected.keys() - present))
+    yield from (f"{name}: the file is absent" for name in sorted(expected.keys() - present)
+                if refused.keys().isdisjoint((name, *map(str, PurePosixPath(name).parents))))
     changed = {name: text for name in sorted(present & expected.keys())
                if (text := (root / name).read_bytes().replace(b"\r", b"")) != expected[name].replace(b"\r", b"")}
     yield from (f"{name}: the file differs from a fresh export" for name in changed if not name.startswith("data/"))
+    if refused:
+        return  # the reader must not follow these links, and it needs the whole folder
     try:
         tables, blocks = mdparse.parse(root), mdparse.built(root)
     except mdparse.Malformed as error:
@@ -103,15 +110,33 @@ def _compare(root: Path, snapshot: Snapshot, rules: dict, expected: Files) -> It
             yield from _references(name, text.decode("utf-8"), left_out, rules, present)
 
 
-def _walk(root: Path) -> Iterator[str]:
-    """Give the path of each file. A folder whose name starts with a dot is not part of the export."""
-    def stop(error: OSError) -> None:
-        raise error
+def _walk(root: Path) -> tuple[set[str], dict[str, str]]:
+    """Give the path of each file, and each path that the check does not follow, with the reason.
 
-    for folder, folders, names in os.walk(root, onerror=stop):
-        folders[:] = [name for name in folders if not name.startswith(".")]
-        for name in names:
-            yield (Path(folder) / name).relative_to(root).as_posix()
+    A folder whose name starts with a dot is not part of the export. A link counts by its real
+    place. `os.walk` is not in use here: its answer for a junction and for a symbolic link differs.
+    """
+    present: set[str] = set()
+    refused: dict[str, str] = {}
+    # Each item is a folder, the start of the names in it, and the real places on the way to it.
+    waiting: list[tuple[str, str, tuple[str, ...]]] = [(str(root), "", (os.path.realpath(root),))]
+    while waiting:
+        folder, start, way = waiting.pop()
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                name, is_folder = start + entry.name, entry.is_dir()
+                if is_folder and entry.name.startswith("."):
+                    continue
+                # A file that is no link has its real place in the folder that holds it.
+                if (is_folder or entry.is_symlink()) and not inside(root, entry.path):
+                    refused[name] = "the real place of this path is outside the folder"
+                elif not is_folder:
+                    present.add(name)
+                elif (real := os.path.realpath(entry.path)) in way:
+                    refused[name] = "the link leads back to a folder that holds it"
+                else:
+                    waiting.append((entry.path, f"{name}/", (*way, real)))
+    return present, refused
 
 
 # --------------------------------------------------------------------------- the rows

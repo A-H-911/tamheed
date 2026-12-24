@@ -242,6 +242,9 @@ def family_table(world: World, table: str) -> str:
         target = here[here.index("]("):]
         cols, _, fields = cells(world, table, row, "")
         out = [here if n == "id" else c if form == "inline" else f"[{c}{target}" for n, c, form in cols]
+        for at, (n, c, form) in enumerate(cols):
+            if n == "title" and form == "marked" and md.preview(row["title"]):
+                out[at] = f"[{c} {md.preview(row['title'])}\u2026{target}"
         held = {k: (c, form) for k, c, form in field_cells(fields or {})[0]}
         for name in extra:
             cell, form = held.get(name, ("", "inline"))

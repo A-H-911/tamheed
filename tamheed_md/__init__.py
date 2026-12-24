@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import sqlite3
 import sys
@@ -87,6 +88,34 @@ def is_simple(text: str) -> bool:
             and not CONTROL.search(text)
             and text[0] != " " and text[-1] != " "
             and text not in TOKENS)
+
+
+PREVIEW_MAX = 60
+_NOT_IN_A_PREVIEW = re.compile(f"[\\t|`<\\[\\]\\\\]|{CONTROL.pattern}")
+
+
+def preview(text: str) -> str:
+    """Give the start of a long title for a family table (FORMAT.md, section 7.2).
+
+    The result has one line and no character that simple text forbids. It can be empty.
+    """
+    line = _NOT_IN_A_PREVIEW.sub(" ", text.split("\n", 1)[0])
+    return re.sub(" +", " ", line).strip(" ")[:PREVIEW_MAX].rstrip(" ")
+
+
+# --------------------------------------------------------------------------- the folder
+
+def inside(folder: str | os.PathLike, path: str | os.PathLike) -> bool:
+    """Tell if the real place of a path is the folder or is in it.
+
+    A symbolic link and a junction count by the place that they lead to.
+    """
+    home = os.path.normcase(os.path.realpath(folder))
+    real = os.path.normcase(os.path.realpath(path))
+    try:
+        return os.path.commonpath([home, real]) == home
+    except ValueError:  # two drives have no common path
+        return False
 
 
 # --------------------------------------------------------------------------- plain text

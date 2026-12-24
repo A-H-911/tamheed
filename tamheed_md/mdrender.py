@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Iterable, NamedTuple
 
 from tamheed_md import (MARK, Files, Row, Snapshot, Tables, Written, codec, fields_of, file_name, is_simple,
-                        link_target)
+                        link_target, preview)
 
 _PATH_MAX = 200
 _EDGES = "trace_edges"
@@ -234,7 +234,16 @@ def _family_row(context: _Context, table: str, row: Row, declared: list[str]) ->
     """Give the cells of one record in its family table."""
     entity_id = str(row["id"])
     fields = {cell.name: cell.text for cell in _field_cells(row) or ()} if declared else {}
-    texts = [_link(context, entity_id, "") if cell.name == "id" else cell.text
-             for cell in _column_cells(context, table, row, "")]
-    texts += [fields.get(name, "") for name in declared]
-    return [_link(context, entity_id, "", text) if text in _LINKED_TOKENS else text for text in texts]
+
+    def shown(text: str, start: str = "") -> str:
+        """Give a cell as it is, or a token as the text of a link, with the start of a long title."""
+        if text not in _LINKED_TOKENS:
+            return text
+        return _link(context, entity_id, "", f"{text} {start}\u2026" if start else text)
+
+    texts = []
+    for cell in _column_cells(context, table, row, ""):
+        is_long_title = cell.name == "title" and cell.text == _BLOCK_TOKENS["marked"]
+        text = _link(context, entity_id, "") if cell.name == "id" else cell.text
+        texts.append(shown(text, preview(str(row["title"])) if is_long_title else ""))
+    return texts + [shown(fields.get(name, "")) for name in declared]

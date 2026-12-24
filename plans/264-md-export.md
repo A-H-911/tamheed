@@ -1024,3 +1024,66 @@ of the commit passed here for the same reason.
 **Fix:** the key of a file is its real path. A new test builds a linked folder (a symbolic
 link, or a junction on Windows with no right to make one), so each machine sees the two
 spellings. It failed here with the same lines as CI (`[1, 4, 5]`) before the fix.
+
+**After the fix:** run `51586276022` on `c8690c7` passed in each of its 13 jobs: the ten
+legs of `check` (Linux and Windows on Python 3.10 to 3.13, macOS on 3.10 and 3.13), the
+server smoke and the two browser jobs.
+
+**The family tables at field size** (counted on the export of the field copy): 28 tables,
+6,569 rows. 8,275 cells hold the token `(long)` or `(fenced)` as a link to the record. The
+widest table has 19 columns. The largest file is the journal's table, 612 KB.
+
+### 11.15 The M1 stop: consult 2 and the advisor, on four questions (2026-12-24)
+
+The operator answered each of the four M1 questions with "check with opencode-general-agent
+and advisor and back to me".
+
+| Consult | Request | Outcome |
+|---|---|---|
+| `opencode-general-agent` on `anas-mac-studio`, pane `wP:p1` | `tamheed-i9-202612241558-7181`, sent 15:58 (9,423 chars, marker `7Q2-OSPREY`, no recommendation of mine in it) | **DONE ok** 16:01. It quoted the marker and answered 4 questions. |
+| The advisor of this session | The same four questions, with the whole session | Answered 15:59. |
+
+| Question | The reviewer | The advisor | Measured by me after both |
+|---|---|---|---|
+| 1. A long title in a family table | A preview, for the label column only, 40 to 60 characters, with a mark that it is cut. | A preview, built text only, with the token in the link text, by a rule of one sentence. | 30 of 39 families have a `title` column. The 9 others include the journal (2,856 rows, long text in `entry`) and `document_sections` (633, `body`). 2,031 long titles. A rule that cuts at the first unsafe character gives 167 previews under 20 characters and 106 empty ones. A rule that writes each unsafe character as a space gives 0 and 0, and each preview is simple text. In Obsidian the table of decisions is 1,605 px wide today in a pane of 1,200 px. A preview of 80 adds 83 px, the token with 60 adds 32 px. |
+| 2. The first graph filter | The journal-free one first, the ruled one second, and "Existing files only" with a note to switch it off when checking links. | The same, after a measurement of that switch. | With the switch on: 3,713 nodes and 4,273 lines, against 3,837 and 4,473. It removes the 124 targets that are no file, and nothing else. |
+| 3. A family that a later release adds | The typed list, and one printed line that names each family with no row. | The typed list alone. A printed line is not read. Put the reminder in the list "A new entity family" of `CLAUDE.md`, and prove the generic path with a made-up family. | A made-up family in made-up rules goes through the writer and the reader: 3 files, rows equal with type, 3 built blocks, each other table equal (`generic_family.py`). No suite holds such a test yet. |
+| 4. The next step | Start M2, correct the count, and move a small guard for links before the command line. | Start M2, remove the count, and keep the guard in M3 if the command line prints the file, the line and the word only. | The count stands in two files only. The reviewer's claim that `validate` can show the content of an outside file is wrong for its findings (they hold no value, measured by the black-box test) and right for a caller that prints a reason of the reader. |
+
+**Points that only the reviewer made, kept for M2:** a preview is stored text outside a
+value block, so the page of the builder must say that the record wins. The two graph aids
+hide things, so `index.md` calls them reading aids. The strongest number of M1 is about
+`validate`, and not about the truth of the instructions: T12 is that control.
+
+### 11.16 The operator's four rulings at the M1 stop (2026-12-24 16:20)
+
+| # | Question | Ruling (the operator's) | What it changes |
+|---|---|---|---|
+| 7 | A long title in a family table | **The token and 60 characters.** In the `title` column of a family table, a title with a marked block reads `(long)`, the first 60 characters of its preview and an ellipsis, as the link to the record. The record does not change. | `FORMAT.md` 7.2; the writer (T5); the golden family tables; the page of the builder says that the record wins. The 9 families with no `title` column keep the token alone. |
+| 8 | The graph filters of `index.md` | **The journal-free filter first, the ruled filter second, and the switch "Existing files only"**: on for reading, off when checking links after an edit. `index.md` calls the three reading aids. | `FORMAT.md` 14; T8 writes them. |
+| 9 | A family that a later release adds | **The typed list, and a test with a made-up family.** No printed line. `CLAUDE.md` gains one line in its list for a new entity family (T13b). | A new test file of mine, `tests/tamheed_md/test_generic_family.py`. |
+| 10 | The next step | **M2, with the guard for links first, and the stale suite count deleted** from `README.md` and `docs/install.md`. | One shared check in `tamheed_md/__init__.py`, used by the reader (T6) and by `validate` (T7). A path of the folder whose real place is outside the folder is refused and never read. |
+
+**The four rulings, built and checked (17:10):**
+
+| Ruling | Built by | Check |
+|---|---|---|
+| 7, the preview | `preview()` in `tamheed_md/__init__.py` (mine, tests first), the writer (T5), `FORMAT.md` 7.2, the page of the builder, the golden `requirements.md` | The 34 golden files are equal byte for byte. The reference and the writer agree on the five fixtures. |
+| 8, the filters | `FORMAT.md` 14 | T8 writes them into `index.md`. |
+| 9, the made-up family | `tests/tamheed_md/test_generic_family.py` (mine) | 5 tests. My first version of one test was wrong about the `links` block, and the writer was right. |
+| 10, the guard | `inside()` in `tamheed_md/__init__.py` (mine, tests first), the reader (T6), `validate` (T7), `FORMAT.md` 12 and 5.6 (the word `place`) | Each refusal test records each file that is opened and each folder that is listed: none is outside. |
+| 10, the count | `README.md`, `docs/install.md` | The number is gone from both. |
+
+**The cost of the guard, measured on the field copy:** `validate` took 6.3 s with no guard,
+12.1 s with a check of the real place of each file, and 7.2 s with the rule of `FORMAT.md`
+section 12: each folder one time, and a file only when it is itself a symbolic link.
+
+**All suites:** 308 tests, 1304 of 1304 lines, Python 3.10 to 3.13. Export then validate is
+clean on the five fixtures and on the field copy. The two cross-checks give 0 differences.
+
+**The close with an unjudged rule** (a side note to the operator asked if it is a bug): it is
+a recorded decision of the maintainer. `quality-gates.md` says that `ready` is false while a
+blocking rule is `indeterminate`, and that the guard of `Implemented` still trips only on
+`fail`. The engine's code says the same in a comment. Line 140 of `CLAUDE.md` is a loose
+summary of it and no contradiction, so my words in 11.11 were too strong. M2 writes the rule
+as `quality-gates.md` gives it, and T13b makes that line of `CLAUDE.md` exact.

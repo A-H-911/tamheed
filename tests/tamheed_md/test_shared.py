@@ -3,9 +3,12 @@
 It also holds the proof that no id the DDL admits can form a reserved Windows file name.
 """
 import json
+import os
 import re
 import sys
+import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -248,6 +251,85 @@ class FieldsTest(unittest.TestCase):
             once = md.normal(text)
             self.assertEqual(md.normal(once), once)
             self.assertEqual(md.fields_text(md.fields_of(text) or {}), once)
+
+
+class PreviewTest(unittest.TestCase):
+    def test_the_preview_of_a_long_title(self):
+        cases = {
+            "a" * 200: "a" * 60,
+            "First line\nsecond": "First line",
+            "Use `code` and <b> [x] a|b \\ end": "Use code and b> x a b end",
+            "\tlead and   many   spaces ": "lead and many spaces",
+            "x" * 59 + " yz": "x" * 59,
+            "\nonly a second line": "",
+            "`|<": "",
+            "a\x07b": "a b",
+        }
+        for text, want in cases.items():
+            self.assertEqual(md.preview(text), want)
+
+    def test_a_preview_fits_a_cell_and_a_link_text(self):
+        seed = 264
+        letters = "ab |`<[]\\\t\n*_()!#%\u00e9\u0627"
+        for _ in range(3000):
+            text = ""
+            for _ in range(1 + seed % 90):
+                seed = (seed * 1103515245 + 12345) % 2 ** 31
+                text += letters[seed % len(letters)]
+            short = md.preview(text)
+            self.assertLessEqual(len(short), md.PREVIEW_MAX)
+            self.assertFalse(set(short) & set("\n\t|`<[]\\"))
+            self.assertEqual(short, short.strip(" "))
+            self.assertNotIn("  ", short)
+
+
+class InsideTest(unittest.TestCase):
+    def link(self, target: Path, link: Path) -> None:
+        try:
+            os.symlink(target, link, target_is_directory=target.is_dir())
+        except OSError:  # Windows with no right to make a symbolic link: a junction needs none
+            import _winapi
+            _winapi.CreateJunction(str(target), str(link))
+
+    def test_a_path_of_the_folder_is_inside(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "out"
+            (root / "data").mkdir(parents=True)
+            (root / "data" / "a.md").write_text("x", encoding="utf-8")
+            for path in (root, root / "data", root / "data" / "a.md", root / "data" / "absent.md"):
+                self.assertTrue(md.inside(root, path))
+
+    def test_a_path_beside_the_folder_is_not_inside(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, other = Path(tmp) / "out", Path(tmp) / "outer"
+            root.mkdir()
+            other.mkdir()
+            for path in (other, Path(tmp), root / ".." / "outer", Path(tmp) / "out2"):
+                self.assertFalse(md.inside(root, path))
+
+    def test_a_link_counts_by_its_real_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, other = Path(tmp) / "out", Path(tmp) / "outer"
+            (root / "data" / "real").mkdir(parents=True)
+            other.mkdir()
+            (other / "secret.md").write_text("x", encoding="utf-8")
+            self.link(other, root / "data" / "away")
+            self.link(root / "data" / "real", root / "data" / "near")
+            self.assertFalse(md.inside(root, root / "data" / "away"))
+            self.assertFalse(md.inside(root, root / "data" / "away" / "secret.md"))
+            self.assertTrue(md.inside(root, root / "data" / "near"))
+
+    def test_two_drives_have_no_common_place(self):
+        # Only Windows has drives. The refusal is the same on each system.
+        with mock.patch("os.path.commonpath", side_effect=ValueError):
+            self.assertFalse(md.inside("a", "a"))
+
+    def test_a_folder_reached_by_a_link_is_its_own_inside(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp) / "real"
+            (real / "data").mkdir(parents=True)
+            self.link(real, Path(tmp) / "alias")
+            self.assertTrue(md.inside(Path(tmp) / "alias", Path(tmp) / "alias" / "data"))
 
 
 class TypesTest(unittest.TestCase):

@@ -151,6 +151,58 @@ class FamilyTableTest(unittest.TestCase):
         self.assertEqual({tuple(row) for name, row in cells.items() if name != f"[FR-001]{target}"}, {("",) * 5})
 
 
+class TitlePreviewTest(unittest.TestCase):
+    """A family table shows the start of a long title (FORMAT.md, section 7.2)."""
+
+    def setUp(self) -> None:
+        self.snapshot = golden_snapshot()
+
+    def cell(self, table: str, column: str, rules: dict = RULES) -> str:
+        """Give one cell of the first record of a family table, with the target of its link cut off."""
+        header, first, *_ = table_rows(mdrender.render(self.snapshot, rules), table)
+        name = file_name(self.snapshot.tables[table][0]["id"])
+        return first[header.index(column)].replace(f"]({table}/{name}.md)", "]")
+
+    def test_the_cell_of_a_title(self) -> None:
+        cases = {
+            "word " * 40 + "end": "[(long) " + ("word " * 12).strip() + "\u2026]",
+            "The first line\nThe second line": "[(long) The first line\u2026]",
+            "Use `code` here": "[(long) Use code here\u2026]",
+            "Less < more": "[(long) Less more\u2026]",
+            "\nOnly a second line": "[(long)]",
+            "a\rb": "[(fenced)]",
+            "```\nno closing fence": "[(fenced)]",
+            "A short title": "A short title",
+            "(long)": "[(long) (long)\u2026]",
+        }
+        for n, (title, want) in enumerate(cases.items()):
+            with self.subTest(case=n):
+                self.snapshot.tables["risks"][0]["title"] = title
+                self.assertTrue(self.cell("risks", "title") == want, "the cell differs")
+
+    def test_the_record_does_not_change(self) -> None:
+        row = self.snapshot.tables["risks"][0]
+        row["title"] = "The first line\nThe second line"
+        record = mdrender.render(self.snapshot, RULES)[f"data/risks/{file_name(row['id'])}.md"].decode("utf-8")
+        self.assertTrue("\n| title | (long) |\n" in record)
+        self.assertFalse("\u2026" in record)
+
+    def test_another_column_has_no_preview(self) -> None:
+        self.snapshot.tables["risks"][0].update(title="The first line\nThe second line", description="One\nTwo")
+        self.assertEqual(self.cell("risks", "description"), "[(long)]")
+
+    def test_a_family_with_no_title_column(self) -> None:
+        row = self.snapshot.tables["risks"][0]
+        row["description"] = "One\nTwo"
+        # A declared field can then have the name `title`, and it has no preview.
+        row["custom_attributes"] = json.dumps({"title": "One long line " * 20})
+        declare(self.snapshot, "risk", [{"name": "title"}])
+        columns = [column for column in RULES["columns"]["risks"] if column["name"] != "title"]
+        rules = {**RULES, "columns": {**RULES["columns"], "risks": columns}}
+        self.assertEqual(self.cell("risks", "description", rules), "[(long)]")
+        self.assertEqual(self.cell("risks", "title", rules), "[(long)]")
+
+
 class RefusalTest(unittest.TestCase):
     def setUp(self) -> None:
         self.snapshot = golden_snapshot()

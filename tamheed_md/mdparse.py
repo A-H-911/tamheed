@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import codecs
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from tamheed_md import (MARK, Files, Row, Tables, Written, fields_of, fields_text, file_name, in_id_order,
-                        is_simple, link_target, name_text, target_name)
+                        inside, is_simple, link_target, name_text, target_name)
 from tamheed_md import codec
 
 _RULES = "reference/rules.json"
@@ -70,6 +71,8 @@ class _File:
     def __init__(self, root: Path, name: str) -> None:
         self.name = name
         self.faults: list[tuple[int, str]] = []
+        if os.path.islink(root / name):
+            _check_place(root, name, name)
         raw = (root / name).read_bytes()
         try:
             text = raw.decode("utf-8")
@@ -136,10 +139,10 @@ def parse(out_dir: str | Path) -> Tables:
                 for _, record in _entities(root, table, rules)}
         tables[table] = [rows[entity_id] for entity_id in in_id_order(rows)]
     for table, name, heading in (_PACKAGE, _REGISTRY, _OMISSIONS):
-        if (root / name).is_file():
+        if _is_file(root, name):
             tables[table] = _records(_File(root, name), table, heading, rules)
     table, name, heading = _EDGES
-    if (root / name).is_file():
+    if _is_file(root, name):
         tables[table] = _edges(_File(root, name), table, heading, rules)
     return tables
 
@@ -154,11 +157,11 @@ def built(out_dir: str | Path) -> Files:
             if record.links is not None:
                 found[f"{name}#links"] = record.links
         name = f"data/{table}.md"
-        if (root / name).is_file():
-            file = _File(root, name)
+        if _is_file(root, name):
+            file= _File(root, name)
             file.heading(f"# {table}")
             found.update(_page_blocks(file, 1, ("table",), strict=True))
-    if (root / "index.md").is_file():
+    if _is_file(root, "index.md"):
         found.update(_page_blocks(_File(root, "index.md"), 0, ("statistics", "start-here"), strict=False))
     return found
 
@@ -166,6 +169,8 @@ def built(out_dir: str | Path) -> Files:
 # --------------------------------------------------------------------------- the files
 
 def _read_rules(root: Path) -> _Rules:
+    _check_place(root, "reference", _RULES)
+    _is_file(root, _RULES)  # refuses a link to a place outside that is no file, and `_File` does the rest
     file = _File(root, _RULES)
     try:
         rules = json.loads(file.text)
@@ -184,7 +189,8 @@ def _read_rules(root: Path) -> _Rules:
     any_family = {(item["table"], item["column"]) for item in rules["references"] if item["target"] == "entity_index"}
     targets = {(item["table"], item["column"]): [item["target"]] for item in rules["references"]}
     targets.update(dict.fromkeys(any_family, families))
-    names = {table: _entity_names(root / "data" / table) for table in families}
+    _check_place(root, "data", "data")  # a refusal names the link itself, and not each family under it
+    names = {table: _entity_names(root, table) for table in families}
     return _Rules(rules["columns"], families, targets, any_family, names)
 
 
@@ -207,10 +213,34 @@ def _has_the_shape(columns: object, families: object, references: object) -> boo
             and len(columns.get(_EDGES[0], [])) == 3)
 
 
-def _entity_names(folder: Path) -> list[str]:
+def _check_place(root: Path, path: str, name: str) -> None:
+    """Refuse a path whose real place is outside the folder. `name` is the path that the refusal gives.
+
+    The reader calls this for each folder that it enters, and for a file only when the file is a link.
+    The place of each other file is the folder that holds it.
+    """
+    if not inside(root, root / path):
+        raise Malformed(name, 1, "place: the path leads to a place outside the folder")
+
+
+def _is_file(root: Path, name: str) -> bool:
+    """Tell if a path is a file. A path that is no file can still be a link to a place outside."""
+    found = (root / name).is_file()
+    if not found:
+        _check_place(root, name, name)
+    return found
+
+
+def _entity_names(root: Path, table: str) -> list[str]:
     """Give the name of each entity file of a family, with no `.md`."""
-    paths = sorted(folder.iterdir()) if folder.is_dir() else []
-    return [path.name[:-3] for path in paths if path.name.endswith(".md") and path.is_file()]
+    folder = f"data/{table}"
+    _check_place(root, folder, folder)
+    if not (root / folder).is_dir():
+        return []
+    with os.scandir(root / folder) as entries:  # the listing tells the kind of each entry at no cost
+        found = [entry.name for entry in entries
+                 if entry.name.endswith(".md") and (entry.is_file() or _is_file(root, f"{folder}/{entry.name}"))]
+    return [name[:-3] for name in sorted(found)]
 
 
 def _entities(root: Path, table: str, rules: _Rules) -> list[tuple[str, _Record]]:

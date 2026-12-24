@@ -2,7 +2,9 @@
 
 A test never prints the text of a row: it names the file, the table or the case.
 """
+import contextlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -87,6 +89,29 @@ class FolderTest(unittest.TestCase):
         self.assertEqual(sorted(got), sorted(SNAPSHOT))
         for table, rows in typed(SNAPSHOT).items():
             self.assertTrue(got[table] == rows, f"the table {table} differs")
+
+    @contextlib.contextmanager
+    def record(self) -> Iterator[list[Path]]:
+        """Give the list of each file that is read and each folder that is listed."""
+        opened: list[Path] = []
+        real_read, real_list = Path.read_bytes, Path.iterdir
+
+        def read(path: Path) -> bytes:
+            opened.append(path)
+            return real_read(path)
+
+        def listed(path: Path) -> Iterator[Path]:
+            opened.append(path)
+            return real_list(path)
+
+        def scanned(path: Path) -> Iterator[os.DirEntry]:
+            opened.append(Path(path))
+            return real_scan(path)
+
+        real_scan = os.scandir
+        with mock.patch.object(Path, "read_bytes", read), mock.patch.object(Path, "iterdir", listed), \
+                mock.patch.object(os, "scandir", scanned):
+            yield opened
 
     def value(self, table: str, row: int, column: str) -> object:
         return mdparse.parse(self.out)[table][row][column]
@@ -406,20 +431,9 @@ class RefusalTest(FolderTest):
         shutil.copytree(EXPORT / "data" / "requirements", outside)
         shutil.copyfile(EXPORT / "data" / "requirements.md", self.out.parent / "outside.md")
         self.assertTrue((self.out / "data" / "../../outside").is_dir())
-        opened = []
-        real_read, real_list = Path.read_bytes, Path.iterdir
-
-        def read(path: Path) -> bytes:
-            opened.append(path)
-            return real_read(path)
-
-        def listed(path: Path) -> Iterator[Path]:
-            opened.append(path)
-            return real_list(path)
-
         family = {**RULES["families"][0], "table": "../../outside"}
         columns = {**RULES["columns"], "../../outside": RULES["columns"]["requirements"]}
-        with mock.patch.object(Path, "read_bytes", read), mock.patch.object(Path, "iterdir", listed):
+        with self.record() as opened:
             self.refuses_the_rules({**RULES, "families": [family], "columns": columns})
         self.assertEqual(set(opened), {self.out / "reference/rules.json"})
 
@@ -680,6 +694,128 @@ class RefusalTest(FolderTest):
         self.refuses(EDGES, 1, "column")
         self.write(EDGES, "# Edges\n")
         self.refuses(EDGES, 1, "heading")
+
+
+class PlaceTest(FolderTest):
+    """No file is read whose real place is outside the folder (FORMAT.md, section 12)."""
+
+    def link_folder(self, target: Path, link: Path) -> None:
+        try:
+            os.symlink(target, link, target_is_directory=True)
+        except OSError:  # Windows with no right to make a symbolic link: a junction needs none
+            import _winapi
+            _winapi.CreateJunction(str(target), str(link))
+
+    def link_file(self, target: Path, link: Path) -> None:
+        try:
+            os.symlink(target, link)
+        except OSError:
+            self.skipTest("this system gives no right to make a link to a file")
+
+    def move_out(self, name: str) -> Path:
+        """Move a file or a folder of the export to a place outside. Give that place."""
+        outside = self.out.parent / "outside"
+        shutil.move(self.out / name, outside)
+        return outside
+
+    def refuses_the_place(self, name: str, calls: tuple = (mdparse.parse, mdparse.built)) -> None:
+        home = os.path.realpath(self.out)
+        for call in calls:
+            with self.record() as opened:
+                self.refuses(name, 1, "place", call)
+            for path in opened:
+                self.assertEqual(os.path.commonpath([home, os.path.realpath(path)]), home, path.name)
+
+    def test_a_folder_that_leads_outside(self):
+        for link, name in (("data/requirements", "data/requirements"), ("data/kpis", "data/kpis"),
+                           ("data", "data"), ("reference", "reference/rules.json")):
+            with self.subTest(link):
+                if not (self.out / link).exists():  # a family with no entity has no folder
+                    (self.out / link).mkdir()
+                outside = self.move_out(link)
+                self.link_folder(outside, self.out / link)
+                self.refuses_the_place(name)
+                shutil.rmtree(self.out.parent / "outside")
+                self.refuses_the_place(name)  # the same for a link whose target is gone
+                self.setUp()
+
+    def test_a_link_with_the_name_of_a_file_that_leads_to_a_folder_outside(self):
+        outside = self.out.parent / "outside"
+        outside.mkdir()
+        for name, calls in (("data/requirements/FR-004.md", (mdparse.parse, mdparse.built)),
+                            ("data/registry.md", (mdparse.parse,)), ("data/trace-edges.md", (mdparse.parse,)),
+                            ("data/kpis.md", (mdparse.built,)), ("index.md", (mdparse.built,))):
+            with self.subTest(name):
+                (self.out / name).unlink(missing_ok=True)
+                self.link_folder(outside, self.out / name)
+                self.refuses_the_place(name, calls)
+                self.setUp()
+                outside = self.out.parent / "outside"
+                outside.mkdir()
+
+    def test_a_file_that_leads_outside(self):
+        both = (mdparse.parse, mdparse.built)
+        self.write("index.md", "# x\n")
+        for name, calls in ((FR1, both), ("reference/rules.json", both), (PACKAGE, both[:1]), (REGISTRY, both[:1]),
+                            (OMISSIONS, both[:1]), (EDGES, both[:1]), ("data/kpis.md", both[1:]),
+                            ("index.md", both[1:])):
+            outside = self.move_out(name)
+            self.link_file(outside, self.out / name)
+            self.refuses_the_place(name, calls)
+            outside.write_bytes(b"\xff")  # the place comes before the content
+            self.refuses_the_place(name, calls)
+            self.setUp()
+            self.write("index.md", "# x\n")
+
+    def test_a_file_is_checked_when_the_system_calls_it_a_link(self):
+        """This runs on a system that gives no right to make a link to a file."""
+        real = mdparse.inside
+        with mock.patch.object(os.path, "islink", lambda path: Path(path).name == "FR-001.md"), \
+                mock.patch.object(mdparse, "inside", lambda root, path: path.name != "FR-001.md" and real(root, path)):
+            self.refuses_the_place(FR1)
+
+    def test_a_link_to_a_place_inside_is_followed(self):
+        for link, real in (("data/requirements", "real"), ("data", "real"), ("reference", "data/.reference")):
+            before = mdparse.built(self.out)
+            shutil.move(self.out / link, self.out / real)
+            self.link_folder(self.out / real, self.out / link)
+            self.reads_the_snapshot()
+            self.assertTrue(mdparse.built(self.out) == before)
+            self.setUp()
+
+    def test_a_link_to_a_file_inside_is_followed(self):
+        shutil.move(self.out / FR1, self.out / "FR-001.md")
+        self.link_file(self.out / "FR-001.md", self.out / FR1)
+        self.reads_the_snapshot()
+
+    def test_an_exported_folder_that_is_reached_by_a_link(self):
+        real = self.out
+        self.out = real.parent / "alias"
+        self.link_folder(real, self.out)
+        self.reads_the_snapshot()
+        self.assertTrue(mdparse.built(self.out) == mdparse.built(real))
+
+    def test_the_count_of_place_checks_does_not_grow_with_the_files(self):
+        counts = []
+        text = self.read(SL1)
+        for last in (2, 60):
+            for n in range(2, last + 1):
+                self.write(f"data/slices/SL-{n:03}.md", text.replace("SL-001", f"SL-{n:03}"))
+            for call in (mdparse.parse, mdparse.built):
+                with mock.patch.object(mdparse, "inside", wraps=mdparse.inside) as asked:
+                    call(self.out)
+                paths = [str(args.args[1]) for args in asked.call_args_list]
+                self.assertEqual(len(paths), len(set(paths)), "a path is checked two times")
+                counts.append(len(paths))
+        self.assertEqual(counts[:2], counts[2:])
+        self.assertGreaterEqual(min(counts), len(FAMILIES) + 2)  # data, reference and each family
+
+    def test_a_folder_that_the_format_does_not_name_can_lead_outside(self):
+        outside = self.out.parent / "outside"
+        outside.mkdir()
+        for link in ("data/requirements/.obsidian", ".obsidian", "data/other"):
+            self.link_folder(outside, self.out / link)
+        self.reads_the_snapshot()
 
 
 if __name__ == "__main__":

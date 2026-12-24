@@ -301,6 +301,112 @@ class FaultTest(FolderCase):
                           "reference/rules.json, line 1: the file is not in the format (form)")
 
 
+_OPENED: list[list[str]] = []  # the last item takes each path that the process opens or lists
+
+
+def _record_path(event: str, args: tuple) -> None:
+    if _OPENED and event in ("open", "os.scandir", "os.listdir") and isinstance(args[0], (str, os.PathLike)):
+        _OPENED[-1].append(os.fspath(args[0]))
+
+
+sys.addaudithook(_record_path)
+
+
+class LinkTest(FolderCase):
+    """A link counts by the place that it leads to. No file outside the folder is read."""
+
+    AWAY = "the real place of this path is outside the folder"
+
+    def setUp(self) -> None:
+        super().setUp()
+        shutil.copytree(EXPORTS["full"], self.out)
+        self.away = self.tmp / "away"
+
+    def link(self, target: Path, link: Path) -> None:
+        try:
+            os.symlink(target, link, target_is_directory=target.is_dir())
+        except OSError:  # Windows with no right to make a symbolic link: a junction needs none
+            if not target.is_dir():
+                self.skipTest("this system does not let the test make a link to a file")
+            import _winapi
+            _winapi.CreateJunction(str(target), str(link))
+
+    def move_out(self, name: str) -> None:
+        """Put a path of the folder outside, and a link in its place."""
+        (self.out / name).rename(self.away)
+        self.link(self.away, self.out / name)
+
+    def check(self, out: Path | None = None) -> validate.Report:
+        """Validate, and hold that nothing outside the folder is opened."""
+        _OPENED.append([])
+        try:
+            report = validate.validate_snapshot(out or self.out, SNAPSHOTS["full"])
+        finally:
+            opened = {os.path.realpath(path) for path in _OPENED.pop()}
+        self.assertTrue([path for path in opened if path.startswith(os.path.realpath(self.out))])
+        self.assertEqual([path for path in opened if path.startswith(os.path.realpath(self.away))], [])
+        return report
+
+    def test_a_family_folder_outside(self) -> None:
+        self.move_out("data/adrs")
+        self.assertEqual(self.check(), validate.Report(1, [f"data/adrs: {self.AWAY}"]))
+
+    def test_an_entity_file_outside(self) -> None:
+        self.move_out("data/adrs/ADR-0001.md")
+        self.assertEqual(self.check(), validate.Report(1, [f"data/adrs/ADR-0001.md: {self.AWAY}"]))
+
+    def test_the_rules_file_outside(self) -> None:
+        self.move_out("reference/rules.json")
+        self.assertEqual(self.check(), validate.Report(1, [f"reference/rules.json: {self.AWAY}"]))
+
+    def test_the_folder_of_the_rules_outside(self) -> None:
+        self.move_out("reference")
+        self.assertEqual(self.check(), validate.Report(1, [f"reference: {self.AWAY}"]))
+
+    def test_the_other_files_are_still_compared(self) -> None:
+        self.move_out("data/adrs")
+        (self.out / "data/risks/RISK-001.md").unlink()
+        (self.out / "notes.md").write_bytes(b"x\n")
+        self.assertEqual([found.split(":")[0] for found in self.check().findings],
+                         ["data/adrs", "notes.md", "data/risks/RISK-001.md"])
+
+    def test_an_extra_folder_outside(self) -> None:
+        self.away.mkdir()
+        (self.away / "x.md").write_bytes(b"x\n")
+        self.link(self.away, self.out / "more")
+        self.link(self.away, self.out / ".viewer")  # a folder with a dot is ignored
+        self.assertEqual(self.check(), validate.Report(1, [f"more: {self.AWAY}"]))
+
+    def test_a_link_to_a_folder_inside(self) -> None:
+        """The link is followed, so its files are extra files."""
+        self.link(self.out / "data" / "adrs", self.out / "near")
+        report = self.check()
+        self.assertEqual(report.code, 1)
+        names = [f"near/{path.name}" for path in (self.out / "data" / "adrs").iterdir()]
+        self.assertEqual(report.findings, [f"{name}: the export does not have this file" for name in sorted(names)])
+
+    def test_a_family_folder_that_is_elsewhere_inside(self) -> None:
+        """A folder with a dot is no part of the export, so the link is the one way to the files."""
+        (self.out / ".store").mkdir()
+        (self.out / "data/adrs").rename(self.out / ".store/adrs")
+        self.link(self.out / ".store/adrs", self.out / "data/adrs")
+        self.assertEqual(self.check(), validate.Report(0, []))
+
+    def test_links_that_lead_round(self) -> None:
+        for name, target in (("a", "b"), ("b", "a")):
+            (self.out / name).mkdir()
+        for name, target in (("a", "b"), ("b", "a")):
+            self.link(self.out / target, self.out / name / "x")
+        self.link(self.out, self.out / "data" / "top")
+        report = self.check()
+        self.assertEqual(report.code, 1)
+        self.assertEqual({found.split(":")[0] for found in report.findings}, {"a/x/x", "b/x/x", "data/top"})
+
+    def test_a_folder_that_is_itself_a_link(self) -> None:
+        self.link(self.out, self.tmp / "alias")
+        self.assertEqual(self.check(self.tmp / "alias"), validate.Report(0, []))
+
+
 class SameContentTest(FolderCase):
     """A folder that a person wrote in another way, with the same content, is clean."""
 
