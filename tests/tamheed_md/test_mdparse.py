@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import tracemalloc
 import unittest
 from pathlib import Path
 from typing import Callable, Iterator
@@ -141,6 +143,21 @@ class GoldenTest(FolderTest):
         self.assertIsInstance(error, ValueError)
         self.assertEqual((error.file, error.line, error.reason), ("data/x.md", 3, "form: no"))
         self.assertEqual(str(error), "data/x.md, line 3: form: no")
+
+    def test_the_text_of_the_error_is_one_line_of_printable_ascii(self):
+        error = mdparse.Malformed("data/\u0633\n.md", 3, "form: a\nb\x1b[2J\u2028\u00e9")
+        for text in (str(error), error.reason):
+            self.assertRegex(text, r"\A[ -~]+\Z")
+        self.assertTrue(error.reason.startswith("form: a"))
+        self.assertEqual(error.file, "data/\u0633\n.md")  # the path stays the path
+
+    def test_a_name_of_the_rules_does_not_come_back_raw(self):
+        columns = [*RULES["columns"]["slices"], {"name": "x\n\x1b[2J", "type": "TEXT", "pk": False}]
+        self.write("reference/rules.json", json.dumps({**RULES, "columns": {**RULES["columns"], "slices": columns}}))
+        with self.assertRaises(mdparse.Malformed) as caught:
+            mdparse.parse(self.out)
+        self.assertRegex(str(caught.exception), r"\A[ -~]+\Z")
+        self.assertIn("\\x1b[2J", caught.exception.reason)
 
     def test_the_module_imports_no_engine_and_no_writer(self):
         code = ("import sys; sys.path.insert(0, sys.argv[1]); import tamheed_md.mdparse;"
@@ -329,6 +346,10 @@ class ValueTest(FolderTest):
         self.swap(FR2, "[1, 2]", '{"a": "x|y"}')
         self.refuses(FR2, self.line_of(FR2, "<!-- tamheed:value column=custom_attributes -->"), "form")
 
+    def test_an_object_in_another_column_is_text(self):
+        self.swap(FR1, "| Triage each email |", "| {} |")
+        self.assertEqual(self.value("requirements", 0, "title"), "{}")
+
     def test_the_fields_token_in_another_column(self):
         self.swap(FR1, "| Triage each email |", "| (fields) |")
         self.refuses(FR1, 9, "form")
@@ -426,6 +447,24 @@ class RefusalTest(FolderTest):
                 if isinstance(name, str):  # a key of a JSON object is always text
                     self.refuses_the_rules({**RULES, "columns": {**RULES["columns"], name: []}})
 
+    def test_rules_that_name_one_thing_two_times(self):
+        self.refuses_the_rules({**RULES, "families": [*RULES["families"], RULES["families"][0]]})
+        columns = RULES["columns"]["slices"]
+        self.refuses_the_rules({**RULES, "columns": {**RULES["columns"], "slices": [*columns, columns[1]]}})
+
+    def test_a_reference_that_switches_off_a_check(self):
+        def reference(table: str, column: str) -> dict:
+            return {"table": table, "column": column, "target": "requirements", "in_links": True}
+
+        for table, column in (("requirements", "id"), ("packages", "name"), ("packages", "title"),
+                              ("omissions", "entity_type"), ("trace_edges", "relation"), ("no_such_table", "x")):
+            with self.subTest(table=table, column=column):
+                self.refuses_the_rules({**RULES, "references": [*RULES["references"], reference(table, column)]})
+        # The reader uses `id` as the key of an entity, also when the rules do not say so.
+        columns = [{**column, "pk": False} for column in RULES["columns"]["requirements"]]
+        self.refuses_the_rules({**RULES, "columns": {**RULES["columns"], "requirements": columns},
+                                "references": [*RULES["references"], reference("requirements", "id")]})
+
     def test_a_family_outside_the_folder_is_not_read(self):
         outside = self.out.parent / "outside"
         shutil.copytree(EXPORT / "data" / "requirements", outside)
@@ -489,6 +528,49 @@ class RefusalTest(FolderTest):
     def test_an_id_in_a_block_that_the_codec_refuses(self):
         self.swap(FR10, "\nFR-10|x\n", "\nFR-10\n")
         self.refuses(FR10, 35, "form")
+
+    def test_a_carriage_return_that_no_newline_follows(self):
+        for file, old, new, line in (
+                (FR1, "| title | Triage", "| title | Tri\rage", 9),
+                (FR1, "## Scope\n", "#\r# Scope\n", 51),  # inside a marked block that starts at line 50
+                (FR1, "- `derives_from`", "\r- `derives_from`", 41),
+                (REGISTRY, "# Registry\n", "# Registry\r\r\n", 1),
+                (EDGES, "| implements |\n", "| implements |\n\r", 10),
+                ("reference/rules.json", '"columns"', '\r"columns"', 2)):
+            with self.subTest(file=file, line=line):
+                good = self.read(file)
+                self.swap(file, old, new)
+                self.refuses(file, line, "line")
+                self.write(file, self.read(file).replace("\n", "\r\n"))  # the other line ends do not hide it
+                self.refuses(file, line, "line")
+                self.write(file, good)
+        self.write("index.md", "# x\ra\n")
+        self.refuses("index.md", 1, "line", mdparse.built)
+        self.write("index.md", "# x\n")
+        self.swap("data/kpis.md", "| id |", "| id\r |")
+        self.refuses("data/kpis.md", 7, "line", mdparse.built)
+
+    def test_the_heading_of_each_fixed_file(self):
+        for file, heading in ((PACKAGE, "# Package\n"), (REGISTRY, "# Registry\n"), (OMISSIONS, "# Omissions\n")):
+            for wrong in ("# Other\n", heading.lower(), " " + heading, "\n" + heading):
+                good = self.read(file)
+                self.swap(file, heading, wrong)
+                self.refuses(file, 1, "heading")
+                self.write(file, good)
+
+    def test_text_in_place_of_a_record_with_more_lines_after_it(self):
+        for file, heading in ((PACKAGE, "# Package"), (REGISTRY, "# Registry"), (FR1, "# FR-001")):
+            good = self.read(file)
+            self.write(file, f"{heading}\n\ntext\n\nmore text\nand more\n")
+            self.refuses(file, 3, "record")
+            self.write(file, good)
+
+    def test_a_whole_built_block_of_another_name(self):
+        block = "<!-- tamheed:built name=table -->\n\nx\n\n<!-- tamheed:end-built name=table -->\n"
+        self.swap(FR1, LINKS, block + "\n" + LINKS)
+        self.refuses(FR1, 37, "built")
+        self.swap(FR1, block, "")
+        self.reads_the_snapshot()
 
     def test_no_record(self):
         for text, line, word in (("# Package\n", 1, "record"), ("# Package\n\ntext\n", 3, "record")):
@@ -697,7 +779,7 @@ class RefusalTest(FolderTest):
 
 
 class PlaceTest(FolderTest):
-    """No file is read whose real place is outside the folder (FORMAT.md, section 12)."""
+    """No link below the folder is followed (FORMAT.md, section 12)."""
 
     def link_folder(self, target: Path, link: Path) -> None:
         try:
@@ -727,16 +809,15 @@ class PlaceTest(FolderTest):
                 self.assertEqual(os.path.commonpath([home, os.path.realpath(path)]), home, path.name)
 
     def test_a_folder_that_leads_outside(self):
-        for link, name in (("data/requirements", "data/requirements"), ("data/kpis", "data/kpis"),
-                           ("data", "data"), ("reference", "reference/rules.json")):
+        for link in ("data/requirements", "data/kpis", "data", "reference"):
             with self.subTest(link):
                 if not (self.out / link).exists():  # a family with no entity has no folder
                     (self.out / link).mkdir()
                 outside = self.move_out(link)
                 self.link_folder(outside, self.out / link)
-                self.refuses_the_place(name)
+                self.refuses_the_place(link)
                 shutil.rmtree(self.out.parent / "outside")
-                self.refuses_the_place(name)  # the same for a link whose target is gone
+                self.refuses_the_place(link)  # the same for a link whose target is gone
                 self.setUp()
 
     def test_a_link_with_the_name_of_a_file_that_leads_to_a_folder_outside(self):
@@ -769,24 +850,22 @@ class PlaceTest(FolderTest):
 
     def test_a_file_is_checked_when_the_system_calls_it_a_link(self):
         """This runs on a system that gives no right to make a link to a file."""
-        real = mdparse.inside
+        real = mdparse.is_link
         with mock.patch.object(os.path, "islink", lambda path: Path(path).name == "FR-001.md"), \
-                mock.patch.object(mdparse, "inside", lambda root, path: path.name != "FR-001.md" and real(root, path)):
+                mock.patch.object(mdparse, "is_link", lambda path: Path(path).name == "FR-001.md" or real(path)):
             self.refuses_the_place(FR1)
 
-    def test_a_link_to_a_place_inside_is_followed(self):
+    def test_a_link_to_a_place_inside_is_not_followed(self):
         for link, real in (("data/requirements", "real"), ("data", "real"), ("reference", "data/.reference")):
-            before = mdparse.built(self.out)
             shutil.move(self.out / link, self.out / real)
             self.link_folder(self.out / real, self.out / link)
-            self.reads_the_snapshot()
-            self.assertTrue(mdparse.built(self.out) == before)
+            self.refuses_the_place(link)
             self.setUp()
 
-    def test_a_link_to_a_file_inside_is_followed(self):
+    def test_a_link_to_a_file_inside_is_not_followed(self):
         shutil.move(self.out / FR1, self.out / "FR-001.md")
         self.link_file(self.out / "FR-001.md", self.out / FR1)
-        self.reads_the_snapshot()
+        self.refuses_the_place(FR1)
 
     def test_an_exported_folder_that_is_reached_by_a_link(self):
         real = self.out
@@ -802,9 +881,9 @@ class PlaceTest(FolderTest):
             for n in range(2, last + 1):
                 self.write(f"data/slices/SL-{n:03}.md", text.replace("SL-001", f"SL-{n:03}"))
             for call in (mdparse.parse, mdparse.built):
-                with mock.patch.object(mdparse, "inside", wraps=mdparse.inside) as asked:
+                with mock.patch.object(mdparse, "is_link", wraps=mdparse.is_link) as asked:
                     call(self.out)
-                paths = [str(args.args[1]) for args in asked.call_args_list]
+                paths = [str(args.args[0]) for args in asked.call_args_list]
                 self.assertEqual(len(paths), len(set(paths)), "a path is checked two times")
                 counts.append(len(paths))
         self.assertEqual(counts[:2], counts[2:])
@@ -816,6 +895,112 @@ class PlaceTest(FolderTest):
         for link in ("data/requirements/.obsidian", ".obsidian", "data/other"):
             self.link_folder(outside, self.out / link)
         self.reads_the_snapshot()
+
+
+class GrowthTest(FolderTest):
+    """The work grows with the size of an input, and not with its square.
+
+    Each test measures one size and four times that size. Linear work takes four times as long,
+    and quadratic work takes sixteen times as long. The bound is ten times.
+    """
+
+    def grows_with_the_size(self, prepare: Callable[[int], Callable[[], object]], small: int) -> None:
+        times = []
+        for size in (small, 4 * small):
+            call = prepare(size)
+            runs = []
+            for _ in range(3):
+                start = time.perf_counter()
+                call()
+                runs.append(time.perf_counter() - start)
+            times.append(min(runs))
+        # The allowance is for a busy machine: two of these calls take a millisecond. Work that
+        # grows with the square takes seconds at these sizes, so the test still sees it.
+        self.assertLess(times[1], 10 * times[0] + 0.05)
+
+    def parses_only(self, file: str, text: str) -> Callable[[], object]:
+        """Make a folder that holds one file. Give a call that reads it and refuses it."""
+        shutil.rmtree(self.out / "data", ignore_errors=True)
+        (self.out / file).parent.mkdir(parents=True)
+        self.write(file, text)
+
+        def call() -> None:
+            with self.assertRaises(mdparse.Malformed):
+                mdparse.parse(self.out)
+        return call
+
+    def test_a_long_cell_of_a_reference(self):
+        good = self.read(AC1)
+        self.grows_with_the_size(lambda size: self.parses_only(
+            AC1, good.replace("[FR-001](../requirements/FR-001.md)", "[" + "](/" * size, 1)), 8000)
+
+    def test_many_opening_markers(self):
+        good = self.read(FR1)
+        self.grows_with_the_size(lambda size: self.parses_only(
+            FR1, good + "<!-- tamheed:value column=x -->\n" * size), 10_000)
+
+    def test_many_fences_with_no_end(self):
+        good = self.read(FR3)
+        self.grows_with_the_size(lambda size: self.parses_only(
+            FR3, good + "<!-- tamheed:value column=statement -->\n````text\n" * size), 10_000)
+
+    def test_many_blocks_in_another_order(self):
+        good = self.read(FR1)
+
+        def prepare(size: int) -> Callable[[], object]:
+            cells = "".join(f"| key {n} | (long) |\n" for n in range(size))
+            blocks = "".join(f"<!-- tamheed:value field=key%20{n} -->\n" for n in reversed(range(size)))
+            return self.parses_only(FR1, good.replace('| owner | "ops" |\n', cells, 1) + blocks)
+        self.grows_with_the_size(prepare, 4000)
+
+    def test_many_left_out_cells(self):
+        family = RULES["families"][0]["table"]
+
+        def prepare(size: int) -> Callable[[], object]:
+            with mock.patch.object(mdparse, "_entity_names", lambda root, table: (
+                    [f"FR-{n}" for n in range(size)] if table == family else [])):
+                rules = mdparse.read_rules(self.out)
+            return lambda: [mdparse._left_out_id(f"RPT-{n}", rules) for n in range(size)]
+        self.grows_with_the_size(prepare, 1000)
+
+    def test_many_families_and_many_links(self):
+        def prepare(size: int) -> Callable[[], object]:
+            tables = ["x" + "".join(chr(97 + int(digit)) for digit in str(n)) for n in range(size)]
+            columns = {**RULES["columns"], **{table: RULES["columns"]["requirements"][:1] for table in tables}}
+            self.write("reference/rules.json", json.dumps(
+                {**RULES, "families": [{"table": table} for table in [*tables, *FAMILIES]], "columns": columns}))
+            self.write(EDGES, "# Trace edges\n\n| from_id | to_id | relation |\n| --- | --- | --- |\n" + "".join(
+                f"| [FR-{n}](requirements/FR-{n}.md) | [FR-1](requirements/FR-1.md) | x |\n" for n in range(size)))
+            with mock.patch.object(mdparse, "_entity_names", lambda root, table: []):
+                rules = mdparse.read_rules(self.out)
+            return lambda: mdparse._edges(mdparse._File(self.out, EDGES), "trace_edges", "# Trace edges", rules)
+        self.grows_with_the_size(prepare, 1000)
+
+    def test_the_reasons_do_not_hold_a_long_name_many_times(self):
+        """The first block has a long name. No refusal of a later block repeats it."""
+        good = self.read(FR1)
+        peaks = []
+        for size in (300, 1200):
+            cells = f"| {'k' * 40 * size} | (long) |\n" + "".join(f"| key {n} | (long) |\n" for n in range(size))
+            blocks = "".join(f"<!-- tamheed:value field=key%20{n} -->\n" for n in range(size))
+            call = self.parses_only(FR1, good.replace('| owner | "ops" |\n', cells, 1) + blocks)
+            tracemalloc.start()
+            call()
+            peaks.append(tracemalloc.get_traced_memory()[1])
+            tracemalloc.stop()
+        self.assertLess(peaks[1], 10 * peaks[0])
+
+    def test_a_long_column_name_is_not_repeated_for_each_record(self):
+        good = "# Registry\n" + "<!-- tamheed:record table=entity_types -->\n| column | value |\n| - | - |\n| id | x |\n" * 2
+        name = "n" * 100_000
+        columns = {**RULES["columns"], "entity_types": [{"name": "id", "type": "TEXT", "pk": True},
+                                                        {"name": name, "type": "TEXT", "pk": False}]}
+        self.write("reference/rules.json", json.dumps({**RULES, "columns": columns}))
+        self.write(REGISTRY, good)
+        with self.assertRaises(mdparse.Malformed) as caught:
+            mdparse._records(mdparse._File(self.out, REGISTRY), "entity_types", "# Registry",
+                             mdparse.read_rules(self.out))
+        self.assertLess(len(caught.exception.reason), 200)
 
 
 if __name__ == "__main__":

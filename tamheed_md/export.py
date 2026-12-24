@@ -9,11 +9,13 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Callable
 
-from tamheed_md import Files, Snapshot, facts, mdrender, source, use_engine
+from tamheed_md import Files, Snapshot, facts, is_link, mdrender, source, use_engine
 
 use_engine()
 import tamheed_server as srv  # noqa: E402
@@ -21,8 +23,10 @@ import tamheed_server as srv  # noqa: E402
 PagesFor = Callable[[Snapshot], Files]
 
 _NO_VERSION = "unknown"  # what the engine gives when its plugin manifest is absent
-# A page has a plain name in each part of its path, so no page leaves the folder.
-_PAGE = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*(?:/[A-Za-z0-9_-][A-Za-z0-9._-]*)*")
+# A page has a plain name in each part of its path, so no page leaves the folder. A part does
+# not end with a dot: Windows removes that dot, and `data.` is then `data`.
+_PART = r"[A-Za-z0-9_-](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?"
+_PAGE = re.compile(f"{_PART}(?:/{_PART})*")
 _OWN_FOLDERS = frozenset({"data", "reference"})
 
 
@@ -101,6 +105,8 @@ def _manifest(snapshot: Snapshot, rules: dict) -> dict:
 # --------------------------------------------------------------------------- the target
 
 def _target(out_dir: str | os.PathLike) -> Path:
+    if is_link(out_dir):
+        raise Refused("the target is a symbolic link or a junction. Name the folder that it leads to")
     out = Path(out_dir).resolve()
     if not out.parent.is_dir():
         raise Refused("the folder that must hold the target does not exist")
@@ -119,16 +125,23 @@ def _holds(folder: Path, path: Path) -> bool:
 
 def _write(out: Path, files: Files) -> None:
     """Write the files into a temporary folder beside the target. Rename it when each file is there."""
-    with tempfile.TemporaryDirectory(prefix=".tamheed-", dir=out.parent) as beside:
-        # The folder inside has the usual access rights. The temporary folder is for one user only.
-        made = Path(beside) / "x"
-        for folder in {(made / name).parent for name in files}:
+    # A plain `mkdir` gives the access rights of the parent. A folder of `tempfile` is for one user only.
+    beside = out.parent / f".tamheed-{secrets.token_hex(8)}"
+    had_target = out.exists()
+    beside.mkdir()
+    try:
+        for folder in {(beside / name).parent for name in files}:
             folder.mkdir(parents=True, exist_ok=True)
         for name, content in files.items():
-            (made / name).write_bytes(content)
-        if out.exists():
+            (beside / name).write_bytes(content)
+        if had_target:
             out.rmdir()  # not each system renames a folder to the name of an empty one
-        made.rename(out)
+        beside.rename(out)
+    finally:
+        if beside.exists():
+            shutil.rmtree(beside)
+        if had_target and not out.exists():
+            out.mkdir()
 
 
 # --------------------------------------------------------------------------- the empty package

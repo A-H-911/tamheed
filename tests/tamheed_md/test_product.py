@@ -185,6 +185,22 @@ class CommandTest(unittest.TestCase):
         self.assertEqual((code, errors), (0, ""))
         self.assertEqual(said.strip().split("\n")[-1], "clean")
 
+    def test_validate_names_each_folder_that_it_does_not_check(self) -> None:
+        # A viewer keeps its settings in such a folder, and so can a planted file. The word
+        # "clean" must not cover what the check did not read.
+        hidden = self.out / ".settings"
+        hidden.mkdir()
+        (hidden / "a.json").write_text("{}", encoding="utf-8")
+        try:
+            code, said, errors = run("validate", self.out, self.package)
+        finally:
+            (hidden / "a.json").unlink()
+            hidden.rmdir()
+        lines = said.strip().split("\n")
+        self.assertEqual((code, errors, lines[-1]), (0, "", "clean"))
+        self.assertEqual([line for line in lines if ".settings" in line and "not checked" in line], lines[:-1])
+        self.assertEqual(len(lines), 2)
+
     def test_validate_names_a_stale_block_of_the_index(self) -> None:
         index = self.out / "index.md"
         kept = index.read_bytes()
@@ -216,10 +232,24 @@ class CommandTest(unittest.TestCase):
             code, _, errors = run("export", self.package, self.root / "other")
         self.assertEqual((code, errors), (2, "refused: the disk is full\n"))
 
+    def test_an_error_that_the_tool_did_not_expect_is_the_code_2_and_never_1(self) -> None:
+        # The code 1 means that the folder differs. A fault of the tool must not say that.
+        for command in (("export", self.package, self.root / "other"), ("validate", self.out, self.package)):
+            with mock.patch.object(export, "export_data", side_effect=RuntimeError("caf\u00e9")), \
+                    mock.patch.object(validate, "validate", side_effect=KeyError("entries")):
+                code, said, errors = run(*command)
+            self.assertEqual((code, said), (2, ""))
+            self.assertEqual(len(errors.strip().split("\n")), 1)
+            self.assertTrue(errors.startswith("failed: "), errors)
+            self.assertNotIn("\u00e9", errors)
+
     def test_a_text_outside_ascii_is_written_with_escapes(self) -> None:
         with mock.patch.object(export, "export_data", side_effect=export.Refused("caf\u00e9")):
             _, _, errors = run("export", self.package, self.root / "other")
         self.assertEqual(errors, "refused: caf\\xe9\n")
+        with mock.patch.object(export, "export_data", side_effect=export.Refused("a\x1b[2Jb")):
+            _, _, errors = run("export", self.package, self.root / "other")
+        self.assertEqual(errors, "refused: a\\x1b[2Jb\n")
 
     def test_a_wrong_command_line_gives_the_code_2(self) -> None:
         self.assertEqual(run("export", self.package)[0], 2)

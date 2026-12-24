@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -25,7 +26,8 @@ from tamheed_md import (LEFT_OUT_TABLE, MARK, Files, Snapshot, codec, export, fa
 
 srv = fixtures.srv
 PAGES: Files = {"index.md": b"# Index\n", "guide/families/adrs.md": b"# ADRs\n"}
-SECRET = "Kestrel"  # a word that a test writes into a value, and that no finding can hold
+NOT_COMPARED = "data: the rows and the built blocks were not compared"
+SECRET = "Kestrel" # a word that a test writes into a value, and that no finding can hold
 
 _TMP: tempfile.TemporaryDirectory
 PACKAGES: dict[str, Path] = {}
@@ -53,6 +55,17 @@ def contents(folder: Path) -> Files:
 def pages_for(snapshot: Snapshot) -> Files:
     assert snapshot.tables["packages"]
     return dict(PAGES)
+
+
+def make_link(case: unittest.TestCase, target: Path, link: Path) -> None:
+    """Make a symbolic link. On a system that gives no right for that, make a junction."""
+    try:
+        os.symlink(target, link, target_is_directory=target.is_dir())
+    except OSError:
+        if not target.is_dir():
+            case.skipTest("this system does not let the test make a link to a file")
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
 
 
 class FolderCase(unittest.TestCase):
@@ -219,7 +232,7 @@ class FaultTest(FolderCase):
 
     def test_a_link_that_becomes_a_left_out_cell(self) -> None:
         self.cell("data/defects/DEF-001.md", "found_in", "SL-001 (left out)")
-        self.findings("data/defects/DEF-001.md, line ")
+        self.findings("data/defects/DEF-001.md, line ", NOT_COMPARED)
 
     def test_a_left_out_cell_that_the_store_does_not_have(self) -> None:
         self.cell("data/defects/DEF-001.md", "found_in", f"{SECRET} (left out)")
@@ -258,7 +271,20 @@ class FaultTest(FolderCase):
         for folder in (".obsidian", "data/.trash"):
             (self.out / folder).mkdir()
             (self.out / folder / "x.md").write_bytes(b"x")
-        self.assertEqual(validate.validate_snapshot(self.out, self.snapshot), validate.Report(0, []))
+        self.assertEqual(validate.validate_snapshot(self.out, self.snapshot), validate.Report(0, [], [
+            f"{name}: not checked (a folder whose name starts with a dot), 1 files"
+            for name in (".obsidian", "data/.trash")]))
+
+    def test_the_count_of_files_that_are_not_checked(self) -> None:
+        """A note counts the files of each folder below, and it does not change the code."""
+        (self.out / ".caf\u00e9/a/.b").mkdir(parents=True)
+        for name in ("x", "a/x", "a/y", "a/.b/x"):
+            (self.out / ".caf\u00e9" / name).write_bytes(b"\xff")
+        self.edit("data/adrs/ADR-0001.md", r"^No links\.$", SECRET)
+        report = validate.validate_snapshot(self.out, self.snapshot)
+        self.assertEqual((report.code, len(report.findings)), (1, 1))
+        self.assertEqual(report.notes, [
+            ".caf\\xe9: not checked (a folder whose name starts with a dot), 4 files"])
 
     def test_the_files_of_reference(self) -> None:
         self.edit("reference/manifest.json", r'"a standup report"', f'"{SECRET}"')
@@ -266,7 +292,49 @@ class FaultTest(FolderCase):
         with (self.out / "reference/schema.sql").open("ab") as file:
             file.write(b"-- more\n")
         self.edit("reference/rules.json", r'^  "event_types": \[', '  "event_types": [ "x",')
-        self.findings(*(f"reference/{name}: the file differs" for name in ("manifest.json", "rules.json", "schema.sql")))
+        self.findings(*(f"reference/{name}: the file differs" for name in ("manifest.json", "rules.json", "schema.sql")),
+                      NOT_COMPARED)
+
+    def test_rules_that_leave_a_family_out(self) -> None:
+        """The rules of the folder do not steer the check, so each of these files gives a report."""
+        rules = facts.rules()
+        rules["families"] = [item for item in rules["families"] if item["table"] != "acceptance_criteria"]
+        text = json.dumps(rules, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        (self.out / "reference/rules.json").write_bytes(text.encode("utf-8"))
+        for content in (b"\xff\xfe", b"no table\n", b"| a |\n| - |\n| requirement_id | " + b"[](" * 40_000 + b" |\n"):
+            (self.out / "data/acceptance_criteria/AC-001.md").write_bytes(content)
+            report = validate.validate_snapshot(self.out, self.snapshot)
+            self.assertEqual(report.code, 1)
+            self.assertTrue(report.findings[-1].startswith(NOT_COMPARED))
+            # The reader can refuse these rules too. No finding names the file of the family.
+            self.assertTrue(all(found.startswith("reference/rules.json") for found in report.findings[:-1]))
+
+    def test_a_key_that_has_no_file_name(self) -> None:
+        """Half of a surrogate pair has no UTF-8 form."""
+        rows = [{**row, "entity_type": "\ud800"} for row in self.snapshot.tables["omissions"]]
+        found = {**self.snapshot.tables, "omissions": rows}
+        lines = [*validate._rows(found, self.snapshot.tables, facts.rules())]
+        self.assertEqual(lines[1], "data/omissions.md: table omissions, id \\ud800: a row that the store does not hold")
+        self.edit("data/omissions.md", r"^\| entity_type \| [^\n]* \|$", "| entity_type | (fenced) |")
+        with (self.out / "data/omissions.md").open("ab") as file:
+            file.write(f'\n**column: entity_type**\n\n{MARK}value column=entity_type -->\n```json\n"\\ud800"\n```\n'
+                       f"{MARK}end column=entity_type -->\n".encode("ascii"))
+        report = validate.validate_snapshot(self.out, self.snapshot)
+        self.assertEqual(report.code, 1)
+        self.assertTrue(all(found.startswith(("data/omissions.md", NOT_COMPARED)) for found in report.findings))
+
+    def test_a_long_cell_takes_no_time(self) -> None:
+        """A pattern with two stars took cubic time here."""
+        self.assertFalse(validate._has_file("[](" * 100_000 + ")", "data/adrs/ADR-0001.md", set()))
+
+    def test_a_lone_carriage_return(self) -> None:
+        for name in (".gitattributes", "reference/schema.sql", "reference/manifest.json"):
+            content = (self.out / name).read_bytes()
+            (self.out / name).write_bytes(content[:4] + b"\r" + content[4:])
+            self.findings(f"{name}: the file differs")
+            (self.out / name).write_bytes(content)
+        self.edit("data/requirements/FR-001.md", "Triage each email", "Triage\r each email")
+        self.assertEqual(validate.validate_snapshot(self.out, self.snapshot).code, 1)
 
     def test_a_page(self) -> None:
         for name, content in PAGES.items():
@@ -279,11 +347,12 @@ class FaultTest(FolderCase):
     def test_a_file_that_is_not_in_the_format(self) -> None:
         self.cell("data/risks/RISK-001.md", "title", f"`{SECRET}`")
         self.edit("data/adrs/ADR-0001.md", r"^# ADR-0001$", f"# {SECRET}")
-        self.findings("data/adrs/ADR-0001.md, line 1: the file is not in the format (heading)")
+        self.findings("data/adrs/ADR-0001.md, line 1: the file is not in the format (heading)", NOT_COMPARED)
 
     def test_a_rules_file_that_is_not_json(self) -> None:
         (self.out / "reference/rules.json").write_bytes(b"{")
-        self.findings("reference/rules.json: the file differs", "reference/rules.json, line 1: the file is not in")
+        self.findings("reference/rules.json: the file differs", "reference/rules.json, line 1: the file is not in",
+                      NOT_COMPARED)
 
     def test_a_rules_file_that_is_nested_too_deep(self) -> None:
         deep = "[" * 50_000 + "]" * 50_000
@@ -291,14 +360,14 @@ class FaultTest(FolderCase):
         for content in (deep, text.replace("{", f'{{"deep": {deep},', 1)):
             (self.out / "reference/rules.json").write_bytes(content.encode("utf-8"))
             self.findings("reference/rules.json: the file differs",
-                          "reference/rules.json, line 1: the file is not in the format (form)")
+                          "reference/rules.json, line 1: the file is not in the format (form)", NOT_COMPARED)
 
     def test_a_rules_file_of_another_shape(self) -> None:
         rules = facts.rules()
         for value in ([], 7, {**rules, "columns": []}, {**rules, "families": [7]}, {**rules, "references": {"x": 1}}):
             (self.out / "reference/rules.json").write_text(json.dumps(value), encoding="utf-8")
             self.findings("reference/rules.json: the file differs",
-                          "reference/rules.json, line 1: the file is not in the format (form)")
+                          "reference/rules.json, line 1: the file is not in the format (form)", NOT_COMPARED)
 
 
 _OPENED: list[list[str]] = []  # the last item takes each path that the process opens or lists
@@ -313,9 +382,7 @@ sys.addaudithook(_record_path)
 
 
 class LinkTest(FolderCase):
-    """A link counts by the place that it leads to. No file outside the folder is read."""
-
-    AWAY = "the real place of this path is outside the folder"
+    """An export holds no link. Each one is a finding, wherever it leads, and the check reads none."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -323,13 +390,7 @@ class LinkTest(FolderCase):
         self.away = self.tmp / "away"
 
     def link(self, target: Path, link: Path) -> None:
-        try:
-            os.symlink(target, link, target_is_directory=target.is_dir())
-        except OSError:  # Windows with no right to make a symbolic link: a junction needs none
-            if not target.is_dir():
-                self.skipTest("this system does not let the test make a link to a file")
-            import _winapi
-            _winapi.CreateJunction(str(target), str(link))
+        make_link(self, target, link)
 
     def move_out(self, name: str) -> None:
         """Put a path of the folder outside, and a link in its place."""
@@ -347,60 +408,69 @@ class LinkTest(FolderCase):
         self.assertEqual([path for path in opened if path.startswith(os.path.realpath(self.away))], [])
         return report
 
+    def links(self, *names: str) -> None:
+        """Hold that the findings are the links, and the line that says what was not compared."""
+        report = self.check()
+        self.assertEqual((report.code, report.notes), (1, []))
+        self.assertEqual(report.findings[:-1],
+                         [f"{name}: a symbolic link or a junction, and an export holds none" for name in names])
+        self.assertTrue(report.findings[-1].startswith(NOT_COMPARED))
+
     def test_a_family_folder_outside(self) -> None:
         self.move_out("data/adrs")
-        self.assertEqual(self.check(), validate.Report(1, [f"data/adrs: {self.AWAY}"]))
+        self.links("data/adrs")
 
     def test_an_entity_file_outside(self) -> None:
         self.move_out("data/adrs/ADR-0001.md")
-        self.assertEqual(self.check(), validate.Report(1, [f"data/adrs/ADR-0001.md: {self.AWAY}"]))
+        self.links("data/adrs/ADR-0001.md")
 
     def test_the_rules_file_outside(self) -> None:
         self.move_out("reference/rules.json")
-        self.assertEqual(self.check(), validate.Report(1, [f"reference/rules.json: {self.AWAY}"]))
+        self.links("reference/rules.json")
 
     def test_the_folder_of_the_rules_outside(self) -> None:
         self.move_out("reference")
-        self.assertEqual(self.check(), validate.Report(1, [f"reference: {self.AWAY}"]))
+        self.links("reference")
 
     def test_the_other_files_are_still_compared(self) -> None:
         self.move_out("data/adrs")
         (self.out / "data/risks/RISK-001.md").unlink()
         (self.out / "notes.md").write_bytes(b"x\n")
         self.assertEqual([found.split(":")[0] for found in self.check().findings],
-                         ["data/adrs", "notes.md", "data/risks/RISK-001.md"])
+                         ["data/adrs", "notes.md", "data/risks/RISK-001.md", "data"])
 
     def test_an_extra_folder_outside(self) -> None:
+        """A link whose name starts with a dot is a link too."""
         self.away.mkdir()
         (self.away / "x.md").write_bytes(b"x\n")
         self.link(self.away, self.out / "more")
-        self.link(self.away, self.out / ".viewer")  # a folder with a dot is ignored
-        self.assertEqual(self.check(), validate.Report(1, [f"more: {self.AWAY}"]))
+        self.link(self.away, self.out / ".viewer")
+        self.links(".viewer", "more")
 
-    def test_a_link_to_a_folder_inside(self) -> None:
-        """The link is followed, so its files are extra files."""
+    def test_links_that_lead_inside(self) -> None:
         self.link(self.out / "data" / "adrs", self.out / "near")
-        report = self.check()
-        self.assertEqual(report.code, 1)
-        names = [f"near/{path.name}" for path in (self.out / "data" / "adrs").iterdir()]
-        self.assertEqual(report.findings, [f"{name}: the export does not have this file" for name in sorted(names)])
-
-    def test_a_family_folder_that_is_elsewhere_inside(self) -> None:
-        """A folder with a dot is no part of the export, so the link is the one way to the files."""
-        (self.out / ".store").mkdir()
-        (self.out / "data/adrs").rename(self.out / ".store/adrs")
-        self.link(self.out / ".store/adrs", self.out / "data/adrs")
-        self.assertEqual(self.check(), validate.Report(0, []))
-
-    def test_links_that_lead_round(self) -> None:
-        for name, target in (("a", "b"), ("b", "a")):
-            (self.out / name).mkdir()
-        for name, target in (("a", "b"), ("b", "a")):
-            self.link(self.out / target, self.out / name / "x")
         self.link(self.out, self.out / "data" / "top")
+        self.links("data/top", "near")
+
+    def test_a_link_in_a_folder_that_is_not_checked(self) -> None:
+        self.away.mkdir()
+        for name in ("x", "y"):
+            (self.away / name).write_bytes(b"x")
+        (self.out / ".viewer").mkdir()
+        self.link(self.away, self.out / ".viewer" / "away")
         report = self.check()
-        self.assertEqual(report.code, 1)
-        self.assertEqual({found.split(":")[0] for found in report.findings}, {"a/x/x", "b/x/x", "data/top"})
+        self.assertEqual((report.code, report.findings), (0, []))
+        self.assertEqual(report.notes, [
+            ".viewer: not checked (a folder whose name starts with a dot), 1 files"])
+
+    def test_many_links_in_each_folder(self) -> None:
+        """Each folder has two links to the next one, so 2 to the power 40 paths lead to the last one."""
+        for at in range(41):
+            (self.out / "z" / str(at)).mkdir(parents=True)
+        names = [f"z/{at}/{side}" for at in range(40) for side in "ab"]
+        for name in names:
+            self.link(self.out / "z" / str(int(name.split("/")[1]) + 1), self.out / name)
+        self.links(*sorted(names))
 
     def test_a_folder_that_is_itself_a_link(self) -> None:
         self.link(self.out, self.tmp / "alias")
@@ -440,6 +510,13 @@ class SameContentTest(FolderCase):
                 self.assertEqual(report, validate.Report(0, []))
                 shutil.rmtree(self.out)
 
+    def test_a_table_that_runs_to_the_end_of_the_file(self) -> None:
+        """The file of the edges has no last newline here, so its last line is a row."""
+        report = self.write(SNAPSHOTS["full"], lambda name, text: text.rstrip("\n")
+                            if name == "data/trace-edges.md" else text)
+        self.assertTrue((self.out / "data/trace-edges.md").read_bytes().endswith(b"|"))
+        self.assertEqual(report, validate.Report(0, []))
+
     def test_a_value_that_looks_like_a_built_block(self) -> None:
         snapshot = SNAPSHOTS["sparse"]
         value = f"a\n{MARK}built name=table -->\n{MARK}built name=links -->\nb"
@@ -449,19 +526,20 @@ class SameContentTest(FolderCase):
 
 
 class StoppedTest(FolderCase):
-    """Each case gives code 2 and one finding, and raises nothing."""
+    """Each case gives code 2 and raises nothing. The last finding says what stopped the check."""
 
     def setUp(self) -> None:
         super().setUp()
         shutil.copytree(EXPORTS["sparse"], self.out)
         self.rules = self.out / "reference" / "rules.json"
 
-    def stopped(self, report: validate.Report, word: str) -> None:
+    def stopped(self, report: validate.Report, word: str, *before: str) -> None:
+        """Hold the code, the reason and the findings before it."""
         self.assertEqual(report.code, 2)
-        self.assertEqual(len(report.findings), 1)
-        self.assertTrue(report.findings[0].startswith("the check could not run: "))
-        self.assertIn(word, report.findings[0])
-        self.no_value(report.findings[0], SNAPSHOTS["sparse"])
+        self.assertEqual(report.findings[:-1], [f"{name}: the file differs from a fresh export" for name in before])
+        self.assertTrue(report.findings[-1].startswith("the check could not run: "))
+        self.assertIn(word, report.findings[-1])
+        self.no_value(report.findings[-1], SNAPSHOTS["sparse"])
 
     def check(self, snapshot: Snapshot | None = None) -> validate.Report:
         return validate.validate_snapshot(self.out, snapshot or SNAPSHOTS["sparse"])
@@ -496,7 +574,15 @@ class StoppedTest(FolderCase):
             rules = facts.rules()
             del rules[key]
             self.rules.write_text(json.dumps(rules), encoding="utf-8")
-            self.stopped(self.check(), "shape")
+            self.stopped(self.check(), "shape", "reference/rules.json")
+
+    def test_the_findings_before_the_stop_stay(self) -> None:
+        (self.out / ".gitattributes").write_bytes(b"x\n")
+        (self.out / ".viewer").mkdir()
+        with mock.patch.object(validate.mdparse, "parse", side_effect=PermissionError("no access")):
+            report = self.check()
+        self.stopped(report, "no access", ".gitattributes")
+        self.assertEqual(len(report.notes), 1)
 
     def test_other_versions(self) -> None:
         rules = facts.rules()
@@ -555,9 +641,49 @@ class RefusalTest(FolderCase):
 
     def test_a_page_with_a_wrong_path(self) -> None:
         for name in ("data/x.md", "Data/x.md", "reference/x.md", "data", "../x.md", "guide/../../x.md", "/x.md",
-                     "C:/x.md", "guide\\x.md", ".obsidian/x.md", ".gitattributes", "guide//x.md", "guide/", "", "a\n"):
+                     "C:/x.md", "guide\\x.md", ".obsidian/x.md", ".gitattributes", "guide//x.md", "guide/", "", "a\n",
+                     "data./package.md", "guide./x.md", "guide/x.", "guide/x.."):
             with self.subTest(name):
                 self.refused(PACKAGES["sparse"], self.out, "a page", lambda _, name=name: {name: b"x\n"})
+
+    def test_a_target_that_is_a_link(self) -> None:
+        """The parent of the target can be reached through a link. The target itself cannot be one."""
+        real = self.tmp / "real"
+        real.mkdir()
+        make_link(self, real, self.out)
+        self.refused(PACKAGES["sparse"], self.out, "link")
+        with self.assertRaises(export.Refused) as caught:
+            export.init(self.out, "new-one", "T", "rnd")
+        self.assertIn("link", str(caught.exception))
+        self.assertEqual(list(real.iterdir()), [])
+        export.export_data(PACKAGES["sparse"], self.out / "new")
+        self.assertTrue((real / "new" / "reference" / "manifest.json").is_file())
+
+    def test_the_access_rights_are_those_of_a_plain_folder(self) -> None:
+        has_icacls = shutil.which("icacls") is not None
+        if has_icacls:  # the parent gives a right to the group of the users, which has this one number
+            subprocess.run(["icacls", str(self.tmp), "/grant", "*S-1-5-32-545:(OI)(CI)R"], capture_output=True,
+                           check=True)
+        plain = self.tmp / "plain"
+        (plain / "data").mkdir(parents=True)
+        (plain / "data" / "package.md").write_bytes(b"x\n")
+        export.export_data(PACKAGES["sparse"], self.out)
+        for name in ("", "data", "data/package.md"):
+            self.assertEqual((self.out / name).stat().st_mode, (plain / name).stat().st_mode, name)
+        if not has_icacls:
+            self.skipTest("this system has no icacls")
+        for name in ("", "data", "data/package.md"):
+            rights = [subprocess.run(["icacls", str(path)], capture_output=True, check=True).stdout
+                      .replace(os.fsencode(path), b"").split() for path in (plain / name, self.out / name)]
+            self.assertTrue(rights[0] == rights[1], f"the access rights of the folder differ: {name!r}")
+
+    def test_a_rename_that_fails(self) -> None:
+        """The empty folder of the user stays, and nothing is left beside it."""
+        self.out.mkdir()
+        with mock.patch.object(Path, "rename", side_effect=PermissionError("no access")):
+            with self.assertRaises(PermissionError):
+                export.export_data(PACKAGES["sparse"], self.out)
+        self.assertEqual(list(self.tmp.rglob("*")), [self.out])
 
     def test_a_page_function_that_fails(self) -> None:
         with self.assertRaises(ZeroDivisionError):

@@ -6,7 +6,9 @@ count or a text of the engine.
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -53,6 +55,43 @@ def _session(package: Path) -> Iterator[None]:
         if srv._CURRENT is not None:
             srv.package_close()
         srv.PACKAGE_ROOT = saved
+
+
+_opened: list[str] | None = None
+
+
+def _on_event(event: str, args: tuple) -> None:
+    if event == "open" and _opened is not None:
+        _opened.append(str(args[0]))
+
+
+@functools.lru_cache(maxsize=None)
+def _install_hook() -> None:
+    """Add the hook one time, at its first use. Python has no way to remove a hook."""
+    sys.addaudithook(_on_event)
+
+
+@contextlib.contextmanager
+def _opens() -> Iterator[list[str]]:
+    """Give the list of each path that the process opens in this block."""
+    global _opened
+    _install_hook()
+    _opened = paths = []
+    try:
+        yield paths
+    finally:
+        _opened = None
+
+
+def _link(target: Path, link: Path) -> None:
+    """Make a symbolic link. On Windows with no right to make one, make a junction to a folder."""
+    try:
+        os.symlink(target, link, target_is_directory=target.is_dir())
+    except OSError:
+        if not target.is_dir():
+            raise unittest.SkipTest("this system lets no user link a file") from None
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
 
 
 def _expected(package: Path) -> tuple[dict[str, dict], set[tuple]]:
@@ -146,12 +185,29 @@ class SourceTest(unittest.TestCase):
                    if r["entry"] == "The standup draft is ready."]
         defect = [r for r in snapshot.tables["defects"] if r["id"] == "DEF-002"]
         self.assertEqual([journal[0]["subject_id"], defect[0]["found_in"]], ["RPT-001", "RPT-001"])
+        with contextlib.closing(store.load(self.packages["full"] / "data")) as conn:
+            edges = sorted(conn.execute("SELECT from_id, to_id, relation FROM trace_edges"))
+        self.assertIn(("RPT-001", "FR-001", "relates_to"), edges)
         self.assertEqual(snapshot.left_out, [
             md.LeftOut(REPORTS, "RPT-001", None, "a standup report"),
-            md.LeftOut("trace_edges", "RPT-001 FR-001 relates_to", None, "an edge of a standup report"),
+            *[md.LeftOut("trace_edges", " ".join(edge), None, "an edge of a standup report")
+              for edge in edges if "RPT-001" in edge[:2]],
             md.LeftOut("defects", "DEF-002", "found_in", "a reference to a standup report"),
             md.LeftOut("progress_entries", journal[0]["id"], "subject_id",
                        "a reference to a standup report")])
+
+    def test_an_edge_with_a_report_at_each_end_is_left_out(self) -> None:
+        ends = [("FR-1", "FR-2"), ("FR-1", "RPT-1"), ("RPT-1", "FR-1"), ("RPT-1", "RPT-1")]
+        edges = [{"from_id": a, "to_id": b, "relation": "relates_to"} for a, b in ends]
+        self.assertEqual([source._touches(edge, {"RPT-1"}) for edge in edges],
+                         [False, True, True, True])
+        made_up = {REPORTS: [{"id": "RPT-1"}], "trace_edges": edges}
+        with contextlib.closing(store.connect()) as conn, \
+                mock.patch.object(source, "_rows", lambda conn, table, is_family: made_up.get(table, [])):
+            snapshot = source._snapshot(conn)
+        self.assertEqual(snapshot.tables["trace_edges"], edges[:1])
+        self.assertEqual([item.key for item in snapshot.left_out],
+                         ["RPT-1", *[f"{a} {b} relates_to" for a, b in ends[1:]]])
 
     def test_a_report_is_found_by_its_table_and_not_by_the_letters_of_its_id(self) -> None:
         package = self._copy("sparse")
@@ -225,17 +281,135 @@ class SourceTest(unittest.TestCase):
         row = _rows(self.packages["sparse"] / "data" / "requirements.jsonl")[0]
         broken = {"a broken line": b"{broken\n",
                   "bytes that are not UTF-8": b"\xff\n",
-                  "an unknown key": json.dumps({**row, "from_the_future": 1}).encode(),
                   "a line with a number": b"5\n",
-                  "a line with an empty list": b"[]\n",
-                  "a value that is a list": json.dumps({**row, "title": [1]}).encode(),
-                  "an integer that is too large": json.dumps({**row, "introduced_in": 2 ** 70}).encode(),
-                  "a value that a CHECK refuses": json.dumps({**row, "lifecycle_status": "?"}).encode()}
+                  "a line with an empty list": b"[]\n"}
+        changes = {"an unknown key": {"from_the_future": 1}, "a value that is a list": {"title": [1]},
+                   "an integer that is too large": {"introduced_in": 2 ** 70},
+                   "a value that a CHECK refuses": {"lifecycle_status": "?"}}
+        broken.update({what: json.dumps({**row, **change}).encode() + b"\n"
+                       for what, change in changes.items()})
         for what, data in broken.items():
             with self.subTest(what):
                 package = self._copy("sparse")
                 (package / "data" / "requirements.jsonl").write_bytes(data)
+                with self.assertRaises(source._NOT_LOADED):
+                    store.load(package / "data")
                 self._refused(package)
+
+    def test_a_line_that_two_readers_read_in_two_ways_is_refused(self) -> None:
+        for what, wrong in (("NaN", "NaN"), ("Infinity", "Infinity"), ("-Infinity", "-Infinity"),
+                            ("a number that is too large", "1e999"), ("two keys", '"SECRET","{}":"SECRET"')):
+            with self.subTest(what):
+                package = self._copy("full")
+                path = package / "data" / "glossary_terms.jsonl"
+                line = path.read_text(encoding="utf-8")
+                column = [c for c, v in _rows(path)[0].items() if v is None][-1]
+                second = line.replace("GT-001", "GT-002").replace("triage", "label").replace(
+                    f'"{column}":null', f'"{column}":{wrong.replace("{}", column)}')
+                path.write_bytes((line + second).encode("utf-8"))
+                store.load(package / "data").close()  # the engine's loader accepts the line
+                reason = self._refused(package)
+                self.assertIn("glossary_terms.jsonl:2:", reason)
+                for text in ("SECRET", "NaN", "Infinity", "1e999"):
+                    self.assertNotIn(text, reason)
+
+    def test_a_line_that_only_a_carriage_return_ends_is_refused(self) -> None:
+        package = self._copy("full")
+        path = package / "data" / "requirements.jsonl"
+        path.write_bytes(path.read_bytes().replace(b"\n", b"\r", 1))
+        store.load(package / "data").close()  # the engine's loader also ends a line there
+        self.assertIn("requirements.jsonl:1:", self._refused(package))
+
+    def test_a_table_file_that_is_cut_is_refused(self) -> None:
+        whole = (self.packages["full"] / "data" / "glossary_terms.jsonl").read_bytes()
+        for what, data in (("no last newline", whole[:-1]), ("no byte", b""), ("no row", b"\n \r\n")):
+            with self.subTest(what):
+                package = self._copy("full")
+                (package / "data" / "glossary_terms.jsonl").write_bytes(data)
+                store.load(package / "data").close()  # the engine's loader accepts the file
+                self.assertIn("glossary_terms.jsonl", self._refused(package))
+
+    def test_an_absent_table_file_is_a_table_with_no_row(self) -> None:
+        package = self._copy("full")
+        (package / "data" / "glossary_terms.jsonl").unlink()
+        self.assertEqual(source.read(package).tables["glossary_terms"], [])
+
+    def test_windows_line_ends_give_the_same_rows(self) -> None:
+        package = self._copy("full")
+        for path in (package / "data").glob("*.jsonl"):
+            path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual(source.read(package), source.read(self.packages["full"]))
+
+    def test_a_half_written_store_is_refused(self) -> None:
+        package = self._copy("sparse")
+        write = store._write_atomic
+
+        def failing(path: Path, data: bytes) -> int:
+            if path.name == "decisions.jsonl":
+                raise OSError("no room")
+            return write(path, data)
+
+        with _session(package), mock.patch.object(store, "_write_atomic", failing):
+            srv.entity_upsert([fixtures._req("FR-002"),
+                               {"type": "decision", "id": "DEC-002", "title": "Two", "lifecycle_status": "Proposed"}])
+            srv.package_close()
+        sidecar = package / "data" / "decisions.jsonl.unflushed"
+        self.assertTrue(sidecar.is_file())
+        reason = self._refused(package)
+        self.assertIn(sidecar.name, reason)
+        self.assertIn("engine", reason)
+        sidecar.unlink()
+        source.read(package)
+
+    # ----------------------------------------------------------------- links
+
+    def _refused_unread(self, package: Path, name: str) -> None:
+        """Prove that the store is refused by the name of the link, and that no file was opened."""
+        with _opens() as paths:
+            reason = self._refused(package)
+        self.assertIn(name, reason)
+        self.assertEqual([p for p in paths if package.name in p or "victim" in p], [])
+
+    def test_a_data_folder_that_is_a_link_is_refused_unread(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            victim = Path(shutil.copytree(self.packages["full"], Path(tmp) / "victim"))
+            package = Path(tmp) / "linked"
+            package.mkdir()
+            _link(victim / "data", package / "data")
+            store.load(package / "data").close()  # the engine's loader follows the link
+            self._refused_unread(package, "data")
+            shutil.rmtree(victim)  # a link that leads nowhere
+            self._refused_unread(package, "link")
+
+    def test_a_file_of_data_that_is_a_link_is_refused_unread(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            victim = Path(shutil.copytree(self.packages["full"], Path(tmp) / "victim"))
+            package = Path(shutil.copytree(self.packages["full"], Path(tmp) / "linked"))
+            path = package / "data" / "requirements.jsonl"
+            path.unlink()
+            _link(victim / "data" / path.name, path)
+            self._refused_unread(package, path.name)
+
+    def test_a_folder_in_data_that_is_a_link_is_refused_unread(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            victim = Path(shutil.copytree(self.packages["full"], Path(tmp) / "victim"))
+            package = Path(shutil.copytree(self.packages["full"], Path(tmp) / "linked"))
+            _link(victim, package / "data" / "away")
+            self._refused_unread(package, "away")
+
+    def test_a_package_that_is_reached_through_a_link_is_read(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _link(self.packages["full"], Path(tmp) / "alias")
+            with _opens() as paths:
+                snapshot = source.read(Path(tmp) / "alias")
+            self.assertEqual(snapshot, source.read(self.packages["full"]))
+            self.assertTrue([p for p in paths if "alias" in p])  # the record of opened files works
+
+    def test_a_plain_folder_in_data_is_not_read(self) -> None:
+        package = self._copy("sparse")
+        (package / "data" / "sub").mkdir()
+        (package / "data" / "sub" / "requirements.jsonl").write_bytes(b"{broken\n")
+        self.assertEqual(source.read(package), source.read(self.packages["sparse"]))
 
     def test_the_reason_names_the_file_of_a_broken_line(self) -> None:
         package = self._copy("sparse")

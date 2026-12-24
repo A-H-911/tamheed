@@ -4,7 +4,8 @@
     python tamheed_md validate <out-dir> <package-dir>
     python tamheed_md init <out-dir> --name <name> --title <title> --profile <profile>
 
-The exit code is 0 for success, 1 when `validate` finds a difference, and 2 for a refusal.
+The exit code is 0 for success, 1 when `validate` finds a difference, and 2 for a refusal
+or for a fault of the tool.
 """
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ from typing import TextIO
 # `python tamheed_md` puts this folder on the path, and not the folder that holds the package.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tamheed_md import export, product, validate  # noqa: E402
+from tamheed_md import export, one_line, product, validate  # noqa: E402
 
 _RESULT = {0: "clean", 1: "the folder differs from the store", 2: "the check did not run"}
 
@@ -27,8 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "validate":
             report = validate.validate(args.out_dir, args.package_dir, product.pages_for)
-            for finding in report.findings:
-                _say(finding, sys.stdout)
+            for line in (*report.findings, *report.notes):
+                _say(line, sys.stdout)
             _say(_RESULT[report.code], sys.stdout)
             return report.code
         if args.command == "export":
@@ -37,6 +38,11 @@ def main(argv: list[str] | None = None) -> int:
             export.init(args.out_dir, args.name, args.title, args.profile, product.pages_for)
     except (export.Refused, OSError) as error:
         _say(f"refused: {error}", sys.stderr)
+        return 2
+    except Exception as error:  # noqa: BLE001 - the last line of defence of a command
+        # Python ends with the code 1 for an error that nobody catches, and 1 means here that
+        # the folder differs. A fault of the tool is the code 2, with its name.
+        _say(f"failed: {type(error).__name__}: {error}", sys.stderr)
         return 2
     _say(f"wrote {args.out_dir}", sys.stdout)
     return 0
@@ -60,7 +66,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def _say(text: str, stream: TextIO) -> None:
     """Write one line that each console can show. A text can hold any character."""
-    stream.write(text.encode("ascii", "backslashreplace").decode("ascii") + "\n")
+    stream.write(one_line(text) + "\n")
 
 
 if __name__ == "__main__":

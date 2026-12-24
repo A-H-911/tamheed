@@ -41,7 +41,7 @@ page of its own: that page carries it. An entry with no place in the export is a
 | Encoding | UTF-8 with no byte order mark. |
 | Line end | One newline character (U+000A). Each file ends with one newline. |
 | Line | A line ends at a newline only. A reader splits text on the newline character and never calls `str.splitlines`. |
-| Carriage return | A writer never writes one. A reader removes each one before it reads lines. |
+| Carriage return | A writer never writes one. A reader reads a carriage return and a newline together as one newline: a checkout can give such line ends. It refuses each other carriage return (5.6), because a reader that removes one changes what the file says. |
 | Refused bytes | A reader refuses a file that is not UTF-8, and a file that starts with a byte order mark. |
 | Clock | No file holds the time of the export. Two exports of one store are equal byte for byte. |
 | `.gitattributes` | The file holds one line: `* text eol=lf`. |
@@ -259,6 +259,10 @@ obeys all of these rules:
 3. It holds no integer of more than 1000 digits, at any level.
 4. Each key of the object itself is simple text. A key of an object inside a value can be
    any text.
+5. Each number with a point or an exponent is one that a float holds. A float changes
+   `1e-400` to zero and cuts `12345678901234567.89`. The test is that the decimal value of
+   the stored text equals the decimal value of the float. So `1.50` passes, and the field
+   table writes it as `1.5`.
 
 For each other text it gives `None`. Then the text is plain text of the column, and rows 6
 to 9 of section 5.2 apply.
@@ -338,7 +342,8 @@ does not apply the two bounds of `fields_of`: `mdparse` applies them to the whol
 | A left-out reference in a column that has one family as its `target` | The row of the cell | `link` |
 | A table name in `reference/rules.json` with a character outside `a` to `z` and `_` | Line 1 of that file | `form` |
 | `reference/rules.json` with another shape than section 10 gives, or nested too deep | Line 1 of that file | `form` |
-| A file or a folder of the export whose real place is outside the folder (a symbolic link, a junction) | Line 1 of that path | `place` |
+| A file or a folder of the export that is a symbolic link or a junction | Line 1 of that path | `place` |
+| A carriage return that no newline follows | The line of the character | `line` |
 | A cell that the codec refuses | The row of the cell | `form` |
 | A `(long)` or `(fenced)` cell with no block | The row of the cell | `block` |
 | A `(fields)` cell with no field table | The row of the cell | `field` |
@@ -358,7 +363,7 @@ does not apply the two bounds of `fields_of`: `mdparse` applies them to the whol
 | Two rows of a table, or two records of a file, with one primary key | The second one | `key` |
 | A line that is not empty and belongs to no part | That line | `part` |
 
-When a file has more than one fault, the fault on the lowest line wins. When two faults fall
+When a file has more than one fault, the fault on the lowest line wins. Three faults come before each other fault of the file, on whatever line they are. They are bytes that are not UTF-8, a link, and a carriage return that no newline follows. The reader finds them before it reads the lines. When two faults fall
 on one line, the first of this list wins: the label, the cell of the block, the order, the
 codec.
 
@@ -700,7 +705,7 @@ never import the engine: they read `rules` only.
 | | `class Refused(Exception)`, made as `Refused(reason)`. The text is one line. |
 | `validate` | `validate(out_dir, package_dir, pages_for: PagesFor \| None = None) -> Report` |
 | | `validate_snapshot(out_dir, snapshot: Snapshot, pages_for: PagesFor \| None = None) -> Report` |
-| | `Report`, a named tuple: `code` (0 clean, 1 differences, 2 the check did not run) and `findings`, a list of lines |
+| | `Report`, a named tuple: `code` (0 clean, 1 differences, 2 the check did not run), `findings` and `notes`, each a list of lines |
 | `guide` | `load_census() -> Census` |
 | | `pages(snapshot: Snapshot, rules: dict, census: Census) -> Files` |
 | `product` | `pages_for(snapshot: Snapshot) -> Files` |
@@ -723,17 +728,18 @@ More rules for the table above:
   part of the folder. So it refuses a table name that is not made of the letters `a` to `z`
   and `_` only. The refusal is `Malformed` for `reference/rules.json`, line 1, with the word
   `form`. So a name cannot lead outside the folder.
-- `mdparse` and `validate` read no file whose real place is outside the folder. A symbolic
-  link and a junction count by the place that they lead to: `inside(folder, path)` of
-  `tamheed_md/__init__.py` decides. `mdparse` raises `Malformed` for such a file or folder,
-  line 1, with the word `place`, before it reads it. `validate` gives the code 1 and one
-  finding for each such path, and reads none of them. A link to a place inside the folder
-  is followed.
-- The two modules ask `inside` for each folder that they enter, and for a file only when
-  the file is itself a symbolic link. A file that is no link has its real place in the
-  folder that holds it, so the check of the folder covers it.
-- A link that leads back to a folder that holds it is not followed. `validate` gives one
-  finding for it, and the code 1.
+- **No link is followed.** An export holds no symbolic link and no junction, and a store
+  holds none. `is_link(path)` of `tamheed_md/__init__.py` tells if a path is itself one,
+  wherever it leads. `mdparse` raises `Malformed` for a link below the folder, line 1, with
+  the word `place`, before it reads it or lists it. `validate` gives the code 1 and one
+  finding for each link, and reads none. `source.read` refuses a store whose `data` folder
+  or one of whose files is a link: `WrongShape`. `export` refuses a target that is a link.
+  The folder that the caller names can itself be reached through a link.
+- A module asks `is_link` for each folder that it enters, and for each file. For a file,
+  the system says with the listing of its folder if it is a symbolic link, so the check
+  costs little.
+- Not covered: a hard link, and a file that another process changes while the tool reads.
+  A folder that someone else can write to during a run is outside what this tool checks.
 - `mdparse.parse` raises `FileNotFoundError` when `reference/rules.json` is absent, and
   `KeyError` when it lacks one of the three keys. `validate` gives the code 2 for each.
 - A `reference/rules.json` that is JSON and has another shape than section 10 gives is not
@@ -742,7 +748,7 @@ More rules for the table above:
   exception for the content of that file.
 - `mdparse.built` reads an entity file through the record reader, because a fenced value can
   hold a line that looks like a marker. So it raises `Malformed` for a broken record. It
-  gives the text after the carriage returns are removed.
+  gives the text with each carriage return and newline read as one newline.
 - `mdparse.built` gives the content of each built block as it is in the folder. The key is
   `<path>#<name>`, for example `data/requirements/FR-001.md#links`. The value is the lines
   between the two marker lines, each with its newline. It reads `index.md` too.
@@ -754,18 +760,44 @@ More rules for the table above:
 - `export.Refused` is the one refusal of `export`. It wraps each refusal of `source`, of
   `mdrender` and of the engine. Only an `OSError` of the system also reaches the caller.
 - The path of a page that `pages_for` gives has plain parts, each one matching
-  `[A-Za-z0-9_-][A-Za-z0-9._-]*`. Its first part is not `data` or `reference`.
+  `[A-Za-z0-9_-][A-Za-z0-9._-]*`. No part ends with a dot: Windows removes such a dot, and
+  the page would land in another folder. The first part is not `data` or `reference`.
 - `validate` compares the rows and the built blocks of `data/`, and not the bytes. So a
   folder with other padding or more empty lines is clean. It compares each other file with a
-  fresh export, after it removes the carriage returns.
+  fresh export, after it reads each carriage return and newline as one newline.
 - A finding of `validate` is one line of printable ASCII. It names the file, the table, the
   key of the row and the column. It holds no value of a column outside the key. The key of
   an edge is its two ids and its relation, as the folder gives them.
-- `validate` compares built text exactly, after it removes the carriage returns. Other
+- `validate` compares built text exactly, with each carriage return and newline read as one newline. Other
   padding or one more empty line inside a built block makes the block stale.
-- `validate` ignores a folder whose name starts with a dot, as the reader does. A viewer can
-  keep its settings there. A file whose name starts with a dot is an extra file, and
-  `.gitattributes` is the one such file of the export. An empty folder is no finding.
+- `validate` does not read a folder whose name starts with a dot, as the reader does not.
+  A viewer can keep its settings there. It gives one note for each such folder, with the
+  count of its files. An example of a note is
+  `.obsidian: not checked (a folder whose name starts with a dot), 3 files`. A note never
+  changes the code. So the word "clean" does not cover such a folder,
+  and a person who is handed a folder sees a planted `.claude` or `.vscode` there. A link
+  whose name starts with a dot is a finding and no note. A file whose name starts with a
+  dot is an extra file, and `.gitattributes` is the one such file of the export. An empty
+  folder is no finding.
+- When one file is not in the format, `validate` cannot compare the rows and the built
+  blocks of the folder. It then says so in a finding of its own, beside the finding of the
+  file. It still compares each file outside `data/`. The same holds after a link. It also holds
+  when the folder's `reference/rules.json` differs from the one of this build. The check
+  does not read the rows with rules that the folder gives.
+- Other `versions` in `reference/rules.json` give the code 2 before another comparison, so
+  that report has one line. The check can also stop with the code 2 at a later point. The
+  findings that it has then stay, and the line with the reason is the last one.
+- `source.read` refuses a store that a second reader would read in another way. It refuses
+  a line with a key two times. It refuses a line with `NaN`, `Infinity` or a number past
+  the range of a float. It refuses a table file with no newline at its end, and one with
+  no line. The reason gives the file and the line, and no text of the line. The engine opens such a
+  store. An absent table file is a table with no row, as in the engine. A file that is cut
+  exactly at the end of a line reads as a smaller table: no reader can see that cut.
+- `source.read` refuses a store that holds a file `<table>.jsonl.unflushed`: `WrongShape`.
+  The engine leaves that file when a write to the store failed, and the store is then half
+  written. The engine's own `package_open` deals with it.
+- A command gives the code 2 for an error that the tool did not expect, with the name of
+  the error in one line. The code 1 only ever means that the folder differs.
 - The code is 1 for a file that is not in the format. The finding then gives the file, the
   line and the reason word. The code is 2 when the check cannot run. The causes are a store
   that `source` refuses, a folder with no `reference/rules.json`, other versions in that

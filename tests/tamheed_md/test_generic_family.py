@@ -54,6 +54,9 @@ class GenericFamilyTest(unittest.TestCase):
                 {"id": "ZZ-001", "title": "A short title", "rank": 7, "about": other, "custom_attributes": None},
                 {"id": "ZZ-002", "title": LONG_TITLE, "rank": None, "about": None,
                  "custom_attributes": json.dumps({"k": [1, "1", True]}, ensure_ascii=False)},
+                # The text of a JSON object in a column that is not `custom_attributes` is text.
+                {"id": "ZZ-003", "title": '{"a": 1, "b": [true]}', "rank": 0, "about": None,
+                 "custom_attributes": '{"n": 1e-400}'},
             ]
             cls.other = other
             cls.stored = stored
@@ -72,7 +75,8 @@ class GenericFamilyTest(unittest.TestCase):
 
     def test_the_writer_gives_its_records_and_its_table(self) -> None:
         mine = sorted(name for name in self.files if f"/{TABLE}" in name)
-        self.assertEqual(mine, [f"data/{TABLE}.md", f"data/{TABLE}/ZZ-001.md", f"data/{TABLE}/ZZ-002.md"])
+        self.assertEqual(mine, [f"data/{TABLE}.md", f"data/{TABLE}/ZZ-001.md", f"data/{TABLE}/ZZ-002.md",
+                                f"data/{TABLE}/ZZ-003.md"])
 
     def test_the_reader_gives_the_rows_back_with_type(self) -> None:
         self.assertEqual(self.read[TABLE], self.rows)
@@ -80,10 +84,17 @@ class GenericFamilyTest(unittest.TestCase):
             self.assertEqual(list(found), list(wanted))
             self.assertEqual([type(value) for value in found.values()], [type(value) for value in wanted.values()])
 
+    def test_a_number_that_a_float_does_not_hold_stays_text(self) -> None:
+        # `1e-400` would become zero in a field table. The record keeps the stored text.
+        record = self.files[f"data/{TABLE}/ZZ-003.md"].decode("utf-8")
+        self.assertNotIn("| custom field | value |", record)
+        self.assertIn("1e-400", record)
+        self.assertEqual(self.read[TABLE][2]["custom_attributes"], '{"n": 1e-400}')
+
     def test_its_built_blocks_are_there(self) -> None:
         self.assertEqual(sorted(name for name in self.blocks if f"/{TABLE}" in name),
                          [f"data/{TABLE}.md#table", f"data/{TABLE}/ZZ-001.md#links",
-                          f"data/{TABLE}/ZZ-002.md#links"])
+                          f"data/{TABLE}/ZZ-002.md#links", f"data/{TABLE}/ZZ-003.md#links"])
 
     def test_the_target_of_its_reference_names_it_as_a_source(self) -> None:
         # The reference is a link in the record of ZZ-001. The `links` block of the target

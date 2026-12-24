@@ -4,14 +4,15 @@ The read takes no lock and writes nothing. The store can be open in a session of
 """
 from __future__ import annotations
 
-import hashlib
 import json
+import math
 import os
 import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from tamheed_md import LEFT_OUT_TABLE, LeftOut, Row, Snapshot, Tables, normal, use_engine
+from tamheed_md import (LEFT_OUT_TABLE, LeftOut, Row, Snapshot, Tables, unique_keys, is_link, normal,
+                        use_engine)
 
 use_engine()
 import store  # noqa: E402
@@ -42,42 +43,63 @@ def read(package_dir: str | os.PathLike) -> Snapshot:
     A store that is not this build's shape raises `WrongShape`. A file that changes, appears
     or leaves during the read raises `Moved`. A file that the system cannot read raises
     `OSError`.
+
+    The engine opens some stores that this function refuses. Such a store holds a link, a
+    file that a failed write left, or a file that `_check_lines` refuses.
+
+    One limit: a table with no file is a table with no row, as in the engine. So a file that
+    is lost, or that is cut exactly at the end of a line, is not found here. The load finds
+    it only when another row names a lost row.
     """
     package = Path(package_dir)
     data = package / "data"
+    if is_link(data):
+        raise WrongShape("the data folder is a link, and this tool follows no link")
     if not data.is_dir():
         raise WrongShape("the package folder holds no data folder")
-    before = _fingerprint(data)
+    before = _contents(data)
     try:
-        _check_package_row(data)
+        _check_package_row(before)
         with closing(_load(data)) as conn:
-            _check_files(package, store._tables(conn))
+            _check_files(package, before, store._tables(conn))
             return _snapshot(conn)
     finally:
         # This check also runs after a refusal. A file that moved is then the true cause.
-        after = _fingerprint(data)
+        after = _contents(data)
         for name in sorted(before.keys() | after.keys()):
             if before.get(name) != after.get(name):
                 raise Moved(name)
 
 
-def _fingerprint(data: Path) -> dict[str, str]:
-    """Give the digest of each file of the data folder."""
-    digests = {}
-    for path in sorted(data.iterdir()):
+def _contents(data: Path) -> dict[str, bytes]:
+    """Give the bytes of each file of the data folder.
+
+    A link is refused before the first file is read. A plain folder in the data folder is no
+    part of a store, as in the engine: nothing in it is read, and it stops nothing.
+    """
+    paths = sorted(data.iterdir())
+    for path in paths:
+        if is_link(path):
+            raise WrongShape(f"data/{path.name!a} is a link, and this tool follows no link")
+    files = {}
+    for path in paths:
         if path.is_file():
             try:
-                digests[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+                files[path.name] = path.read_bytes()
             except FileNotFoundError:
                 raise Moved(path.name) from None
-    return digests
+    return files
 
 
-def _check_package_row(data: Path) -> None:
-    """Refuse a store that has no single package row, or that an engine before v4 wrote."""
-    path = data / "packages.jsonl"
+def _check_package_row(files: dict[str, bytes]) -> None:
+    """Refuse a half written store, a store that has no single package row, and a store that
+    an engine before v4 wrote."""
+    for name in files:
+        if name.endswith(".jsonl.unflushed"):
+            raise WrongShape(f"a write to the store failed and left the file {name!a}. Open the"
+                             " package with the engine first, and follow its warning")
     try:
-        lines = path.read_text(encoding="utf-8").split("\n") if path.exists() else []
+        lines = files.get("packages.jsonl", b"").decode("utf-8").split("\n")
         rows = [json.loads(line) for line in lines if line.strip()]
         versions = [str(row.get("package_version")) for row in rows]
     except _NOT_LOADED as exc:
@@ -95,17 +117,42 @@ def _load(data: Path) -> sqlite3.Connection:
         raise WrongShape(f"the engine does not load the store: {exc}") from exc
 
 
-def _check_files(package: Path, tables: list[str]) -> None:
+def _check_files(package: Path, files: dict[str, bytes], tables: list[str]) -> None:
     """Refuse what the engine's loader accepts without a word: a file that is no table of
-    this build, and a file that lacks a column. The loader fills that column with null."""
+    this build, a file that `_check_lines` refuses, and a file that lacks a column. The
+    loader fills that column with null."""
     known = {f"{table}.jsonl" for table in tables}
-    for name in sorted(path.name for path in (package / "data").iterdir()):
-        if name.lower().endswith(".jsonl") and name not in known:
-            raise WrongShape(f"the data file {name!a} is not a table of this build")
+    for name, content in files.items():
+        if name.lower().endswith(".jsonl"):
+            if name not in known:
+                raise WrongShape(f"the data file {name!a} is not a table of this build")
+            _check_lines(name, content.decode("utf-8"))
     behind = srv._columns_behind(package)
     if behind:
         lacks = ", ".join(f"{table}.{column}" for table in sorted(behind) for column in behind[table])
         raise WrongShape(f"an earlier engine wrote the store. It lacks these columns: {lacks}")
+
+
+def _check_lines(name: str, text: str) -> None:
+    """Refuse a file that the engine did not write whole, and a line with two readings.
+
+    The engine writes no file for a table with no row, and it ends each line with a newline.
+    A key that a line holds two times and a number that is not finite have two readings: the
+    engine's loader keeps the last value, and it turns `NaN` into null.
+    """
+    if not text.strip():
+        raise WrongShape(f"the data file {name} holds no row. A table with no row has no file")
+    if not text.endswith("\n"):
+        raise WrongShape(f"the last line of the data file {name} has no newline: the file can be cut")
+    for number, line in enumerate(text.split("\n"), 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line, object_pairs_hook=unique_keys)
+        except ValueError as exc:
+            raise WrongShape(f"{name}:{number}: {exc}") from exc
+        if any(isinstance(value, float) and not math.isfinite(value) for value in row.values()):
+            raise WrongShape(f"{name}:{number}: a number is not finite")
 
 
 def _snapshot(conn: sqlite3.Connection) -> Snapshot:

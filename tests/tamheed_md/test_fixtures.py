@@ -46,7 +46,11 @@ class FixturesTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             faults = fixtures.trial_ready(fixtures.trial(Path(tmp)))
         # A fault here is news about the engine, not a broken fixture: the trial needs to know.
+        # So this test does not ask for an empty list (no tracking). It asks that the function
+        # gives texts and leaves no open package behind.
         self.assertIsInstance(faults, list)
+        self.assertTrue(all(isinstance(fault, str) and fault for fault in faults))
+        self.assertIsNone(fixtures.srv._CURRENT)
 
     def test_behind_lacks_the_newest_families(self):
         with tempfile.TemporaryDirectory() as tmp:

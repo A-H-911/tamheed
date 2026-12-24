@@ -11,7 +11,9 @@ import math
 import os
 import re
 import sqlite3
+import stat
 import sys
+from decimal import Decimal
 from pathlib import Path
 from typing import Iterable, NamedTuple
 
@@ -105,17 +107,29 @@ def preview(text: str) -> str:
 
 # --------------------------------------------------------------------------- the folder
 
-def inside(folder: str | os.PathLike, path: str | os.PathLike) -> bool:
-    """Tell if the real place of a path is the folder or is in it.
+# The mark of a junction, where the system has one. A symbolic link has its own file mode.
+_JUNCTION = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", None)
 
-    A symbolic link and a junction count by the place that they lead to.
+
+def is_link(path: str | os.PathLike) -> bool:
+    """Tell if a path is itself a symbolic link or a junction, wherever it leads.
+
+    The system says what the entry is. A comparison of names would not do: one folder can
+    have two names, a long one and a short one.
     """
-    home = os.path.normcase(os.path.realpath(folder))
-    real = os.path.normcase(os.path.realpath(path))
     try:
-        return os.path.commonpath([home, real]) == home
-    except ValueError:  # two drives have no common path
+        entry = os.lstat(path)
+    except OSError:  # no such entry: it is no link
         return False
+    return stat.S_ISLNK(entry.st_mode) or getattr(entry, "st_reparse_tag", 0) == _JUNCTION
+
+
+_NOT_PRINTABLE = re.compile("[^ -~]")
+
+
+def one_line(text: str) -> str:
+    """Give a text that each console can show: printable ASCII, and an escape for each other character."""
+    return _NOT_PRINTABLE.sub(lambda found: ascii(found.group())[1:-1], text)
 
 
 # --------------------------------------------------------------------------- plain text
@@ -193,7 +207,8 @@ def in_id_order(ids: Iterable[str]) -> list[str]:
 
 # --------------------------------------------------------------------------- custom fields
 
-def _unique_keys(pairs: list) -> dict:
+def unique_keys(pairs: list) -> dict:
+    """Give the object of a JSON text. Refuse a key that the text holds twice."""
     fields = dict(pairs)
     if len(fields) != len(pairs):
         raise ValueError("a key is written twice")
@@ -208,6 +223,19 @@ def _bounded_int(digits: str) -> int:
     if len(digits.lstrip("-")) > _MAX_DIGITS:
         raise ValueError("an integer has too many digits")
     return int(digits)
+
+
+def _exact_float(text: str) -> float:
+    """Read a number with a point or an exponent. Refuse one that a float does not hold."""
+    number = float(text)
+    # A float changes `1e-400` to zero and cuts a long decimal. The text is then kept as text.
+    try:
+        exact = not math.isfinite(number) or Decimal(text) == Decimal(repr(number))
+    except ArithmeticError:  # an exponent that the decimal module does not hold either
+        exact = False
+    if not exact:
+        raise ValueError("a float does not hold this number")
+    return number
 
 
 def _bounded(value: object) -> bool:
@@ -231,13 +259,14 @@ def fields_of(text: str | None) -> dict | None:
     The result is None when the text is not a JSON object. The engine's rule applies: a key
     that is written twice or a number that is not finite makes the text plain text. Two
     bounds give one answer on every Python version: 64 levels and 1000 digits. A key of the
-    object that is not simple text also makes the text plain text.
+    object that is not simple text also makes the text plain text. So does a number that a
+    float does not hold: the export would change it.
     """
     if text is None:
         return None
     try:
-        value = json.loads(text, object_pairs_hook=_unique_keys, parse_constant=_no_constant,
-                           parse_int=_bounded_int)
+        value = json.loads(text, object_pairs_hook=unique_keys, parse_constant=_no_constant,
+                           parse_int=_bounded_int, parse_float=_exact_float)
     except (ValueError, RecursionError):
         return None
     if not isinstance(value, dict) or not _bounded(value):

@@ -10,11 +10,13 @@ import codecs
 import json
 import os
 import re
+from bisect import bisect_left
+from collections import OrderedDict
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, Collection, NamedTuple
 
 from tamheed_md import (MARK, Files, Row, Tables, Written, fields_of, fields_text, file_name, in_id_order,
-                        inside, is_simple, link_target, name_text, target_name)
+                        is_link, is_simple, link_target, name_text, one_line, target_name)
 from tamheed_md import codec
 
 _RULES = "reference/rules.json"
@@ -33,27 +35,28 @@ _VALUE = re.compile(f"{MARK}value ((?:column|field)=.*) -->")
 _BUILT = re.compile(f"{MARK}built name=(.*) -->")
 _LABEL = re.compile(r"\*\*(?:column|field): .*\*\*")
 _FENCE = re.compile("(`{3,})(?:text|json)")
-_LINK = re.compile(r"\[.*\]\((.*)/([^/]*)\.md\)")
+_SHOWN = 80  # a reason holds this many characters of a name from `rules.json` at most
 _DELIMITER = re.compile(r"[ \t]*:?-+:?[ \t]*")
 
 
 class Malformed(ValueError):
-    """A file of the folder breaks a rule of the format."""
+    """A file of the folder breaks a rule of the format. The text and the reason are printable ASCII."""
 
     def __init__(self, file: str, line: int, reason: str) -> None:
-        super().__init__(f"{file}, line {line}: {reason}")
+        super().__init__(one_line(f"{file}, line {line}: {reason}"))
         self.file = file
         self.line = line
-        self.reason = reason
+        self.reason = one_line(reason)
 
 
 class _Rules(NamedTuple):
     """The facts that the reader takes from `rules.json`, and the entities of the folder."""
     columns: dict[str, list[dict]]
-    families: list[str]
-    targets: dict[tuple[str, str], list[str]]  # a reference column to the tables that it can name
+    families: dict[str, None]  # the tables in their order, with a fast test for one of them
+    targets: dict[tuple[str, str], Collection[str]]  # a reference column to the tables that it can name
     any_family: set[tuple[str, str]]  # the reference columns whose target is `entity_index`
     names: dict[str, list[str]]  # a family to the names of its entity files in the folder
+    entities: frozenset[str]  # the names of all entity files
 
 
 class _Cell(NamedTuple):
@@ -71,8 +74,9 @@ class _File:
     def __init__(self, root: Path, name: str) -> None:
         self.name = name
         self.faults: list[tuple[int, str]] = []
-        if os.path.islink(root / name):
-            _check_place(root, name, name)
+        self._places: dict[str, list[int]] = {}
+        if os.path.islink(root / name):  # `_is_file` finds a junction, which is a folder
+            _refuse_link(root, name)
         raw = (root / name).read_bytes()
         try:
             text = raw.decode("utf-8")
@@ -80,7 +84,10 @@ class _File:
             raise Malformed(name, 1, "UTF-8: the file is not UTF-8 text") from error
         if raw.startswith(codecs.BOM_UTF8):
             raise Malformed(name, 1, "mark: the file starts with a byte order mark")
-        self.text = text.replace("\r", "")
+        self.text = text.replace("\r\n", "\n")
+        head, lone, _ = self.text.partition("\r")
+        if lone:
+            raise Malformed(name, head.count("\n") + 1, "line: no newline follows a carriage return")
         # The empty lines at the end go, so the last item is the last line with text.
         self.lines = self.text.rstrip("\n").split("\n")
 
@@ -104,8 +111,13 @@ class _File:
         return at
 
     def find(self, line: str, at: int) -> int | None:
-        """Give the first place of a line from `at`."""
-        return self.lines.index(line, at) if line in self.lines[at:] else None
+        """Give the first place of a line from `at`. One index serves each search in the file."""
+        if not self._places:
+            for n, text in enumerate(self.lines):
+                self._places.setdefault(text, []).append(n)
+        places = self._places.get(line, [])
+        first = bisect_left(places, at)
+        return places[first] if first < len(places) else None
 
     def match(self, pattern: re.Pattern[str], at: int) -> re.Match[str] | None:
         return pattern.fullmatch(self.lines[at]) if at < len(self.lines) else None
@@ -121,7 +133,8 @@ class _Record:
         self.fields: dict[str, Any] = {}
         self.read: dict[str, int] = {}      # each column that has its value, with its line
         self.cells: dict[str, _Cell] = {}   # each cell that asks for a block, by its marker name
-        self.waiting: list[str] = []        # the marker names that have no block yet
+        # The marker names that have no block yet, in order. This type gives the first one at once.
+        self.waiting: OrderedDict[str, None] = OrderedDict()
         self.fields_line: int | None = None
         self.links: bytes | None = None
         self.values = False                 # true after the first value block
@@ -132,7 +145,7 @@ class _Record:
 def parse(out_dir: str | Path) -> Tables:
     """Give the rows of an exported folder, in the order of FORMAT.md, section 8."""
     root = Path(out_dir)
-    rules = _read_rules(root)
+    rules = read_rules(root)
     tables: Tables = {table: [] for table in rules.columns}
     for table in rules.families:
         rows = {str(record.row["id"]): record.row
@@ -150,7 +163,7 @@ def parse(out_dir: str | Path) -> Tables:
 def built(out_dir: str | Path) -> Files:
     """Give the content of each built block as it is in the folder. The key is `<path>#<name>`."""
     root = Path(out_dir)
-    rules = _read_rules(root)
+    rules = read_rules(root)
     found: Files = {}
     for table in rules.families:
         for name, record in _entities(root, table, rules):
@@ -158,7 +171,7 @@ def built(out_dir: str | Path) -> Files:
                 found[f"{name}#links"] = record.links
         name = f"data/{table}.md"
         if _is_file(root, name):
-            file= _File(root, name)
+            file = _File(root, name)
             file.heading(f"# {table}")
             found.update(_page_blocks(file, 1, ("table",), strict=True))
     if _is_file(root, "index.md"):
@@ -168,9 +181,10 @@ def built(out_dir: str | Path) -> Files:
 
 # --------------------------------------------------------------------------- the files
 
-def _read_rules(root: Path) -> _Rules:
-    _check_place(root, "reference", _RULES)
-    _is_file(root, _RULES)  # refuses a link to a place outside that is no file, and `_File` does the rest
+def read_rules(root: Path) -> _Rules:
+    """Read `reference/rules.json` of a folder, and refuse one that is not in the format."""
+    _refuse_link(root, "reference")
+    _is_file(root, _RULES)  # refuses a link that is no file, and `_File` does the rest
     file = _File(root, _RULES)
     try:
         rules = json.loads(file.text)
@@ -180,18 +194,25 @@ def _read_rules(root: Path) -> _Rules:
         raise Malformed(_RULES, 1, "form: the JSON reader cannot read the file") from error
     if not isinstance(rules, dict) or not _has_the_shape(rules["columns"], rules["families"], rules["references"]):
         raise Malformed(_RULES, 1, "form: the file has not the shape of the format")
-    families = [family["table"] for family in rules["families"]]
+    families = dict.fromkeys(family["table"] for family in rules["families"])
     ends = [item[key] for item in rules["references"] for key in ("table", "target")]
     # The file is part of the folder, and a path comes from a name. So this check comes before each path.
     for name in [*families, *rules["columns"], *ends]:
         if not _TABLE_NAME.fullmatch(name):
             raise Malformed(_RULES, 1, "form: a table name can hold only the letters a to z and _")
     any_family = {(item["table"], item["column"]) for item in rules["references"] if item["target"] == "entity_index"}
-    targets = {(item["table"], item["column"]): [item["target"]] for item in rules["references"]}
+    targets: dict[tuple[str, str], Collection[str]] = {
+        (item["table"], item["column"]): (item["target"],) for item in rules["references"]}
+    # The reader checks a primary key as a plain cell. A reference in that column would switch the check off.
+    keys = {(table, column["name"]) for table in families for column in rules["columns"][table]
+            if column["pk"] or column["name"] == "id"}
+    if any(place in keys or place[0] not in families for place in targets):
+        raise Malformed(_RULES, 1, "form: a reference is in a primary key, or in a table that is no family")
     targets.update(dict.fromkeys(any_family, families))
-    _check_place(root, "data", "data")  # a refusal names the link itself, and not each family under it
+    _refuse_link(root, "data")
     names = {table: _entity_names(root, table) for table in families}
-    return _Rules(rules["columns"], families, targets, any_family, names)
+    entities = frozenset(name for found in names.values() for name in found)
+    return _Rules(rules["columns"], families, targets, any_family, names, entities)
 
 
 def _has_the_shape(columns: object, families: object, references: object) -> bool:
@@ -204,7 +225,9 @@ def _has_the_shape(columns: object, families: object, references: object) -> boo
     if not (isinstance(columns, dict)
             and all(items(table, name=str, type=str, pk=bool) for table in columns.values())
             and all(column["type"] in ("TEXT", "INTEGER") for table in columns.values() for column in table)
+            and all(len({column["name"] for column in table}) == len(table) for table in columns.values())
             and items(families, table=str)
+            and len({family["table"] for family in families}) == len(families)
             and items(references, table=str, column=str, target=str, in_links=bool)):
         return False
     return (all(any(column["name"] == "id" for column in columns.get(family["table"], [])) for family in families)
@@ -213,28 +236,28 @@ def _has_the_shape(columns: object, families: object, references: object) -> boo
             and len(columns.get(_EDGES[0], [])) == 3)
 
 
-def _check_place(root: Path, path: str, name: str) -> None:
-    """Refuse a path whose real place is outside the folder. `name` is the path that the refusal gives.
+def _refuse_link(root: Path, name: str) -> None:
+    """Refuse a path that is itself a link, wherever it leads.
 
-    The reader calls this for each folder that it enters, and for a file only when the file is a link.
-    The place of each other file is the folder that holds it.
+    The reader calls this for each folder that it enters. For a file it calls this only when the
+    system says that the file is a symbolic link, or when the path is no file.
     """
-    if not inside(root, root / path):
-        raise Malformed(name, 1, "place: the path leads to a place outside the folder")
+    if is_link(root / name):
+        raise Malformed(name, 1, "place: the path is a link, and the reader follows no link")
 
 
 def _is_file(root: Path, name: str) -> bool:
-    """Tell if a path is a file. A path that is no file can still be a link to a place outside."""
+    """Tell if a path is a file. A path that is no file can still be a link, such as a junction."""
     found = (root / name).is_file()
     if not found:
-        _check_place(root, name, name)
+        _refuse_link(root, name)
     return found
 
 
 def _entity_names(root: Path, table: str) -> list[str]:
     """Give the name of each entity file of a family, with no `.md`."""
     folder = f"data/{table}"
-    _check_place(root, folder, folder)
+    _refuse_link(root, folder)
     if not (root / folder).is_dir():
         return []
     with os.scandir(root / folder) as entries:  # the listing tells the kind of each entry at no cost
@@ -295,9 +318,9 @@ def _records(file: _File, table: str, heading: str, rules: _Rules) -> list[Row]:
             continue  # the cell has a fault of its own
         value = record.row[key]
         if value is None:
-            file.fault(record.read[key], "key", f"the primary key {key} is null")
+            file.fault(record.read[key], "key", "the primary key is null")
         elif value in rows:
-            file.fault(record.start, "key", f"a second record has the same primary key {key}")
+            file.fault(record.start, "key", "a second record has the same primary key")
         rows[str(value)] = record.row
     file.check()
     return [rows[value] for value in sorted(rows)]
@@ -384,7 +407,8 @@ def _columns(file: _File, record: _Record, at: int, rules: _Rules) -> int:
             return after
         _column_cell(file, record, line, schema[n], cells[1], rules)
     if len(lines) < len(schema):
-        file.fault(max(at, after - 1), "column", f"the column {schema[len(lines)]['name']} is absent")
+        absent = schema[len(lines)]["name"][:_SHOWN]
+        file.fault(max(at, after - 1), "column", f"the column {absent} is absent")
     return after
 
 
@@ -428,7 +452,7 @@ def _cell(file: _File, record: _Record, name: str, text: str, cell: _Cell) -> No
         _store(file, record, cell, Written("inline", text), cell.line)
     else:
         record.cells[name] = cell
-        record.waiting.append(name)
+        record.waiting[name] = None
 
 
 def _store(file: _File, record: _Record, cell: _Cell, written: Written, at: int) -> None:
@@ -447,24 +471,24 @@ def _store(file: _File, record: _Record, cell: _Cell, written: Written, at: int)
     record.read[cell.key] = cell.line
 
 
-def _linked_id(cell: str, prefix: str, tables: list[str]) -> str | None:
+def _linked_id(cell: str, prefix: str, tables: Collection[str]) -> str | None:
     """Give the id of a link to an entity of one of the tables. Give None for each other text."""
-    link = _LINK.fullmatch(cell)
-    if link is None:
+    # One search from the end finds the target. A pattern takes a time that grows with the square of the cell.
+    target = cell[cell.rfind("](") + 2:]
+    folder, _, name = target.rpartition("/")
+    if not (name.endswith(".md)") and folder.startswith(prefix) and folder[len(prefix):] in tables):
         return None
-    folder, name = link.groups()
     try:
-        entity_id = name_text(target_name(name))
+        entity_id = name_text(target_name(name[:-len(".md)")]))
     except ValueError:
         return None
     text = entity_id if is_simple(entity_id) else file_name(entity_id)
-    right = cell == f"[{text}]({folder}/{link_target(file_name(entity_id))}.md)"
-    return entity_id if right and folder in [prefix + table for table in tables] else None
+    return entity_id if cell == f"[{text}]({folder}/{link_target(file_name(entity_id))}.md)" else None
 
 
 def _left_out_id(name: str, rules: _Rules) -> str | None:
     """Give the id of a row that the export leaves out. Give None for a wrong name or an entity of the folder."""
-    if any(name in names for names in rules.names.values()):
+    if name in rules.entities:
         return None
     try:
         return name_text(name)
@@ -579,9 +603,9 @@ def _value_block(file: _File, record: _Record, at: int, name: str, label: str | 
     if cell is None or name not in record.waiting:
         file.fault(at, "block", f"no cell asks for the block {name}, or it is the second one")
         return after
-    if name != record.waiting[0]:
-        file.fault(at, "order", f"the next block must be {record.waiting[0]}")
-    record.waiting.remove(name)
+    if name != next(iter(record.waiting)):
+        file.fault(at, "order", f"the block {name} is not the next one that the cells ask for")
+    del record.waiting[name]
     if text is None:
         file.fault(at, "end", f"the block {name} has no end marker in its place")
     else:
@@ -608,7 +632,8 @@ def _block_text(file: _File, at: int, name: str, form: str) -> tuple[str | None,
             return None, close + 1
         return "\n".join(file.lines[at + 1:close + 1]), close + 2
     end = file.find(end_marker, at + 1)
+    again = file.find(file.lines[at], at + 1)
     # A second opening marker of the same name shows that the end marker is the other block's.
-    if end is None or file.lines[at] in file.lines[at + 1:end]:
+    if end is None or (again is not None and again < end):
         return None, at + 1
     return "\n".join(file.lines[at + 1:end]), end + 1

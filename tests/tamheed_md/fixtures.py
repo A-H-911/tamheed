@@ -1,8 +1,8 @@
 """Packages for the tamheed_md tests, each built through the engine's own tools (plan 264, T0).
 
     full(root)     every family of FULL_TABLES has one row at least; FR-002 is Draft; the store
-                   also holds what the export leaves out (a standup report, an edge of it,
-                   two references to it)
+                   also holds what the export leaves out (a standup report, an edge from it,
+                   an edge to it, two references to it)
     sparse(root)   a store with rows in three families only
     behind(root)   a registry that lacks the three newest families (an older package)
     hostile(root)  ids and text that break a careless writer, all accepted by the engine
@@ -173,7 +173,9 @@ def full(root: Path) -> Path:
              "event_type": "handoff"}]))
         # What the export leaves out: a standup report, an edge of it, two references to it.
         _must(srv.standup_report(utc_offset="+03:00"))
+        # One edge starts at the report and one ends at it: the export leaves both out.
         _must(srv.entity_upsert([_edge("RPT-001", "FR-001", "relates_to"),
+                                 _edge("FR-002", "RPT-001", "relates_to"),
                                  {"type": "defect", "id": "DEF-002", "title": "The report shows no slice",
                                   "severity": "low", "found_in": "RPT-001"}]))
         _must(srv.progress_update([{"entry": "The standup draft is ready.", "subject_id": "RPT-001"}]))
@@ -181,9 +183,10 @@ def full(root: Path) -> Path:
         assert not empty, f"full(): a family with no row: {empty}"
         assert _count("requirements", "id = 'FR-002' AND lifecycle_status = 'Draft'") == 1
         assert _count("standup_reports") == 1 and _count("trace_edges", "from_id = 'RPT-001'") == 1
+        assert _count("trace_edges", "to_id = 'RPT-001'") == 1
         assert _count("defects", "found_in = 'RPT-001'") == 1
         assert _count("progress_entries", "subject_id = 'RPT-001'") == 1
-        assert _count("omissions") == 1 and _count("trace_edges") == 6
+        assert _count("omissions") == 1 and _count("trace_edges") == 7
     return package
 
 

@@ -1238,3 +1238,35 @@ the close. A slice with an approval gate and no outcome closes with nobody asked
 still saves a guide page can fail with no fault in the code, because the test exports and
 then validates, and the page changed between the two. Run the gate on a tree that no agent
 writes to.
+
+### 11.21 M3: the reviews of the code (T14, 2026-12-25)
+
+Three reviewers who wrote none of the code, in parallel, each with the rule that a finding
+needs a run: Python, security, silent failures. Their files are
+`plans/evidence/264-reviews-python.md`, `-security.md` and `-silent.md`. The summary, the
+fixes, the coverage figure and the limits are in `plans/evidence/264-reviews.md`.
+
+| Review | Critical | High | Medium | Low |
+|---|---|---|---|---|
+| Python | 0 | 1 | 5 | 6 |
+| Security | 0 | 1 | 6 | 10 |
+| Silent failures | 2 | 3 | 3 | 6 |
+
+**The two critical findings** followed the contract as it was written, so the contract
+changed. A reader removed each carriage return, and a lone one could hide a cut row: it now
+reads only `\r\n` as a newline and refuses each other one. A number of a custom field went
+through a float and could change: such a value now stays text. The field copy holds neither
+case.
+
+**One rule got simpler:** no link is followed, in a folder and in a store. The older rule
+(follow a link that stays inside) and its helper `inside()` are gone. `is_link` asks the
+system what an entry is.
+
+**What `validate` says is narrower and more honest:** it gives the code 2 for a fault of the
+tool, it says when it compared no row, and it names each folder that it did not read.
+
+**Branches:** 504, and 2 partly taken. Each has a test now.
+
+**The owners:** the store reader (T4), the reader (T6) and export with validate (T7) each
+got one batch from the three reviews. The main agent fixed the shared code, the command
+line, the fixtures and the tests at the exact bounds.
