@@ -53,7 +53,7 @@ def unfence(text: str) -> tuple[str, str]:
 
 
 def plain(text: str) -> bool:
-    return not md.CONTROL.search(text) and md.MARK not in text
+    return md.is_plain(text)
 
 
 def encode(value: None | str | int, sql_type: str) -> md.Written:
@@ -143,9 +143,17 @@ class World:
         text = entity_id if md.is_simple(entity_id) else name
         return f"[{text}]({prefix}{self.table_of[entity_id]}/{md.link_target(name)}.md)"
 
+    def source(self, entity_id: str) -> str:
+        """An incoming entry of a links block: text, and the path of the file as code."""
+        name = md.file_name(entity_id)
+        text = entity_id if md.is_simple(entity_id) else name
+        return f"{text} (`../{self.table_of[entity_id]}/{name}.md`)"
 
-def block(label: str, text: str) -> str:
-    return f"<!-- tamheed:value {label} -->\n{text}\n<!-- tamheed:end {label} -->"
+
+def block(kind: str, name: str, text: str) -> str:
+    marker = name if kind == "column" else md.file_name(name)
+    return (f"**{kind}: {name}**\n\n<!-- tamheed:value {kind}={marker} -->\n{text}\n"
+            f"<!-- tamheed:end {kind}={marker} -->")
 
 
 def cells(world: World, table: str, row: dict, prefix: str) -> tuple[list, list, dict | None]:
@@ -162,7 +170,7 @@ def cells(world: World, table: str, row: dict, prefix: str) -> tuple[list, list,
             w = encode(value, col["type"])
             out.append((name, w.text if w.form == "inline" else TOKEN[w.form], w.form))
             if w.form != "inline":
-                blocks.append(block(f"column={name}", w.text))
+                blocks.append(block("column", name, w.text))
     return out, blocks, fields
 
 
@@ -172,19 +180,21 @@ def field_cells(fields: dict) -> tuple[list, list]:
         w = encode_attr(value)
         out.append((key, w.text if w.form == "inline" else TOKEN[w.form], w.form))
         if w.form != "inline":
-            blocks.append(block(f"field={md.file_name(key)}", w.text))
+            blocks.append(block("field", key, w.text))
     return out, blocks
 
 
-def record(world: World, table: str, row: dict, prefix: str) -> list[str]:
+def record(world: World, table: str, row: dict, prefix: str) -> tuple[list[str], list[str]]:
+    """Give the parts before the value blocks (marker, tables), and the value blocks."""
     cols, blocks, fields = cells(world, table, row, prefix)
     lines = ["| column | value |", "| --- | --- |"] + [f"| {n} | {c} |" for n, c, _ in cols]
-    parts = [f"<!-- tamheed:record table={table} -->", "\n".join(lines)] + blocks
+    head = [f"<!-- tamheed:record table={table} -->", "\n".join(lines)]
     if fields is not None:
         rows, fblocks = field_cells(fields)
         lines = ["| custom field | value |", "| --- | --- |"] + [f"| {k} | {c} |" for k, c, _ in rows]
-        parts += ["\n".join(lines)] + fblocks
-    return parts
+        head.append("\n".join(lines))
+        blocks = blocks + fblocks
+    return head, blocks
 
 
 def built(name: str, content: str) -> str:
@@ -195,13 +205,13 @@ def links_block(world: World, entity_id: str) -> str:
     lines = []
     edges = world.tables["trace_edges"]
     lines += [f"- `{e['relation']}` to {world.link(e['to_id'], '../')}" for e in edges if e["from_id"] == entity_id]
-    lines += [f"- `{e['relation']}` from {world.link(e['from_id'], '../')}" for e in edges if e["to_id"] == entity_id]
+    lines += [f"- `{e['relation']}` from {world.source(e['from_id'])}" for e in edges if e["to_id"] == entity_id]
     for ref in world.rules["references"]:
         if not ref["in_links"]:
             continue
         for row in world.tables[ref["table"]]:
             if row[ref["column"]] == entity_id:
-                lines.append(f"- `{ref['table']}.{ref['column']}` from {world.link(row['id'], '../')}")
+                lines.append(f"- `{ref['table']}.{ref['column']}` from {world.source(row['id'])}")
     return built("links", "## Links\n\n" + ("\n".join(lines) if lines else "No links."))
 
 
@@ -248,14 +258,17 @@ def render(snapshot: md.Snapshot, rules: dict) -> dict[str, bytes]:
         files[f"data/{table}.md"] = "\n\n".join([f"# {table}", family_table(world, table)])
         for row in world.tables[table]:
             name = md.file_name(row["id"])
-            parts = [f"# {name}"] + record(world, table, row, "../") + [links_block(world, row["id"])]
+            head, blocks = record(world, table, row, "../")
+            parts = [f"# {name}"] + head + [links_block(world, row["id"])] + blocks
             files[f"data/{table}/{name}.md"] = "\n\n".join(parts)
-    files["data/package.md"] = "\n\n".join(["# Package"] + record(world, "packages", world.tables["packages"][0], ""))
+    head, blocks = record(world, "packages", world.tables["packages"][0], "")
+    files["data/package.md"] = "\n\n".join(["# Package"] + head + blocks)
     for path, title, table in (("data/registry.md", "# Registry", "entity_types"),
                                ("data/omissions.md", "# Omissions", "omissions")):
         parts = [title]
         for row in world.tables[table]:
-            parts += record(world, table, row, "")
+            head, blocks = record(world, table, row, "")
+            parts += head + blocks
         files[path] = "\n\n".join(parts)
     lines = ["| from_id | to_id | relation |", "| --- | --- | --- |"]
     for e in world.tables["trace_edges"]:

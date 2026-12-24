@@ -22,11 +22,23 @@
 | custom_attributes |  |
 | last_referenced |  |
 
+<!-- tamheed:built name=links -->
+
+## Links
+
+No links.
+
+<!-- tamheed:end-built name=links -->
+
+**column: title**
+
 <!-- tamheed:value column=title -->
 ```json
 "p95\runder 200 ms"
 ```
 <!-- tamheed:end column=title -->
+
+**column: statement**
 
 <!-- tamheed:value column=statement -->
 ```text
@@ -36,6 +48,8 @@ The line above is part of the value.
 ```
 <!-- tamheed:end column=statement -->
 
+**column: rationale**
+
 <!-- tamheed:value column=rationale -->
 Run the gate:
 
@@ -43,11 +57,3 @@ Run the gate:
 python check.py
 ```
 <!-- tamheed:end column=rationale -->
-
-<!-- tamheed:built name=links -->
-
-## Links
-
-No links.
-
-<!-- tamheed:end-built name=links -->

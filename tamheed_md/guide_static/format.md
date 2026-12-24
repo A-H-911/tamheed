@@ -52,8 +52,16 @@ When the id is not simple text (see below), the text of the link is the file nam
 
 ## A record
 
-A record is one row of a table. It starts with a hidden line that names the table. Then it
-has a table with one row for each column, in the order of `reference/schema.sql`.
+A record is one row of a table. Its parts come in this order:
+
+1. A hidden line that names the table.
+2. A table with one row for each column, in the order of `reference/schema.sql`.
+3. The field table, when the record has custom fields.
+4. In an entity file: the `links` block.
+5. The value blocks of the columns, and then the value blocks of the fields.
+
+The tables and the `links` block come before each value block. A value can hold text that a
+viewer reads wrongly, and then the viewer still shows the tables and the links.
 
 ```
 <!-- tamheed:record table=requirements -->
@@ -83,8 +91,8 @@ Use the first row that matches.
 | A reference to another entity | A link to its file. |
 | Custom fields | `(fields)`, and a field table after the record. |
 | Simple text | The text. |
-| Other text | `(long)`, and a value block after the table. |
-| Text that holds `<!-- tamheed:` or a control character | `(fenced)`, and a fenced block after the table. |
+| Text that holds `<!-- tamheed:` or a control character, or that ends in an open code fence | `(fenced)`, and a fenced block. |
+| Other text | `(long)`, and a value block. |
 
 `reference/rules.json` lists the reference columns under `references`, and the type of each
 column under `columns`.
@@ -106,10 +114,13 @@ U+2028, U+2029.
 
 ## A value block
 
-Text that is not simple goes after the table, between two hidden lines that name the
-column. The blocks come in the order of the columns.
+Text that is not simple goes in a value block. The block starts with a label line that a
+person can see, and one empty line. Then the value sits between two hidden lines that name
+the column. The blocks come in the order of the columns.
 
 ```
+**column: statement**
+
 <!-- tamheed:value column=statement -->
 The system triages **each** incoming email.
 
@@ -119,15 +130,22 @@ The system triages **each** incoming email.
 ```
 
 The value is every line between the two hidden lines. Do not add an empty line at the
-start or at the end: it becomes part of the value.
+start or at the end: it becomes part of the value. The label line is not part of the value.
 
 ## A fenced block
 
-A value that holds the text `<!-- tamheed:` goes in a code fence with the word `text`. The
-fence has one backtick more than the longest run of backticks in the value, and three at
-least.
+Two kinds of value go in a code fence with the word `text`. One holds the text
+`<!-- tamheed:`. The other ends in an open code fence. The fence has one backtick
+more than the longest run of backticks in the value, and three at least.
+
+A value ends in an open code fence when it opens a fence and no later line closes it. A
+line opens a fence when it starts with three or more backticks or tildes, after three
+spaces at most. A line closes it when it has the same character, as many times or more, and
+nothing after it.
 
 ````
+**column: statement**
+
 <!-- tamheed:value column=statement -->
 ```text
 This line holds <!-- tamheed: and stays as it is.
@@ -139,6 +157,8 @@ A value that holds a control character goes in a fence with the word `json`. The
 holds one line: the value as a JSON string, with the control character as an escape.
 
 ````
+**column: title**
+
 <!-- tamheed:value column=title -->
 ```json
 "p95\runder 200 ms"
@@ -178,8 +198,9 @@ More rules for the table above:
   as they are.
 - In a cell, write each `|` of the JSON text as `\u007c`.
 - The type is part of the value. `1`, `true` and `1.0` are three values.
-- A value block of a field names the field, not a column: `field=notes`. Write the key
-  with the rule for file names, so `review notes` becomes `field=review%20notes`.
+- A value block of a field names the field, not a column. Its label is
+  `**field: review notes**`, with the key as it is. Its hidden lines hold the key by the
+  rule for file names: `field=review%20notes`.
 - In a fenced block of a field, write the JSON text on more than one line, with two spaces
   for each level.
 - A key must be simple text. If one key is not, the column holds its JSON text as text, and
@@ -215,15 +236,15 @@ that a reader finds it in one place.
 ## Links
 
 - `derives_from` to [DEC-001](../decisions/DEC-001.md)
-- `implements` from [SL-001](../slices/SL-001.md)
-- `acceptance_criteria.requirement_id` from [AC-001](../acceptance_criteria/AC-001.md)
+- `implements` from SL-001 (`../slices/SL-001.md`)
+- `acceptance_criteria.requirement_id` from AC-001 (`../acceptance_criteria/AC-001.md`)
 
 <!-- tamheed:end-built name=links -->
 ```
 
 | Block | Where | Content |
 |---|---|---|
-| `links` | The end of each entity file | The relations of the entity. |
+| `links` | Each entity file, after its tables | The relations of the entity. |
 | `table` | `data/<table>.md` | One row for each entity of the family. |
 | `statistics` | `index.md` | The count of rows of each table. |
 | `start-here` | `index.md` | The package, the kickoff prompt and the latest handoff. |
@@ -233,9 +254,13 @@ that a reader finds it in one place.
 It lists three groups, in this order:
 
 1. Each row of the edge table whose `from_id` is this entity: `` - `<relation>` to <link> ``.
-2. Each row of the edge table whose `to_id` is this entity: `` - `<relation>` from <link> ``.
+2. Each row of the edge table whose `to_id` is this entity: `` - `<relation>` from <source> ``.
 3. Each record that names this entity in a reference column:
-   `` - `<table>.<column>` from <link> ``.
+   `` - `<table>.<column>` from <source> ``.
+
+Only the first group holds links. A `<source>` is the id as text, and then the path of its
+file as code in parentheses. So each relation is one link, from its source to its target.
+A graph then shows each relation one time, in its true direction.
 
 The first two groups keep the order of the edge table. The third group follows the order
 of `references` in `reference/rules.json`, and it leaves out each item whose `in_links` is

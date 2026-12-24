@@ -111,6 +111,10 @@ TABLES: dict[str, list[dict]] = {
             statement="", rationale="This value ends with a newline.\n", mvp=0, lifecycle_status="Draft",
             source_kind="inferred", source_span="a hard break  \nnext line", introduced_in=1,
             custom_attributes="[1, 2]"),
+        row("requirements", id="FR-003", kind="functional", title="A value with a fence that never closes",
+            statement="The text below opens a code fence and never closes it.\n\n```\nthis line is code",
+            rationale="This value comes after the open fence.\nA viewer shows it as text.",
+            mvp=0, lifecycle_status="Draft", source_kind="brief", source_span="brief L13", introduced_in=1),
         row("requirements", id="FR-9/x", kind="functional", title="An id that needs an encoded file name",
             mvp=0, lifecycle_status="Draft", source_kind="brief", source_span="brief L11", introduced_in=1,
             custom_attributes="{}"),
@@ -203,116 +207,7 @@ def write(path: Path, data: bytes) -> None:
     path.write_bytes(data)
 
 
-# ----------------------------------------------------------------------------- malformed
-
-def line_of(text: str, needle: str, nth: int = 1) -> int:
-    hits = [i for i, line in enumerate(text.split("\n"), 1) if line == needle]
-    assert len(hits) >= nth, (needle, hits)
-    return hits[nth - 1]
-
-
-def swap(text: str, old: str, new: str) -> str:
-    assert text.count(old) == 1, (old, text.count(old))
-    return text.replace(old, new)
-
-
-def malformed(files: dict[str, bytes]) -> list[tuple[str, str, str, int, str]]:
-    fr1 = files["data/requirements/FR-001.md"].decode("utf-8")
-    fr2 = files["data/requirements/FR-002.md"].decode("utf-8")
-    nfr = files["data/requirements/NFR-1.md"].decode("utf-8")
-    ac1 = files["data/acceptance_criteria/AC-001.md"].decode("utf-8")
-    edges = files["data/trace-edges.md"].decode("utf-8")
-    p1, p2, pa = "data/requirements/FR-001.md", "data/requirements/FR-002.md", "data/acceptance_criteria/AC-001.md"
-    st_open, st_close = "<!-- tamheed:value column=statement -->", "<!-- tamheed:end column=statement -->"
-    cases = []
-
-    def add(name: str, path: str, text: str, line: int, reason: str) -> None:
-        cases.append((name + ".md", path, text, line, reason))
-
-    title_block = fr2[fr2.index("<!-- tamheed:value column=title -->"):
-                      fr2.index("<!-- tamheed:end column=title -->") + len("<!-- tamheed:end column=title -->")]
-    t = swap(fr2, title_block + "\n\n", "")
-    add("long-with-no-block", p2, t, line_of(t, "| title | (long) |"), "block")
-
-    extra = "<!-- tamheed:value column=rationale -->\nA block with no cell.\nIt has two lines.\n<!-- tamheed:end column=rationale -->"
-    t = swap(fr1, st_open, extra + "\n\n" + st_open)
-    add("block-with-no-cell", p1, t, line_of(t, "<!-- tamheed:value column=rationale -->"), "block")
-
-    stmt = fr1[fr1.index(st_open): fr1.index(st_close) + len(st_close)]
-    t = swap(fr1, stmt, stmt + "\n\n" + stmt)
-    add("two-blocks-for-one-cell", p1, t, line_of(t, st_open, 2), "block")
-
-    rat_open, rat_close = "<!-- tamheed:value column=rationale -->", "<!-- tamheed:end column=rationale -->"
-    rat = fr2[fr2.index(rat_open): fr2.index(rat_close) + len(rat_close)]
-    t = swap(swap(fr2, title_block, "@@T@@"), rat, title_block)
-    t = swap(t, "@@T@@", rat)
-    add("block-out-of-order", p2, t, line_of(t, rat_open), "order")
-
-    t = swap(fr1, "| priority | must |", "| priority | (long) |")
-    t = swap(t, st_open, "<!-- tamheed:value column=priority -->\nmust\n<!-- tamheed:end column=priority -->\n\n" + st_open)
-    add("simple-text-in-a-block", p1, t, line_of(t, "<!-- tamheed:value column=priority -->"), "form")
-
-    t = swap(swap(nfr, "```text\n", "````text\n"), "\n```\n" + st_close, "\n````\n" + st_close)
-    add("fence-too-long", "data/requirements/NFR-1.md", t, line_of(t, st_open), "form")
-
-    t = swap(fr1, st_close + "\n", "")
-    add("block-with-no-end", p1, t, line_of(t, st_open), "end")
-
-    t = swap(fr1, "| mvp | 1 |", "| mvp | 01 |")
-    add("integer-with-a-zero-first", p1, t, line_of(t, "| mvp | 01 |"), "form")
-
-    t = swap(fr1, "| priority | must |", "| priority | must |\n| colour | red |")
-    add("unknown-column", p1, t, line_of(t, "| colour | red |"), "column")
-
-    t = swap(fr1, "| rationale |  |\n", "")
-    add("missing-column", p1, t, line_of(t, "| priority | must |"), "column")
-
-    t = swap(fr1, "| id | FR-001 |", "| id | FR-003 |")
-    add("id-is-not-the-file-name", p1, t, line_of(t, "| id | FR-003 |"), "name")
-
-    t = swap(fr1, "<!-- tamheed:record table=requirements -->", "<!-- tamheed:record table=decisions -->")
-    add("record-of-another-table", p1, t, line_of(t, "<!-- tamheed:record table=decisions -->"), "table")
-
-    t = swap(fr1, "# FR-001\n", "# Triage each email\n")
-    add("heading-is-not-the-name", p1, t, 1, "heading")
-
-    t = swap(fr1, st_open, "A line that belongs to no part.\n\n" + st_open)
-    add("line-in-no-part", p1, t, line_of(t, "A line that belongs to no part."), "part")
-
-    t = swap(ac1, "| requirement_id | [FR-001](../requirements/FR-001.md) |", "| requirement_id | FR-001 |")
-    add("reference-that-is-not-a-link", pa, t, line_of(t, "| requirement_id | FR-001 |"), "link")
-
-    t = swap(ac1, "| requirement_id | [FR-001](../requirements/FR-001.md) |", "| requirement_id | [FR-001](../decisions/FR-001.md) |")
-    add("link-to-another-table", pa, t, line_of(t, "| requirement_id | [FR-001](../decisions/FR-001.md) |"), "link")
-
-    t = swap(ac1, "| requirement_id | [FR-001](../requirements/FR-001.md) |", "| requirement_id | [the requirement](../requirements/FR-001.md) |")
-    add("link-with-another-text", pa, t,
-        line_of(t, "| requirement_id | [the requirement](../requirements/FR-001.md) |"), "link")
-
-    t = swap(ac1, "| requirement_id | [FR-001](../requirements/FR-001.md) |", "| requirement_id | [[FR-001]] |")
-    add("wikilink", pa, t, line_of(t, "| requirement_id | [[FR-001]] |"), "link")
-
-    t = swap(fr1, '| weight | 3 |', '| weight | 3 |\n| owner | "dev" |')
-    add("field-key-two-times", p1, t, line_of(t, '| owner | "dev" |'), "key")
-
-    t = swap(fr1, "| weight | 3 |", "| weight | NaN |")
-    add("field-that-is-not-a-number", p1, t, line_of(t, "| weight | NaN |"), "form")
-
-    t = swap(fr1, "| custom_attributes | (fields) |", "| custom_attributes |  |")
-    add("field-table-with-no-fields-cell", p1, t, line_of(t, "| custom field | value |"), "field")
-
-    start = fr1.index("| custom field | value |")
-    end = fr1.index("<!-- tamheed:built name=links -->")
-    t = fr1[:start] + fr1[end:]
-    add("fields-cell-with-no-field-table", p1, t, line_of(t, "| custom_attributes | (fields) |"), "field")
-
-    t = "\ufeff" + fr1
-    add("byte-order-mark", p1, t, 1, "mark")
-
-    t = swap(edges, "| [AC-001](acceptance_criteria/AC-001.md) |", "| AC-001 |")
-    row_line = [i for i, line in enumerate(t.split("\n"), 1) if line.startswith("| AC-001 |")][0]
-    add("edge-end-that-is-not-a-link", "data/trace-edges.md", t, row_line, "link")
-    return cases
+from malformed_cases import malformed  # noqa: E402
 
 
 def main() -> None:

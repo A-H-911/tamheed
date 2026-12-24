@@ -86,6 +86,32 @@ def is_simple(text: str) -> bool:
             and text not in TOKENS)
 
 
+# --------------------------------------------------------------------------- plain text
+
+_FENCE_START = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
+
+
+def ends_in_fence(text: str) -> bool:
+    """Tell if a text ends inside a code fence that it opened (FORMAT.md, section 3)."""
+    fence = ""  # the run of characters that opened the fence, or empty when none is open
+    for line in text.split("\n"):
+        if fence:
+            body = line.lstrip(" ")
+            run = body.rstrip(" \t")
+            if len(line) - len(body) <= 3 and len(run) >= len(fence) and set(run) == {fence[0]}:
+                fence = ""
+        else:
+            start = _FENCE_START.fullmatch(line)
+            if start and not (start.group(1)[0] == "`" and "`" in start.group(2)):
+                fence = start.group(1)
+    return bool(fence)
+
+
+def is_plain(text: str) -> bool:
+    """Tell if a text is plain: a writer puts it between two marker lines as it is."""
+    return not CONTROL.search(text) and MARK not in text and not ends_in_fence(text)
+
+
 # --------------------------------------------------------------------------- names
 
 _KEPT = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-")

@@ -5,6 +5,8 @@
     {"name": "a marked block with no line", "kind": "column", "sql_type": "TEXT", "form": "marked", "text": ""},
     {"name": "a marked block that holds marker text", "kind": "column", "sql_type": "TEXT", "form": "marked", "text": "a\n<!-- tamheed:end column=x -->"},
     {"name": "a marked block that holds a carriage return", "kind": "column", "sql_type": "TEXT", "form": "marked", "text": "a\rb"},
+    {"name": "a marked block that ends in an open code fence", "kind": "column", "sql_type": "TEXT", "form": "marked", "text": "```\ncode"},
+    {"name": "a text fence that holds a closed code fence", "kind": "column", "sql_type": "TEXT", "form": "fenced", "text": "````text\n```\ncode\n```\n````"},
     {"name": "a cell with a pipe", "kind": "column", "sql_type": "TEXT", "form": "inline", "text": "a|b"},
     {"name": "a cell with a space first", "kind": "column", "sql_type": "TEXT", "form": "inline", "text": " a"},
     {"name": "a cell of 121 characters", "kind": "column", "sql_type": "TEXT", "form": "inline", "text": "012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789x"},

@@ -29,7 +29,7 @@
 
 ## Links
 
-- `relates_to` from [FR-10%7Cx](../requirements/FR-10%257Cx.md)
-- `acceptance_criteria.requirement_id` from [AC-002](../acceptance_criteria/AC-002.md)
+- `relates_to` from FR-10%7Cx (`../requirements/FR-10%7Cx.md`)
+- `acceptance_criteria.requirement_id` from AC-002 (`../acceptance_criteria/AC-002.md`)
 
 <!-- tamheed:end-built name=links -->

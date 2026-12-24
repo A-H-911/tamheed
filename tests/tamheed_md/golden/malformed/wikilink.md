@@ -25,6 +25,6 @@
 ## Links
 
 - `verifies` to [FR-001](../requirements/FR-001.md)
-- `risks.discharged_by` from [RISK-001](../risks/RISK-001.md)
+- `risks.discharged_by` from RISK-001 (`../risks/RISK-001.md`)
 
 <!-- tamheed:end-built name=links -->

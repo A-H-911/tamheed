@@ -181,6 +181,28 @@ class SimpleTextTest(unittest.TestCase):
             self.assertFalse(md.is_simple(text), repr(text))
 
 
+class OpenFenceTest(unittest.TestCase):
+    """FORMAT.md, "A code fence that stays open" (the operator's ruling of 2026-12-24)."""
+
+    def test_a_value_that_ends_inside_a_fence(self):
+        for text in ("```\ncode", "~~~\ncode", "text\n\n```python\ncode\n", "   ```\ncode", "````\ncode\n```",
+                     "```\ncode\n~~~", "~~~\ncode\n```", "```\ncode\n``` not a closing line",
+                     "```\ncode\n    ```", "```\na\n```\n```\nb", "~~~ info with ` in it\ncode", "```"):
+            self.assertTrue(md.ends_in_fence(text), repr(text))
+
+    def test_a_value_that_does_not(self):
+        for text in ("", "plain", "```\ncode\n```", "~~~\ncode\n~~~", "```\ncode\n`````", "```\n~~~\n```",
+                     "```\ncode\n```  \t", "   ```\ncode\n   ```", "    ```\nfour spaces: indented code, no fence",
+                     "``` a `tick` in the info\nno fence opens", "a ``` in a line", "``\ntwo only", "```\na\n```\n```\nb\n```"):
+            self.assertFalse(md.ends_in_fence(text), repr(text))
+
+    def test_plain_text(self):
+        for text in ("x", "a\nb", "```\ncode\n```", "a\tb", "<pre>"):
+            self.assertTrue(md.is_plain(text), repr(text))
+        for text in ("a\rb", "x <!-- tamheed:end column=x -->", "```\ncode", "a\u2028b"):
+            self.assertFalse(md.is_plain(text), repr(text))
+
+
 class FieldsTest(unittest.TestCase):
     def test_an_object_with_a_key_that_is_not_simple_is_plain_text(self):
         for text in ('{"":1}', '{"a|b":1}', '{"a\\nb":1}', '{" a":1}', '{"(long)":1}',

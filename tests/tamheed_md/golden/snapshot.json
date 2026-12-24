@@ -316,6 +316,25 @@
         "verification_method": null
       },
       {
+        "custom_attributes": null,
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "id": "FR-003",
+        "introduced_in": 1,
+        "kind": "functional",
+        "last_referenced": null,
+        "lifecycle_status": "Draft",
+        "mvp": 0,
+        "priority": null,
+        "rationale": "This value comes after the open fence.\nA viewer shows it as text.",
+        "retired_in": null,
+        "source_kind": "brief",
+        "source_span": "brief L13",
+        "statement": "The text below opens a code fence and never closes it.\n\n```\nthis line is code",
+        "title": "A value with a fence that never closes",
+        "verification_method": null
+      },
+      {
         "custom_attributes": "{}",
         "disposition": null,
         "disposition_reason_ref": null,

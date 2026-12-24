@@ -16,6 +16,8 @@
 | created_at | 2026-12-24T06:00:00Z |
 | custom_attributes |  |
 
+**column: mvp_definition**
+
 <!-- tamheed:value column=mvp_definition -->
 One inbox.
 One label for each email.

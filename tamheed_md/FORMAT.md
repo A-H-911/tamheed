@@ -40,8 +40,24 @@ A path in this file is relative to `<out>` and uses `/`.
 |---|---|
 | Control character | A character that the pattern `CONTROL` of `tamheed_md/__init__.py` matches: U+0000 to U+0008, U+000B to U+001F, U+0080 to U+009F, U+2028, U+2029, and U+D800 to U+DFFF. Tab, newline and U+007F are not control characters. |
 | Marker text | The text `<!-- tamheed:`. Every hidden line of the format starts with it. |
-| Plain text | Text that holds no control character and no marker text. Only plain text is written as raw lines. |
+| Plain text | Text for which `is_plain` of `tamheed_md/__init__.py` is true. It holds no control character and no marker text. It does not end in an open code fence. Only plain text is written as raw lines. |
+| Open code fence | `ends_in_fence` of `tamheed_md/__init__.py` decides, by the rules below this table. |
 | Simple text | Text for which `is_simple` of `tamheed_md/__init__.py` is true. A cell holds simple text as it is. |
+
+A text ends in an open code fence when a fence that it opens has no closing line. The rule
+reads the text line by line:
+
+1. A line opens a fence when it has 3 spaces at most, then 3 or more backticks or 3 or more
+   tildes. After backticks, the rest of the line must hold no backtick.
+2. A line closes the fence when it has 3 spaces at most and then a run of the same
+   character. The run is as long as the opening run, or longer. Only spaces and tabs
+   follow it.
+3. Inside a fence, each other line is code. A line of the other character opens nothing.
+
+Measured on Obsidian 1.16.2: such a value shows the rest of its page as code. `<pre>`,
+`<script>`, a `$$` block and `%%` alone on a line do the same, and no rule looks for them.
+The order of the parts (section 5) keeps the tables and the `links` block safe from each of
+them.
 
 Simple text obeys all of these rules:
 
@@ -87,13 +103,17 @@ message names the ids.
 
 ## 5. The record
 
-A record is one row of a table. It has four parts, in this order:
+A record is one row of a table. It has these parts, in this order:
 
 1. The marker line `<!-- tamheed:record table=<table> -->`.
 2. The column table.
-3. The value blocks of the column table, in column order.
-4. When a cell is `(fields)`: the field table, then the value blocks of the field table in
-   row order.
+3. When a cell is `(fields)`: the field table.
+4. In an entity file only: the built block `links` (section 7.1).
+5. The value blocks of the column table, in column order.
+6. The value blocks of the field table, in row order.
+
+The tables and the `links` block come before each value block. So a value that a viewer
+reads wrongly cannot hide them: a viewer shows them, and it counts the links.
 
 One empty line separates two parts. A reader accepts any count of empty lines between two
 parts. A line that is not empty and belongs to no part is refused.
@@ -127,7 +147,7 @@ The first row that matches gives the one written form of a value.
 | 5 | The text of `custom_attributes`, when `fields_of` gives its fields | `(fields)` | The field table (5.5) |
 | 6 | Simple text | The text | none |
 | 7 | Other plain text | `(long)` | A marked block (5.3) |
-| 8 | Text with marker text and no control character | `(fenced)` | A fenced block with a `text` fence (5.4) |
+| 8 | Text with no control character that is not plain: it holds marker text, or it ends in an open code fence | `(fenced)` | A fenced block with a `text` fence (5.4) |
 | 9 | Text with a control character | `(fenced)` | A fenced block with a `json` fence (5.4) |
 
 More rules for the table above:
@@ -147,6 +167,8 @@ More rules for the table above:
 ### 5.3 The marked block
 
 ```
+**column: statement**
+
 <!-- tamheed:value column=statement -->
 The system triages **each** incoming email.
 
@@ -155,16 +177,25 @@ The system triages **each** incoming email.
 <!-- tamheed:end column=statement -->
 ```
 
+A value block has four parts: the label line, one empty line, the opening marker with the
+lines of the value, and the end marker. The label line is `**column: <name>**` for a column
+and `**field: <key>**` for a field. A viewer hides the marker lines, so the label is the
+name that a person sees. The label is not part of the value. A reader refuses a block with
+no label, and a label that names another column or field.
+
 The value is the lines between the two marker lines, joined by a newline. No line is added
 and no line is removed. A value that ends with a newline shows one empty line before the
 end marker. A viewer shows the value as formatted Markdown, and the marker lines are HTML
 comments that a viewer hides.
 
-The value of a field names the field in place of the column: `field=<file_name(key)>`.
+The marker of a field names the field in place of the column: `field=<file_name(key)>`. The
+label of a field holds the key as it is.
 
 ### 5.4 The fenced block
 
 ````
+**column: statement**
+
 <!-- tamheed:value column=statement -->
 ```text
 A line of the value.
@@ -237,6 +268,7 @@ count of 120 characters applies to the cell. A number that is not finite has no 
 
 - A marked block that holds simple text, or no line.
 - A fenced block that holds plain text.
+- A marked block that holds text that is not plain.
 - A fence that is too short or too long.
 - An integer with a `+` or with a zero before its first digit.
 - A JSON text with other spacing or other escapes than section 5.5 gives.
@@ -247,6 +279,8 @@ count of 120 characters applies to the cell. A number that is not finite has no 
 - A block with no such cell.
 - Two blocks for one cell.
 - A block that is out of order.
+- A block with no label line, or with the label of another column or field.
+- The `links` block after a value block.
 - A field table with one key in two rows.
 - A field table whose fields `fields_of` does not give back from their normal form.
 
@@ -255,7 +289,9 @@ count of 120 characters applies to the cell. A number that is not finite has no 
 | Refusal | Line |
 |---|---|
 | A cell: a link, an integer, a token with no block, a column that is unknown or out of order | The row of the cell. |
-| A block: the codec refuses it, it has no cell, it is the second one, it is out of order, it has no end marker | The first marker line of the block. |
+| A block: the codec refuses it, it has no cell, it is the second one, it is out of order, it has no end marker | The opening marker line of the block. |
+| A block with no label, or with a wrong label | The opening marker line of the block. |
+| The `links` block after a value block | The first marker line of the `links` block. |
 | A field table with no `(fields)` cell | The header row of the field table. |
 | A key in two rows | The second row. |
 | A record of another table | The marker line of the record. |
@@ -269,7 +305,7 @@ there.
 
 | File | Parts |
 |---|---|
-| `<table>/<name>.md` | The line `# <name>`. One record. The built block `links`. |
+| `<table>/<name>.md` | The line `# <name>`. One record, with the built block `links` inside it (section 5). |
 | `package.md` | The line `# Package`. The record of the one row of `packages`. |
 | `registry.md` | The line `# Registry`. One record for each row of `entity_types`. |
 | `omissions.md` | The line `# Omissions`. One record for each row of `omissions`. |
@@ -315,8 +351,8 @@ never sits in a value block.
 ## Links
 
 - `derives_from` to [DEC-001](../decisions/DEC-001.md)
-- `implements` from [SL-001](../slices/SL-001.md)
-- `acceptance_criteria.requirement_id` from [AC-001](../acceptance_criteria/AC-001.md)
+- `implements` from SL-001 (`../slices/SL-001.md`)
+- `acceptance_criteria.requirement_id` from AC-001 (`../acceptance_criteria/AC-001.md`)
 ```
 
 The list has three groups, in this order:
@@ -324,10 +360,17 @@ The list has three groups, in this order:
 1. Each edge whose `from_id` is this entity, in the order of `trace-edges.md`. The line is
    `` - `<relation>` to <link to to_id> ``.
 2. Each edge whose `to_id` is this entity, in the same order. The line is
-   `` - `<relation>` from <link to from_id> ``.
+   `` - `<relation>` from <source> ``.
 3. Each row that names this entity in a reference column. The references come in the order
    of `rules["references"]`, and only those with `in_links` true. The rows of one reference
-   come in id order. The line is `` - `<table>.<column>` from <link to the row> ``.
+   come in id order. The line is `` - `<table>.<column>` from <source> ``.
+
+Only the first group holds links. A `<source>` is text, in three parts. The first part is
+the text that a link to the entity has (section 4). Then one space follows. The last part
+is the path of the file, as code in parentheses. The path is the path from this file, with
+the file name as it is: `(`../requirements/FR-9%2Fx.md`)`. So each
+relation is one link, from its source to its target. A viewer then draws each relation one
+time, in its true direction, and its list of backlinks holds the sources only.
 
 When the three groups are empty, the line `No links.` replaces the list. The columns of the
 journal have `in_links` false, as in the engine's `trace_query`: one phase can have
@@ -566,14 +609,22 @@ implementation, so the reader and the writer stay two separate works.
 
 ## 14. What Obsidian does with this format
 
-Measured on Obsidian 1.16.2, on the export of the golden store (plan 264, section 11.5).
+Measured on Obsidian 1.16.2, on the export of the golden store (plan 264, sections 11.5 to
+11.9). The operator ruled on each point on 2026-12-24.
 
-| Point | Result |
+| Point | Result | Ruling |
+|---|---|---|
+| Links | Obsidian resolves each link of the format. It counts each one for the backlinks and for the graph. | none |
+| The target of a link to a file name that holds `%` | The `%25` form opens the file for each character. The file name as it is opens the file for `%2F` and not for `%7C`. | `link_target` stays. |
+| Marker lines | Reading view hides each one. Live Preview shows each one as a grey comment line. | Each value block has a visible label line (5.3). |
+| Direction in the graph | With a link in each direction, 10 of 14 relations had two arrows. | An incoming entry of `links` is text (7.1). The arrows then equal the relations of the store. |
+| The files that are not entities | `index.md`, the family tables and `trace-edges.md` gave 62 of the 87 lines of the graph. | The export writes no viewer file. `index.md` prints the filter of the graph, and the Excluded files setting as an option. |
+| A value that a viewer reads wrongly | Five things show the rest of the page as code, or hide it. They are an open code fence, `<pre>`, `<script>`, a `$$` block, and a line of `%%`. | The tables and `links` come first (5). A value that ends in an open code fence is fenced (5.2, row 8). |
+| The limit of 120 characters | In one field store, 59 of 100 titles are longer. A family table of 17 columns is narrow at the default width. | The limit stays. The operator looks at the family table again at the M1 stop. |
+
+The text that `index.md` prints for the graph:
+
+| Text | Use |
 |---|---|
-| Links | Obsidian resolves each link of the format. It counts each one for the backlinks and for the graph. |
-| The target of a link to a file name that holds `%` | The form of section 4 (`%25`) opens the file for each character. The file name as it is opens the file for `%2F` and not for `%7C`. So `link_target` is right. |
-| Marker lines | Reading view hides each one. Live Preview shows each one as a grey comment line. |
-| Long text | Both views format the text between two marker lines. |
-| The graph | Each relation of the store is a line between two entity files. The family tables, `trace-edges.md` and `index.md` add 71 of 100 lines, and the `links` block draws 10 of 14 relations in both directions. The operator rules on two fixes at the T0 stop. |
-| A value with a code fence that never closes | The rest of the page shows as code, the marker lines show, and Obsidian does not count the links of the `links` block. The operator rules on this at the T0 stop. |
-| The limit of 120 characters | The plan fixes it. In one field store, 59 of 100 titles are longer. The operator rules at the T0 stop. |
+| `path:/^data\/[a-z_]+\//` | The filter of the graph view, when the export is the vault. It keeps the entity files only. A reader whose export sits below the vault root puts that folder before `data`. |
+| `"userIgnoreFilters": ["index.md", "data/trace-edges.md", "/^data\\/[^\\/]+\\.md$/"]` | A line for `.obsidian/app.json`. It also cleans the local graph. Obsidian's search then leaves those files out. |

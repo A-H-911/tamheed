@@ -744,3 +744,60 @@ Two fixes, each measured in the copy:
 
 Both fixes change the product: the first adds a viewer file to the export, the second
 changes section 7.1 of `FORMAT.md`. The operator rules.
+
+### 11.8 Consult with the reviewer on four format decisions (operator's order, 2026-12-24)
+
+The operator answered each of the four questions of the T0 stop with: consult
+`opencode-general-agent` first, then come back. The brief holds the facts, the measurements
+M1 to M11 and the options. It does not hold my recommendations, so they do not anchor the
+reply.
+
+| Item | Value |
+|---|---|
+| Target | `opencode-general-agent` on `anas-mac-studio`, pane `wP:p1` |
+| Request id | `tamheed-i9-202612241134-3b8e` |
+| Payload | 12,880 characters, marker `4N8-PELICAN` |
+| Questions | 1 the graph hubs; 2 the direction of a `Links` entry; 3 a fence that never closes; 4 a label for a value block |
+| State | SENT 2026-12-24 11:35. **DONE ok** 11:38. It quoted the marker and counted 4 questions. It checked Obsidian's documentation for the Excluded files setting and for the graph filter. |
+
+The reply, and what I measured to check it (the probe notes of `ob_probe.js`, in the copy):
+
+| Question | The reviewer's choice | My check | My evaluation |
+|---|---|---|---|
+| 1. The graph hubs | **1C**: print the filter in `index.md`, and give the Excluded files setting as a snippet the reader can add. It rejects a `.obsidian` file as the default: the setting hides the tables from Obsidian's search (confirmed in the documentation), a copied `app.json` can replace a vault's own, and my filter matches nothing when the export sits below the vault root. | Each point is right. The filter `path:/^data\/` is anchored at the vault root. | Accepted. I recommended the `.obsidian` file before, and I change that. |
+| 2. Direction | **2A**: incoming entries as text. It adds one risk: "the target's Backlinks pane no longer lists the source". | **Measured, and that risk is wrong.** With 2A the backlinks of `DEC-001` still hold `FR-001` and `NFR-1`. What leaves is the false reverse entry: `DEC-001` is no longer a backlink of `FR-001`, and it is an outgoing link of it. So the backlinks pane then equals "what links to it". | 2A, agreed by both. |
+| 3. A fence that never closes | The fallback, with a CommonMark fence-state scan and not the odd count. It names inputs that the odd count reads wrongly, and other constructs that can swallow a page. It adds a defense: **put the `links` block and the field table before the value blocks.** | **Measured.** The odd count is wrong both ways: a fence of four backticks "closed" by three stays open (2 lines), and a closed fence with a tilde line inside renders well (3 lines). Constructs that swallow the rest of a page in Obsidian 1.16.2: an open fence (backtick or tilde), `<pre>`, `<script>`, a `$$` block, and `%%` alone on a line. Constructs that do not: an open HTML comment (the next marker line closes it), `<div>`, `<details>`, a callout, a list, indented code, a table, a footnote, `$` in a line. **With the `links` block first, its link is indexed and shown whatever the value holds.** | Accepted in full. The order is a guarantee with no detector. The scan then limits the loss on later value blocks, for fences only. |
+| 4. A label | **4A**, as the first line inside the markers: `**column: statement**`, `**field: review notes**`. No heading form. | Measured: both places render well in Obsidian, which breaks a line at each newline by default. A strict CommonMark viewer joins a label inside the markers with the first line of the value. | 4A. I keep the prefix. I put the line before the opening marker, with one empty line, so that "the value is every line between the two marker lines" stays true in each viewer. |
+
+Its other points: the family table is hard to read at 17 columns and is not helped by any
+option (a question for the M1 stop, on the ACMP-size export); a fenced value does not say
+that it is fenced; and the four decisions change the goldens, so they are settled now,
+before wave 1.
+
+### 11.9 The operator's rulings on the format (2026-12-24, after the consult)
+
+| # | Ruling | Change |
+|---|---|---|
+| 1 | **The filter in `index.md`.** The export writes no viewer file. | `index.md` prints the filter of the graph (`path:/^data\/[a-z_]+\//`) and, as an option, the Excluded files line for `.obsidian/app.json`. T8 writes that text. `FORMAT.md` section 14 holds both. |
+| 2 | **An incoming entry of `Links` is text.** | `` - `implements` from SL-001 (`../slices/SL-001.md`) ``. Only the entries of the form `to` are links. `FORMAT.md` 7.1. |
+| 3 | **The `Links` list first, and the fence scan.** This widens the ruling of 08:35 on fences. | The parts of a record: marker, column table, field table, the `links` block, then the value blocks. A value that ends in an open code fence is written in a `text` fence. `ends_in_fence` and `is_plain` in `tamheed_md/__init__.py` hold the rule. `FORMAT.md` 3, 5 and 5.2. |
+| 4 | **A label before the marker.** | Each value block starts with `**column: <name>**` or `**field: <key>**` and one empty line. The value stays every line between the two marker lines. `FORMAT.md` 5.3. |
+
+Kept by default, with no objection from the operator: the limit of 120 characters (the
+operator looks at the family table again at the M1 stop), and `AC-153` of ACMP (a line for
+ACMP and an engine guard in a later plan, outside plan 264).
+
+After the rulings, measured again on Obsidian 1.16.2 (a new sample, `ob_*.js`):
+
+| Measure | Result |
+|---|---|
+| Links | 36 files, 92 links resolved, 0 unresolved. |
+| The graph with the filter that `index.md` prints | 19 nodes, 15 arrows. The set of arrows **equals** the 15 relations of the store, each in its true direction (`graph_truth.py`). |
+| `FR-003`, the value with a fence that never closes | The page shows its tables, the `Links` heading, the label of each value and the value after it as text. No marker line shows. |
+| `FR-001` | Each value has its label. The `Links` list comes before the values. |
+
+The goldens after the rulings: `values.json` 76 pairs, `attrs.json` 42, `refused.json` 44
+(162 hand-written cases, 0 differences with `ref.py`), `export/` 34 files (19 entity files,
+`FR-003` added), `malformed/` 28 cases (new: a block with no label, the label of another
+column, a label with the encoded key, the `links` block after a value block). 56 tests under
+the tracer on Python 3.10 to 3.13, 100% line coverage of `tamheed_md/*.py` (128 lines).

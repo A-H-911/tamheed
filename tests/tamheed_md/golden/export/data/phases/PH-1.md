@@ -23,6 +23,6 @@
 
 ## Links
 
-- `slices.phase_id` from [SL-001](../slices/SL-001.md)
+- `slices.phase_id` from SL-001 (`../slices/SL-001.md`)
 
 <!-- tamheed:end-built name=links -->

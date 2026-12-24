@@ -28,6 +28,16 @@
 | exposure | (fenced) |
 | extra | 1 |
 
+<!-- tamheed:built name=links -->
+
+## Links
+
+No links.
+
+<!-- tamheed:end-built name=links -->
+
+**field: exposure**
+
 <!-- tamheed:value field=exposure -->
 ```json
 {
@@ -42,11 +52,3 @@
 }
 ```
 <!-- tamheed:end field=exposure -->
-
-<!-- tamheed:built name=links -->
-
-## Links
-
-No links.
-
-<!-- tamheed:end-built name=links -->

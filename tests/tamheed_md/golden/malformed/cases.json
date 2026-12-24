@@ -10,38 +10,62 @@
     {
       "as": "data/requirements/FR-001.md",
       "file": "block-with-no-cell.md",
-      "line": 25,
+      "line": 65,
       "reason": "block"
     },
     {
       "as": "data/requirements/FR-001.md",
       "file": "two-blocks-for-one-cell.md",
-      "line": 38,
+      "line": 65,
       "reason": "block"
     },
     {
       "as": "data/requirements/FR-002.md",
       "file": "block-out-of-order.md",
-      "line": 25,
+      "line": 36,
+      "reason": "order"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "links-block-after-a-value-block.md",
+      "line": 52,
       "reason": "order"
     },
     {
       "as": "data/requirements/FR-001.md",
       "file": "simple-text-in-a-block.md",
-      "line": 25,
+      "line": 50,
       "reason": "form"
     },
     {
       "as": "data/requirements/NFR-1.md",
       "file": "fence-too-long.md",
-      "line": 31,
+      "line": 43,
       "reason": "form"
     },
     {
       "as": "data/requirements/FR-001.md",
       "file": "block-with-no-end.md",
-      "line": 25,
+      "line": 50,
       "reason": "end"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "block-with-no-label.md",
+      "line": 48,
+      "reason": "label"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "label-of-another-column.md",
+      "line": 50,
+      "reason": "label"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "label-with-the-encoded-key.md",
+      "line": 65,
+      "reason": "label"
     },
     {
       "as": "data/requirements/FR-001.md",
@@ -82,7 +106,7 @@
     {
       "as": "data/requirements/FR-001.md",
       "file": "line-in-no-part.md",
-      "line": 25,
+      "line": 48,
       "reason": "part"
     },
     {
@@ -112,19 +136,19 @@
     {
       "as": "data/requirements/FR-001.md",
       "file": "field-key-two-times.md",
-      "line": 42,
+      "line": 29,
       "reason": "key"
     },
     {
       "as": "data/requirements/FR-001.md",
       "file": "field-that-is-not-a-number.md",
-      "line": 41,
+      "line": 28,
       "reason": "form"
     },
     {
       "as": "data/requirements/FR-001.md",
       "file": "field-table-with-no-fields-cell.md",
-      "line": 38,
+      "line": 25,
       "reason": "field"
     },
     {

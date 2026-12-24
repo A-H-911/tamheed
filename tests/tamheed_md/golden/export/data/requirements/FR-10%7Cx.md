@@ -22,10 +22,6 @@
 | custom_attributes | {"a": 1, "a": 2} |
 | last_referenced |  |
 
-<!-- tamheed:value column=id -->
-FR-10|x
-<!-- tamheed:end column=id -->
-
 <!-- tamheed:built name=links -->
 
 ## Links
@@ -33,3 +29,9 @@ FR-10|x
 - `relates_to` to [FR-9/x](../requirements/FR-9%252Fx.md)
 
 <!-- tamheed:end-built name=links -->
+
+**column: id**
+
+<!-- tamheed:value column=id -->
+FR-10|x
+<!-- tamheed:end column=id -->
