@@ -64,10 +64,32 @@ def text_of(result: dict) -> str:
 
 
 results = {part.get("tool_use_id"): part for part in parts("tool_result")}
-SAVED = re.compile(r"Full output saved to: (\S+\.txt)")
-saved = {os.path.normcase(found) for part in parts("tool_result") for found in SAVED.findall(text_of(part))}
+# The notice of the session stands at the very start of a result. The text of a file that `Read` gives
+# starts with a line number, so a file cannot forge it. The file must be in the folder `tool-results`
+# of this session, and its name comes before the call that reads it.
+SAVED = re.compile(r"<persisted-output>\s*Output too large \([^)]*\)\. Full output saved to: (\S+\.txt)")
+session = next(e["session_id"] for e in events if e.get("type") == "system" and e.get("subtype") == "init")
+
+
+def own_file(text: str) -> str | None:
+    found = SAVED.match(text)
+    if not found or ".." in found.group(1).replace("\\", "/").split("/"):
+        return None
+    place = os.path.normcase(os.path.realpath(found.group(1)))
+    folder = os.path.normcase(os.path.join(session, "tool-results"))
+    return place if os.path.dirname(place).endswith(os.sep + folder) else None
+
+
+saved, uses = set(), []
+for event in events:  # in the order of the run
+    message = event.get("message")
+    for part in (message.get("content") if isinstance(message, dict) else None) or []:
+        if isinstance(part, dict) and part.get("type") == "tool_result" and own_file(text_of(part)):
+            saved.add(own_file(text_of(part)))
+        if isinstance(part, dict) and part.get("type") == "tool_use":
+            uses.append((part, frozenset(saved)))
 calls, void, refusals, own = {}, [], 0, 0
-for part in parts("tool_use"):
+for part, saved in uses:
     name, given = part["name"], part.get("input") or {}
     calls[name] = calls.get(name, 0) + 1
     if name not in KNOWN:
@@ -77,7 +99,7 @@ for part in parts("tool_use"):
             void.append(f"{name} ran")
         continue
     void += [f"{name} got the unknown key {key}" for key in given if key not in KNOWN[name]]
-    if name == "Read" and os.path.normcase(str(given.get("file_path"))) in saved:
+    if name == "Read" and os.path.normcase(os.path.realpath(str(given.get("file_path")))) in saved:
         own += 1
         continue
     for key in PLACES & set(given):

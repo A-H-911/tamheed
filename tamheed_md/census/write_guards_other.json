@@ -1745,7 +1745,7 @@
         "*"
       ],
       "statement": "`work_bind` writes the time of the binding in `last_referenced` of each entity that it names. It changes no other column, and it never changes a status. It writes the time on an approved ADR or criterion too.",
-      "builder_step": "For each id of the binding, write the time in the cell `last_referenced` of `data/<table>/<id>.md`. Use one time for all of them, and the same time in the journal row of the binding. Leave `lifecycle_status` as it is. Then rebuild the row of each entity in its family table.",
+      "builder_step": "For each id of the binding, write the time in the cell `last_referenced` of `data/<table>/<id>.md`. Use one time for all of them, and the same time in the journal row of the binding. Leave `lifecycle_status` as it is. Then rebuild the row of each entity in its family table. When you cannot read the clock, ask the operator for the time before the write.",
       "example": {
         "fixture": "trial",
         "steps": [

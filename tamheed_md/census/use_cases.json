@@ -3448,7 +3448,7 @@
       "kind": "tool",
       "page": "guide/operations.md",
       "statement": "This tool appends journal entries in one transaction. The engine gives each entry its id and its time. An entry is never changed later. One bad item refuses the whole batch.",
-      "builder_step": "Write a new file under `data/progress_entries/`. Use the next number and the current time. Then rebuild the built text. For a handoff, rebuild `start-here` too."
+      "builder_step": "Write a new file under `data/progress_entries/`. Use the next number and the current time. Then rebuild the built text. For a handoff, rebuild `start-here` too. When you cannot read the clock, ask the operator for the time before the write."
     },
     {
       "id": "parameter-progress_update.entries",
@@ -3480,7 +3480,7 @@
       "kind": "tool",
       "page": "guide/operations.md",
       "statement": "This tool records that a commit or a pull request satisfies some entities. It stamps `last_referenced` on each row that has this column, and appends one journal entry of type `note`. It makes no edge.",
-      "builder_step": "Set `last_referenced` to the current time in each file. Then write one `note` entry in the journal that names the commit and the ids."
+      "builder_step": "Set `last_referenced` to the current time in each file. Then write one `note` entry in the journal that names the commit and the ids. When you cannot read the clock, ask the operator for the time before the write."
     },
     {
       "id": "parameter-work_bind.ref",

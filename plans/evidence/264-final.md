@@ -28,7 +28,7 @@ No file under `plugins/tamheed/` changes. No release, no version bump, no tag. O
 | M1 | `a5379ff`, `7d940b6`, `c8690c7`, `974dbd4` | The store reader, the Markdown reader and writer, `export`, `validate`, rulings 5 to 10 | Plan sections 11.10 to 11.16 |
 | M2 | `8fad32c`, `ede1892` | The guide of an export, the census of the engine's rules, the three commands, the factual review | Plan sections 11.17 to 11.20, `264-review.md` |
 | M3 | `72e0884`, `c95b3ff` | Three reviews of the code and their fixes | Plan section 11.21, `264-reviews.md` |
-| M4 | the commit of this file | The trial and this record | Plan section 11.22, `264-trial.md` |
+| M4 | `b5d7648`, `3ea8390`, `0c8db9f`, `2ba981c` and the commit after it | The trial in two runs, this record, rulings 12 to 14 | Plan sections 11.22 and 11.23, `264-trial.md`, `264-trial-coverage.md` |
 
 ## The last measurements
 
@@ -53,8 +53,9 @@ The CI run of the commit that adds this file is named in the pull request.
 **For the operator, in this plan:**
 
 - The merge of the pull request.
-- The trial opened 34 of the 363 guide pages. `264-trial.md` lists the kinds of work that
-  had no job.
+- The trial opened 34 of the 363 guide pages, and the page of 41 of the 432 coverage rows
+  that name one. `264-trial.md` lists the kinds of work that had no job.
+- The sentence of ruling 13 is not tested: in the second run each agent was given the time.
 
 **For the operator, outside this plan (the plugin):** the list is in plan sections 11.10,
 11.11, 11.17, 11.19 and 11.20. It is also in `264-method-sources.md` and at the end of
@@ -65,7 +66,9 @@ The CI run of the commit that adds this file is named in the pull request.
   that close.
 - Two skills give two orders for a superseded lesson.
 - A waiver needs no confirmation of the operator. The engine accepts an agent as its
-  approver, and a rule that does not exist. A lesson and `go_no_go` need `operator_confirm`.
+  approver, and a rule that does not exist: one write on a test store showed all three
+  (2026-12-25). A lesson and `go_no_go` need `operator_confirm`. A waived rule shows as
+  `waived` in the report, so it is not silent.
 - The engine accepts the ids `AV-3` and `PE-7`.
 - The engine's loader follows a link in a store, and reads `true` of a stored line as `1`.
 - 22 differences between the reference files of the plugin.

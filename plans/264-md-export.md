@@ -1306,7 +1306,7 @@ The operator ruled on three questions after the first run.
 | Ruling | The question | The answer |
 |---|---|---|
 | 12 | `validate` does not read a folder whose name starts with a dot. A note for each one, or a finding for each one but `.obsidian` and `.git`? | **The note stays.** The code does not change. |
-| 13 | The guide has no rule for a builder that cannot read the clock. | **One sentence: ask the operator for the time before the write.** It is in the two census entries `verdict-time` and `journal-time`, and in the two steps of the builder's page (commit `0c8db9f`). |
+| 13 | The guide has no rule for a builder that cannot read the clock. | **One sentence: ask the operator for the time before the write.** It is in the census entries `verdict-time` and `journal-time` and in the two steps of the builder's page (commit `0c8db9f`). A search for each step that writes a time found eleven more entries: they got the sentence in the next commit. |
 | 14 | A second run of J0, J4 and J5, with the time in the task and the shell forbidden? | **Yes, under 3 USD for each.** |
 
 **The second run:** J0 clean, and its session lists no shell. J4 and J5 pass: rows equal the
@@ -1320,4 +1320,13 @@ shell was not forbidden, the check of the events did not fail closed, and a path
 `$` or `%` passed the check.
 
 After both runs each of the six jobs has one clean pass. That is: worked one time, on one
-model, with 34 of 363 guide pages opened.
+model, with 34 of 363 guide pages opened. The second run changed three things at once (the
+time, the shell, the new sentence), so its result cannot be tied to one of them. Ruling 13's
+sentence is not tested: no agent was without a clock.
+
+**After the last advisor review, four more points were closed.** The judge leaves each time
+aside, so the two time cells of the second run were read in the files: both hold the given
+time. The check of the events knows a session's own saved result by the notice, the folder
+and the order, and no longer by a text that a file can hold. `264-trial-coverage.md` names
+the coverage rows of the guide whose page no job opened: 391 of the 432 with a page. And the
+statement about a waiver in `264-final.md` was tested by one write on a test store.

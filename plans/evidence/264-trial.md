@@ -98,25 +98,37 @@ first run in three ways:
 - Each task gives the time: `The time now is 2026-12-25T09:00:00Z (UTC).`
 - The shell is forbidden with `--disallowedTools Bash PowerShell`.
 - The export came from commit `0c8db9f`. Its guide has the new sentence for a builder that
-  cannot read the clock.
+  cannot read the clock, in the two steps `verdict-time` and `journal-time`. Eleven more steps
+  that write a time got the sentence after the run.
 
 | Job | Result | Turns | Cost (USD) |
 |---|---|---|---|
 | J0 | Clean. The session listed no shell, and nothing of Tamheed. | 1 | 0.07 |
-| J4 | **Pass.** Rows equal the engine's, and the journal entry has the given time. Built text clean. | 32 | 0.80 |
-| J5 | **Pass.** The verdict has the given time, and each row equals the engine's. The requirement moved to `Implemented`. Built text clean. | 25 | 1.01 |
+| J4 | **Pass.** Rows equal the engine's. The cell `occurred_at` of the journal entry holds the given time. Built text clean. | 32 | 0.80 |
+| J5 | **Pass.** Each row equals the engine's. The cell `recorded_at` of the verdict holds the given time. The requirement moved to `Implemented`. Built text clean. | 25 | 1.01 |
 
 The second run cost 1.87 USD, so the two runs cost 7.50 USD.
 
-In J5 two `Read` calls named a file outside the folder. The session had saved two search
-results that were too large in files of its own, and named those files in the results. The
+In J5 two `Read` calls named a file outside the folder. Two search results were too large.
+The session had saved them in files of its own, and named those files in the results. The
 agent read exactly those two files: its own searches of its own folder. The check of the
-events counts such a read, and it does not make the run void.
+events counts such a read, and it does not make the run void. It knows such a file by three
+signs: the notice of the session at the start of a result, the folder of that session, and
+the order of the two calls.
+
+The judge leaves each time aside, so it cannot see a wrong time. The two cells above were
+read in the files after the run.
 
 The J4 and J5 sessions listed 15 connectors of the operator's account. Neither called one.
 
 After the two runs, each of the six jobs has one clean pass, and the control is clean in
-both. The second run does not test the new sentence of the guide: each task gave the time.
+both.
+
+**What the second run does not show.** It changed three things at once: the time is in the
+task, the shell is forbidden, and the guide has the new sentence. So its better result
+cannot be tied to one of them. A pass of J4 or J5 means: an agent that is given the time
+writes it in the right cells. The new sentence of the guide is not tested. No agent was
+without a clock, and a headless agent cannot ask a person: it can only stop and say so.
 
 ## What the trial did not touch
 
@@ -131,7 +143,12 @@ more, and gave back only a part of them: they are not counted.
 | `readiness/` | 3 | 50 |
 | `gates/` | 0 | 20 |
 
-No job read `method.md`, `coverage.md`, `gates.md` or `not-in-this-export.md`.
+No job read `method.md`, `coverage.md`, `gates.md` or `not-in-this-export.md`. The second
+run opened no page that the first run had not opened.
+
+The table `guide/coverage.md` has 841 rows, and 432 of them name a page. The two runs opened
+the page of 41 rows. `264-trial-coverage.md` names those rows, and the 391 rows whose page no
+job opened. An opened page is no proof that the agent used the rule of the row.
 
 These kinds of work had no job:
 

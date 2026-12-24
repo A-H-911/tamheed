@@ -2337,7 +2337,7 @@
         "progress_entries"
       ],
       "statement": "In the same write, the engine adds one journal row for the removed edge. The row has the event type `correction`, the `from_id` of the edge as its subject and the actor `system:edge-retire`. The other columns stay empty.",
-      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `correction` in `event_type` and `system:edge-retire` in `actor`. Write a link to the `from_id` entity in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `EDGE RETIRED: TEST-002 -tests-> FR-001 (retire: true on the caller's write) — the corrected edge, if any, is written in the same batch`.",
+      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `correction` in `event_type` and `system:edge-retire` in `actor`. Write a link to the `from_id` entity in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `EDGE RETIRED: TEST-002 -tests-> FR-001 (retire: true on the caller's write) — the corrected edge, if any, is written in the same batch`. When you cannot read the clock, ask the operator for the time before the write.",
       "example": {
         "fixture": "trial",
         "steps": [
@@ -3378,7 +3378,7 @@
         "audit_verdicts"
       ],
       "statement": "`entity_upsert` can add a journal row or a verdict, but it never changes a stored one. It fills no time and no id. An `occurred_at` or `recorded_at` that the caller does not send stays empty. An omitted `event_type` becomes `note`, and an omitted `iteration` of a verdict becomes 1.",
-      "builder_step": "Create a new file in `data/progress_entries/` or `data/audit_verdicts/` with the next free number. Never edit an existing file there. To correct a journal entry, write a new one and link the old one in its `corrects` cell. Fill `occurred_at` or `recorded_at` with the time of now, because nothing fills it for you.",
+      "builder_step": "Create a new file in `data/progress_entries/` or `data/audit_verdicts/` with the next free number. Never edit an existing file there. To correct a journal entry, write a new one and link the old one in its `corrects` cell. Fill `occurred_at` or `recorded_at` with the time of now, because nothing fills it for you. When you cannot read the clock, ask the operator for the time before the write.",
       "example": {
         "fixture": "full",
         "steps": [
@@ -3702,7 +3702,7 @@
         "progress_entries"
       ],
       "statement": "For each lesson that a successor retires, the engine adds one journal row. The row has the event type `transition`, the old lesson as its subject and the actor `system:lesson-supersession`. These rows come before the row of the approval.",
-      "builder_step": "Do this for each lesson that you retired. Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `transition` in `event_type`, `system:lesson-supersession` in `actor` and a link to the old lesson in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `LESSON LL-001 -> Superseded: its successor LL-002 was approved on the operator's word (operator_confirm attested on that write)`.",
+      "builder_step": "Do this for each lesson that you retired. Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `transition` in `event_type`, `system:lesson-supersession` in `actor` and a link to the old lesson in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `LESSON LL-001 -> Superseded: its successor LL-002 was approved on the operator's word (operator_confirm attested on that write)`. When you cannot read the clock, ask the operator for the time before the write.",
       "example": {
         "fixture": "full",
         "steps": [
@@ -3795,7 +3795,7 @@
         "progress_entries"
       ],
       "statement": "When the operator forces a close past a failure, the engine adds one journal row in the same write. The row has the event type `forced-override`, the phase or slice as its subject and the actor `system:transition-guard`. The text names each failed rule and its count of rows. A close with no failure adds no row.",
-      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `forced-override` in `event_type`, `system:transition-guard` in `actor` and a link to the phase or slice in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `FORCED transition: SL-002 -> Implemented past blocking readiness failures (<rule> (<count>); <rule> (<count>)) — operator-confirmed override`. For a row that starts as `Implemented`, write `born-Implemented (no readiness measured)` in place of the rules.",
+      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `forced-override` in `event_type`, `system:transition-guard` in `actor` and a link to the phase or slice in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `FORCED transition: SL-002 -> Implemented past blocking readiness failures (<rule> (<count>); <rule> (<count>)) — operator-confirmed override`. For a row that starts as `Implemented`, write `born-Implemented (no readiness measured)` in place of the rules. When you cannot read the clock, ask the operator for the time before the write.",
       "example": {
         "fixture": "trial",
         "steps": [
@@ -3879,7 +3879,7 @@
         "progress_entries"
       ],
       "statement": "When a lesson becomes `Approved` or `Promoted`, the engine adds one journal row in the same write. The event type is `lesson-confirmed` for an approval and `lesson-promoted` for a promotion. The subject is the lesson, and the actor is `system:lesson-guard`.",
-      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write the event type in `event_type`, `system:lesson-guard` in `actor` and a link to the lesson in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `LESSON CONFIRMED: LL-001 (confirmed_by human:lead) — operator_confirm attested`. For a promotion, the text is `LESSON PROMOTED: LL-001 (promoted_to SKL-001) — operator_confirm attested`.",
+      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write the event type in `event_type`, `system:lesson-guard` in `actor` and a link to the lesson in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `LESSON CONFIRMED: LL-001 (confirmed_by human:lead) — operator_confirm attested`. For a promotion, the text is `LESSON PROMOTED: LL-001 (promoted_to SKL-001) — operator_confirm attested`. When you cannot read the clock, ask the operator for the time before the write.",
       "example": {
         "fixture": "full",
         "steps": [
@@ -3966,7 +3966,7 @@
         "progress_entries"
       ],
       "statement": "When the operator moves a lesson out of `Approved` or `Promoted` by hand, the engine adds one journal row. The row has the event type `transition`, the lesson as its subject and the actor `system:lesson-guard`. The text names who approved the lesson, and the successor when the write names one.",
-      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `transition` in `event_type`, `system:lesson-guard` in `actor` and a link to the lesson in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `LESSON LL-001 -> Rejected (was Approved) on the operator's word, by hand — operator_confirm attested; confirmed_by human:lead`. When your change also writes `superseded_by`, add `; superseded_by <id>` at the end.",
+      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `transition` in `event_type`, `system:lesson-guard` in `actor` and a link to the lesson in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `LESSON LL-001 -> Rejected (was Approved) on the operator's word, by hand — operator_confirm attested; confirmed_by human:lead`. When your change also writes `superseded_by`, add `; superseded_by <id>` at the end. When you cannot read the clock, ask the operator for the time before the write.",
       "example": {
         "fixture": "full",
         "steps": [
@@ -4061,7 +4061,7 @@
         "progress_entries"
       ],
       "statement": "When feedback moves into, inside or out of `Confirmed`, `Reported` and `Resolved`, the engine adds one journal row. The row has the event type `transition`, the feedback as its subject and the actor `system:feedback-guard`. On the way in, the engine also fills an empty `confirmed_at` with the date of now. A row that becomes a `local-tool` on the operator's word takes the status `Confirmed`, unless it has one of the three.",
-      "builder_step": "When you confirm the row, write the date in `confirmed_at`, as `2026-12-24`. For a new `local-tool`, write `Confirmed` in `lifecycle_status`. Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `transition` in `event_type`, `system:feedback-guard` in `actor` and a link to the feedback in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `FEEDBACK FB-001 -> Confirmed (was Proposed; kind question) on the operator's word — operator_confirm attested; confirmed_by human:lead`. For a new row, write `was new`. For a move between the three statuses, the text is `FEEDBACK FB-001 -> Reported (was Confirmed; kind question) — bookkeeping, no word required`. Then add `; resolved_in <text>` and `; upstream_ref <text>` for the cells that you fill.",
+      "builder_step": "When you confirm the row, write the date in `confirmed_at`, as `2026-12-24`. For a new `local-tool`, write `Confirmed` in `lifecycle_status`. Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `transition` in `event_type`, `system:feedback-guard` in `actor` and a link to the feedback in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `FEEDBACK FB-001 -> Confirmed (was Proposed; kind question) on the operator's word — operator_confirm attested; confirmed_by human:lead`. For a new row, write `was new`. For a move between the three statuses, the text is `FEEDBACK FB-001 -> Reported (was Confirmed; kind question) — bookkeeping, no word required`. Then add `; resolved_in <text>` and `; upstream_ref <text>` for the cells that you fill. When you cannot read the clock, ask the operator for the time before the write.",
       "example": {
         "fixture": "full",
         "steps": [
@@ -4148,7 +4148,7 @@
         "progress_entries"
       ],
       "statement": "When a stored skill changes its status, the engine adds one journal row. It also adds one when `upstreamed_to` or `superseded_by` is empty and the write fills it. The row has the event type `transition`, the skill as its subject and the actor `system:skill-guard`. A new skill adds no row.",
-      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `transition` in `event_type`, `system:skill-guard` in `actor` and a link to the skill in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `SKILL SKL-001 -> Obsolete (was Approved)`. For each of the two cells that you fill, add its name and value at the end, as `; upstreamed_to <text>` and then `; superseded_by <id>`.",
+      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `transition` in `event_type`, `system:skill-guard` in `actor` and a link to the skill in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `SKILL SKL-001 -> Obsolete (was Approved)`. For each of the two cells that you fill, add its name and value at the end, as `; upstreamed_to <text>` and then `; superseded_by <id>`. When you cannot read the clock, ask the operator for the time before the write.",
       "example": {
         "fixture": "full",
         "steps": [
