@@ -32,7 +32,8 @@ No file under `plugins/tamheed/` changes. No release, no version bump, no tag. O
 
 ## The last measurements
 
-The code is the one of commit `c95b3ff`. The commit of this file adds records only.
+The code is the one of commit `c95b3ff`. The later commits add records, the harness of the
+trial, and one sentence of the guide (`0c8db9f`).
 
 | Check | Result |
 |---|---|
@@ -43,7 +44,7 @@ The code is the one of commit `c95b3ff`. The commit of this file adds records on
 | A second writer that shares no code | The same bytes for each of the 6,612 data files of the field copy |
 | The guide in Obsidian 1.16.2 | 364 pages, 2,471 links and 405 heading anchors: each one leads to its place |
 | The census | 779 entries of the engine's rules. 175 examples run on the real engine: none failed. |
-| The trial | Seven headless jobs, 5.63 USD. The control is clean, four jobs pass, one passes with a made-up time, and one is void. See `264-trial.md`. |
+| The trial | Two runs, 7.50 USD. First run: the control clean, four jobs pass, one passes with a made-up time, one is void. Second run of those two, with the time in the task and the shell forbidden: both pass. See `264-trial.md`. |
 
 The CI run of the commit that adds this file is named in the pull request.
 
@@ -52,12 +53,6 @@ The CI run of the commit that adds this file is named in the pull request.
 **For the operator, in this plan:**
 
 - The merge of the pull request.
-- A second run of the trial jobs J4 and J5 with the time in the task, and with the shell
-  forbidden. By the first run it costs about 2 USD.
-- One sentence in the guide for a builder that cannot read the clock. The trial showed that
-  the guide has none.
-- A ruling on a folder whose name starts with a dot. `validate` names it in a note, and its
-  code stays. The other way is a finding for each such folder but `.obsidian`.
 - The trial opened 34 of the 363 guide pages. `264-trial.md` lists the kinds of work that
   had no job.
 

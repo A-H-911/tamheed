@@ -1298,3 +1298,26 @@ the three of the engine's `readiness_check`.
 
 **The acceptance of T15 says "each job's rows equal the engine's, ids and times aside".** Four
 of the five change jobs meet it. The operator decides on a second run of J4 and J5.
+
+### 11.23 Rulings 12 to 14, and the second run of the trial (2026-12-25)
+
+The operator ruled on three questions after the first run.
+
+| Ruling | The question | The answer |
+|---|---|---|
+| 12 | `validate` does not read a folder whose name starts with a dot. A note for each one, or a finding for each one but `.obsidian` and `.git`? | **The note stays.** The code does not change. |
+| 13 | The guide has no rule for a builder that cannot read the clock. | **One sentence: ask the operator for the time before the write.** It is in the two census entries `verdict-time` and `journal-time`, and in the two steps of the builder's page (commit `0c8db9f`). |
+| 14 | A second run of J0, J4 and J5, with the time in the task and the shell forbidden? | **Yes, under 3 USD for each.** |
+
+**The second run:** J0 clean, and its session lists no shell. J4 and J5 pass: rows equal the
+engine's, the time is the given one, built text clean. It cost 1.87 USD, so the trial cost
+7.50 USD in all. In J5 the agent read two files outside its folder: the session's own saved
+results of two searches of that folder. The check of the events counts such a read and does
+not call the run void.
+
+**The security review of two commits** found three faults of the harness, all fixed: the
+shell was not forbidden, the check of the events did not fail closed, and a path with `~`,
+`$` or `%` passed the check.
+
+After both runs each of the six jobs has one clean pass. That is: worked one time, on one
+model, with 34 of 363 guide pages opened.

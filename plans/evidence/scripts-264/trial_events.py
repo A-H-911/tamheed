@@ -7,6 +7,10 @@ the folder boundary. The check fails closed. A run is VOID when one of these is 
 - a file tool got an input key that this script does not know
 - a path, a pattern or a glob of a file tool names a place outside the work folder
 
+A session saves a tool result that is too large in a file of its own, outside the work folder, and
+names that file in the result. A `Read` of exactly such a file is the session's own output of a
+call on the work folder. It is counted, and it does not make a run void.
+
 The boundary is checked after the run. Nothing enforces it during the run.
 """
 import json
@@ -54,8 +58,15 @@ def refused(result: dict) -> bool:
     return bool(result.get("is_error")) and text.startswith("Permission to use")
 
 
+def text_of(result: dict) -> str:
+    body = result.get("content")
+    return body if isinstance(body, str) else " ".join(x.get("text", "") for x in body or [] if isinstance(x, dict))
+
+
 results = {part.get("tool_use_id"): part for part in parts("tool_result")}
-calls, void, refusals = {}, [], 0
+SAVED = re.compile(r"Full output saved to: (\S+\.txt)")
+saved = {os.path.normcase(found) for part in parts("tool_result") for found in SAVED.findall(text_of(part))}
+calls, void, refusals, own = {}, [], 0, 0
 for part in parts("tool_use"):
     name, given = part["name"], part.get("input") or {}
     calls[name] = calls.get(name, 0) + 1
@@ -66,6 +77,9 @@ for part in parts("tool_use"):
             void.append(f"{name} ran")
         continue
     void += [f"{name} got the unknown key {key}" for key in given if key not in KNOWN[name]]
+    if name == "Read" and os.path.normcase(str(given.get("file_path"))) in saved:
+        own += 1
+        continue
     for key in PLACES & set(given):
         # the pattern of Grep is a pattern of text, and it names no place
         if isinstance(given[key], str) and not (name == "Grep" and key == "pattern") and outside(given[key]):
@@ -81,5 +95,5 @@ for event in events:
     if event.get("type") == "result":
         print("result:", event.get("subtype"), "| turns", event.get("num_turns"), "| cost usd",
               event.get("total_cost_usd"), "| denials", len(event.get("permission_denials") or []))
-print("tool calls:", calls, "| refused by the session:", refusals)
+print("tool calls:", calls, "| refused by the session:", refusals, "| reads of its own saved results:", own)
 print("VOID:" if void else "the boundary held: each call that ran was a file tool inside the work folder", void or "")

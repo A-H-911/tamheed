@@ -71,8 +71,8 @@ said in its last message that it had no time.
 
 The trial shows one thing here. The guide gives no rule for a builder that cannot read the
 clock. The task of the harness made that case. No run tested a job with the time in its task, so the
-trial does not show what an agent with a clock does. Two things are open for the operator. One is a second run of J4 and J5 with the time in the
-task. The other is one sentence in the guide for a builder with no clock.
+trial does not show what an agent with a clock does. The operator then ruled on both open points. The guide got one sentence: ask the operator
+for the time. And J4 and J5 ran a second time with the time in the task: see below.
 
 **2. The shell was not closed.** The harness allowed five tools, and it did not forbid the
 shell. Five shell calls were made. The session refused three of them: one each in J2, J5 and
@@ -80,7 +80,7 @@ J6. In J5 two ran, because the session lets a plain `cat` through with no questi
 named guide pages of the folder itself, and each gave back only the first part of its
 output. The agent named the two calls in its last message. The check of the events is strict
 for a tool that ran, so J5 is void. `run_job.sh` now passes `--disallowedTools Bash
-PowerShell`. No run has tested that line yet.
+PowerShell`. The second run tested it: its sessions list no shell.
 
 **3. The check of the boundary reads the calls of the file tools.** It reads each path,
 pattern and glob of the five tools. For the shell it knows only that a call ran or was
@@ -90,9 +90,37 @@ refused. The two shell calls of J5 were read by a person.
 `slice-review` workflow also writes a journal entry at a close. The second copy was changed
 by the engine's tools only, so it has no such entry.
 
+## The second run of J0, J4 and J5
+
+The operator approved a second run of three jobs, under 3 USD for each. It differs from the
+first run in three ways:
+
+- Each task gives the time: `The time now is 2026-12-25T09:00:00Z (UTC).`
+- The shell is forbidden with `--disallowedTools Bash PowerShell`.
+- The export came from commit `0c8db9f`. Its guide has the new sentence for a builder that
+  cannot read the clock.
+
+| Job | Result | Turns | Cost (USD) |
+|---|---|---|---|
+| J0 | Clean. The session listed no shell, and nothing of Tamheed. | 1 | 0.07 |
+| J4 | **Pass.** Rows equal the engine's, and the journal entry has the given time. Built text clean. | 32 | 0.80 |
+| J5 | **Pass.** The verdict has the given time, and each row equals the engine's. The requirement moved to `Implemented`. Built text clean. | 25 | 1.01 |
+
+The second run cost 1.87 USD, so the two runs cost 7.50 USD.
+
+In J5 two `Read` calls named a file outside the folder. The session had saved two search
+results that were too large in files of its own, and named those files in the results. The
+agent read exactly those two files: its own searches of its own folder. The check of the
+events counts such a read, and it does not make the run void.
+
+The J4 and J5 sessions listed 15 connectors of the operator's account. Neither called one.
+
+After the two runs, each of the six jobs has one clean pass, and the control is clean in
+both. The second run does not test the new sentence of the guide: each task gave the time.
+
 ## What the trial did not touch
 
-The agents opened 34 of the 363 guide pages with `Read`. The two shell calls of J5 named 12
+In the first run the agents opened 34 of the 363 guide pages with `Read`. The two shell calls of J5 named 12
 more, and gave back only a part of them: they are not counted.
 
 | Part of the guide | Pages read | Of |
