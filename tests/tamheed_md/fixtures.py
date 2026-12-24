@@ -1,8 +1,8 @@
 """Packages for the tamheed_md tests, each built through the engine's own tools (plan 264, T0).
 
-    full(root)     every exported family has one row at least; FR-002 is Draft; the store also
-                   holds what the export leaves out (a standup report, an edge of it, two
-                   references to it)
+    full(root)     every family of FULL_TABLES has one row at least; FR-002 is Draft; the store
+                   also holds what the export leaves out (a standup report, an edge of it,
+                   two references to it)
     sparse(root)   a store with rows in three families only
     behind(root)   a registry that lacks the three newest families (an older package)
     hostile(root)  ids and text that break a careless writer, all accepted by the engine
@@ -32,6 +32,18 @@ import tamheed_server as srv  # noqa: E402
 CLOCK = "2026-12-24T06:00:00Z"
 # The three families that the engine learned last (migrations 010 and 011).
 NEWEST = ("register", "register-entry", "standup-report")
+# The tables that `full` fills: each family that the engine had when plan 264 was written.
+# The list is typed here on purpose. A later release that adds a family must not fail this
+# fixture (the operator's ruling: no tracking). The new family then has no row in `full`.
+FULL_TABLES = (
+    "acceptance_criteria", "adrs", "assumptions", "audit_verdicts", "constraints", "conventions",
+    "decisions", "defects", "deferred_work", "dependencies", "diagrams", "document_sections",
+    "execution_gates", "execution_plans", "experiments", "feedback", "glossary_terms", "hypotheses",
+    "invariants", "kpis", "lessons", "milestones", "narrative_documents", "open_questions", "phases",
+    "pocs", "progress_entries", "prompts", "register_entries", "registers", "requirements", "risks",
+    "scope_changes", "skills", "slices", "stakeholders", "standup_reports", "tests", "waivers",
+    "wbs_items",
+)
 # The engine's tools accept these ids. Each one breaks a writer that trusts an id.
 HOSTILE_IDS = ("FR-9/x", "FR-10|x", "FR-11 a%", "FR-12.", "FR-13\nx", "FR-14[y](z)", "FR-15\\..\\x")
 
@@ -165,8 +177,7 @@ def full(root: Path) -> Path:
                                  {"type": "defect", "id": "DEF-002", "title": "The report shows no slice",
                                   "severity": "low", "found_in": "RPT-001"}]))
         _must(srv.progress_update([{"entry": "The standup draft is ready.", "subject_id": "RPT-001"}]))
-        families = sorted(set(srv.ENTITY_TABLES.values()) - set(srv._NON_ID_TABLES))
-        empty = [table for table in families if _count(table) == 0]
+        empty = [table for table in FULL_TABLES if _count(table) == 0]
         assert not empty, f"full(): a family with no row: {empty}"
         assert _count("requirements", "id = 'FR-002' AND lifecycle_status = 'Draft'") == 1
         assert _count("standup_reports") == 1 and _count("trace_edges", "from_id = 'RPT-001'") == 1
@@ -326,13 +337,36 @@ def trial(root: Path) -> Path:
         assert conn.execute("SELECT lifecycle_status FROM requirements WHERE id = 'FR-002'").fetchone()[0] == "Approved"
         assert conn.execute("SELECT lifecycle_status FROM requirements WHERE id = 'FR-001'").fetchone()[0] == "Implemented"
         assert _count("audit_verdicts", "ac_id = 'AC-003'") == 0 and _count("audit_verdicts", "ac_id = 'AC-002'") == 1
-        report = srv.readiness_check("slice", "SL-001")
-        blocking = [r["rule"] for r in report.get("rules", []) if r.get("severity") == "blocking"
-                    and r.get("status") not in ("pass", "waived")]
-        assert report.get("ready") is True, f"trial(): SL-001 is not ready to close: {blocking}"
         assert conn.execute("SELECT lifecycle_status FROM slices WHERE id = 'SL-001'").fetchone()[0] == "Approved"
-        assert srv.readiness_check("slice", "SL-002").get("ready") is False
+        assert _count("audit_verdicts", "ac_id = 'AC-001' AND verdict = 'Met'") == 1
+        assert _count("wbs_items", "slice_id = 'SL-001' AND lifecycle_status <> 'Implemented'") == 0
+        assert _count("defects", "found_in = 'SL-001' AND lifecycle_status = 'Fixed'") == 1
     return package
+
+
+def trial_ready(package: Path) -> list[str]:
+    """Ask the engine if the trial store is ready for job J6. Give each fault, or no item.
+
+    The trial (plan 264, T15) calls this one time before it runs. It is not part of `trial`:
+    a later release can add a readiness rule, and the fixture must still build (no tracking).
+    """
+    saved = srv.PACKAGE_ROOT
+    srv.PACKAGE_ROOT = Path(package).parent
+    try:
+        _must(srv.package_open(Path(package).name))
+        faults = []
+        first = srv.readiness_check("slice", "SL-001")
+        if first.get("ready") is not True:
+            blocking = [r["rule"] for r in first.get("rules", []) if r.get("severity") == "blocking"
+                        and r.get("status") not in ("pass", "waived")]
+            faults.append(f"SL-001 is not ready to close: {blocking}")
+        if srv.readiness_check("slice", "SL-002").get("ready") is not False:
+            faults.append("SL-002 is ready, and it must not be")
+        return faults
+    finally:
+        if srv._CURRENT is not None:
+            srv.package_close()
+        srv.PACKAGE_ROOT = saved
 
 
 ALL: dict[str, Callable[[Path], Path]] = {"full": full, "sparse": sparse, "behind": behind,

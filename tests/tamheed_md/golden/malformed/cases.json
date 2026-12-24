@@ -34,7 +34,7 @@
     {
       "as": "data/requirements/FR-001.md",
       "file": "simple-text-in-a-block.md",
-      "line": 50,
+      "line": 65,
       "reason": "form"
     },
     {
@@ -162,6 +162,72 @@
       "file": "byte-order-mark.md",
       "line": 1,
       "reason": "mark"
+    },
+    {
+      "as": "data/acceptance_criteria/AC-002.md",
+      "file": "link-target-with-the-file-name-as-it-is.md",
+      "line": 10,
+      "reason": "link"
+    },
+    {
+      "as": "data/requirements/FR-002.md",
+      "file": "fenced-cell-with-a-block-that-is-no-fence.md",
+      "line": 42,
+      "reason": "form"
+    },
+    {
+      "as": "data/requirements/FR-003.md",
+      "file": "fenced-cell-with-no-block.md",
+      "line": 10,
+      "reason": "block"
+    },
+    {
+      "as": "data/requirements/FR-003.md",
+      "file": "closing-fence-with-no-end-marker.md",
+      "line": 35,
+      "reason": "end"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "columns-in-another-order.md",
+      "line": 12,
+      "reason": "column"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "field-blocks-in-another-order.md",
+      "line": 65,
+      "reason": "order"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "two-links-blocks.md",
+      "line": 48,
+      "reason": "built"
+    },
+    {
+      "as": "data/acceptance_criteria/AC-001.md",
+      "file": "left-out-reference-to-an-entity-of-the-folder.md",
+      "line": 14,
+      "reason": "link"
+    },
+    {
+      "as": "data/acceptance_criteria/AC-001.md",
+      "file": "left-out-reference-with-a-name-that-file-name-does-not-write.md",
+      "line": 14,
+      "reason": "link"
+    },
+    {
+      "as": "data/acceptance_criteria/AC-001.md",
+      "file": "left-out-reference-in-a-column-with-one-family.md",
+      "line": 10,
+      "reason": "link"
+    },
+    {
+      "as": "data/trace-edges.md",
+      "file": "two-edges-with-one-key.md",
+      "line": 6,
+      "reason": "key"
     },
     {
       "as": "data/trace-edges.md",

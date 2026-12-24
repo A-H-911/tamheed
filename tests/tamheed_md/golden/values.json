@@ -69,6 +69,7 @@
     {"name": "marker text and a line of three backticks with spaces", "sql_type": "TEXT", "value": "<!-- tamheed:x\n   ```   ", "form": "fenced", "text": "````text\n<!-- tamheed:x\n   ```   \n````"},
 
     {"name": "a carriage return", "sql_type": "TEXT", "value": "a\rb", "form": "fenced", "text": "```json\n\"a\\rb\"\n```"},
+    {"name": "plain text that looks like that fenced block is a marked block with the same text", "sql_type": "TEXT", "value": "```json\n\"a\\rb\"\n```", "form": "marked", "text": "```json\n\"a\\rb\"\n```"},
     {"name": "a Windows line end", "sql_type": "TEXT", "value": "a\r\nb", "form": "fenced", "text": "```json\n\"a\\r\\nb\"\n```"},
     {"name": "the NUL character", "sql_type": "TEXT", "value": "a\u0000b", "form": "fenced", "text": "```json\n\"a\\u0000b\"\n```"},
     {"name": "a form feed and a vertical tab", "sql_type": "TEXT", "value": "a\u000cb\u000bc", "form": "fenced", "text": "```json\n\"a\\fb\\u000bc\"\n```"},

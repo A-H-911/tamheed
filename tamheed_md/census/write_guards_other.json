@@ -1,0 +1,3175 @@
+{
+  "entries": [
+    {
+      "id": "journal-item-is-an-object",
+      "engine_source": "server/tamheed_server.py:386:8",
+      "no_place_here": "This is the shape of a tool call. In the folder, a row is a file, and `guide/format.md` gives its shape.",
+      "families": [
+        "progress_entries",
+        "audit_verdicts"
+      ],
+      "statement": "Each item that `progress_update` or `audit_record` takes is an object. An item of another type refuses the call.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "progress_update",
+            "args": {
+              "entries": [
+                "a line of text"
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "not an object"
+          ]
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "journal-item-keys",
+      "engine_source": "server/tamheed_server.py:389:8",
+      "page": "guide/operations.md",
+      "families": [
+        "progress_entries",
+        "audit_verdicts"
+      ],
+      "statement": "A caller of `progress_update` sends only `entry`, `event_type`, `subject_id`, `actor`, `corrects`, `phase_id` and `slice_id`. A caller of `audit_record` sends only `ac_id`, `verdict`, `evidence`, `verified_by`, `verification_method` and `against_commit`. One other key refuses the batch.",
+      "builder_step": "In `data/progress_entries/PE-<n>.md` and `data/audit_verdicts/AV-<n>.md`, choose a value for those cells only. The id, the time and the iteration follow their own rules. Leave `custom_attributes` and `last_referenced` empty in a new row of your own.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "progress_update",
+            "args": {
+              "entries": [
+                {
+                  "entry": "A note.",
+                  "custom_attributes": {
+                    "a": 1
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "unknown key(s) ['custom_attributes']",
+            "Batch NOT applied"
+          ]
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "journal-item-required",
+      "engine_source": "server/tamheed_server.py:393:12",
+      "page": "guide/operations.md",
+      "families": [
+        "progress_entries",
+        "audit_verdicts"
+      ],
+      "statement": "A journal row needs `entry`. A verdict needs `ac_id` and `verdict`. A missing key or a null refuses the batch, and the empty text passes.",
+      "builder_step": "Before you create `data/progress_entries/PE-<n>.md`, make sure that the cell `entry` has text. Before you create `data/audit_verdicts/AV-<n>.md`, make sure that `ac_id` and `verdict` have values.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "audit_record",
+            "args": {
+              "verdicts": [
+                {
+                  "ac_id": "AC-003",
+                  "evidence": "It ran."
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "`verdict` is required"
+          ]
+        },
+        "after": [
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "ac_id": "AC-003"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "header-columns",
+      "engine_source": "server/tamheed_server.py:874:15",
+      "page": "guide/operations.md",
+      "families": [
+        "packages"
+      ],
+      "statement": "A write of the package header takes only `title`, `mode`, `iteration`, `mvp_definition`, `entry_point` and `go_no_go`. It needs one of them, and `iteration` must be a whole number. The engine refuses a change of `name`. It refuses each write that names `profile`, `package_version`, `created_at` or `custom_attributes`. A write that names `go_no_go` needs the word of the operator, also when the value stays the same.",
+      "builder_step": "In `data/package.md`, change only the cells of those six columns. Write digits in the cell `iteration`. Before you write the cell `go_no_go`, ask the operator and wait for the explicit confirmation.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "name": "other"
+                },
+                {
+                  "type": "package",
+                  "profile": "legacy"
+                },
+                {
+                  "type": "package",
+                  "owner": "ops"
+                },
+                {
+                  "type": "package"
+                },
+                {
+                  "type": "package",
+                  "iteration": "two"
+                },
+                {
+                  "type": "package",
+                  "go_no_go": "Go"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "name": "empty",
+              "profile": "rnd",
+              "iteration": 1,
+              "go_no_go": null
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "name is frozen",
+            "header column(s) ['profile']",
+            "unknown header column(s) ['owner']",
+            "nothing to write",
+            "iteration must be an integer",
+            "only on the OPERATOR's word"
+          ]
+        },
+        "after": [
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "name": "empty",
+              "profile": "rnd",
+              "iteration": 1,
+              "go_no_go": null
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "header-update",
+      "engine_source": "server/tamheed_server.py:880:12",
+      "page": "guide/operations.md",
+      "families": [
+        "packages"
+      ],
+      "statement": "The engine changes only the header columns that the write names, and it keeps each other column. A header write adds no journal row, except when `go_no_go` changes.",
+      "builder_step": "Change the cell in `data/package.md` and nothing else in that record. When you change `entry_point`, rebuild the block `start-here` of `index.md`. Write no journal row, except for a change of `go_no_go`.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "mvp_definition": "One inbox.",
+                  "mode": "plan"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "mvp_definition": null,
+              "mode": "full",
+              "title": "An empty package"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true
+        },
+        "after": [
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "mvp_definition": "One inbox.",
+              "mode": "plan",
+              "title": "An empty package"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "header-verdict-journal",
+      "engine_source": "server/tamheed_server.py:888:16",
+      "page": "guide/operations.md",
+      "families": [
+        "packages",
+        "progress_entries"
+      ],
+      "statement": "When the value of `go_no_go` changes, the engine appends one journal row with the new value and the old one. A write of the same value appends no row.",
+      "builder_step": "After you change `go_no_go` in `data/package.md`, create `data/progress_entries/PE-<n>.md`. Write `transition` in `event_type` and `system:package-guard` in `actor`. Write this text in `entry`, with your values: `PACKAGE <name> go_no_go -> '<new>' (was '<old>') on the operator's word — operator_confirm attested`. For an old value of null, write `None` with no quotation marks. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "go_no_go": "Go",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "go_no_go": null
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "package_audit": "PE-<n>"
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "go_no_go": "Go"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "actor": "system:package-guard"
+            },
+            "has": {
+              "id": "PE-<n>",
+              "event_type": "transition",
+              "entry": "PACKAGE empty go_no_go -> 'Go' (was None) on the operator's word — operator_confirm attested",
+              "subject_id": null,
+              "occurred_at": "<time>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "header-values",
+      "engine_source": "server/tamheed_server.py:898:15",
+      "page": "guide/operations.md",
+      "families": [
+        "packages"
+      ],
+      "statement": "The database refuses a header value that its column does not take. `title` cannot be null. `mode` is `full`, `intake`, `plan`, `resume`, `update`, `migrate`, `adopt`, or a text that starts with `stage:`.",
+      "builder_step": "Before you change `data/package.md`, compare the new value of `mode` with that list. Never leave the cell `title` empty.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "mode": "fast"
+                },
+                {
+                  "type": "package",
+                  "title": null
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "CHECK constraint failed",
+            "NOT NULL constraint failed: packages.title"
+          ]
+        },
+        "after": [
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "mode": "full",
+              "title": "An empty package"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "declaration-columns",
+      "engine_source": "server/tamheed_server.py:967:15",
+      "page": "guide/operations.md",
+      "families": [
+        "entity_types"
+      ],
+      "statement": "A write to a family's row of the registry changes `custom_attributes` only. The engine owns `label`, `id_prefix` and `generation_class`.",
+      "builder_step": "In `data/registry.md`, change only the cell `custom_attributes` of a record, and its field table. Never change `type_id`, `label`, `id_prefix` or `generation_class`.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "entity-type",
+                  "type_id": "risk",
+                  "custom_attributes": {
+                    "fields": []
+                  },
+                  "label": "Danger",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "not ['label']"
+          ]
+        },
+        "after": [
+          {
+            "table": "entity_types",
+            "where": {
+              "type_id": "risk"
+            },
+            "has": {
+              "label": "Risk",
+              "custom_attributes": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "declaration-known-family",
+      "engine_source": "server/tamheed_server.py:972:15",
+      "page": "guide/operations.md",
+      "families": [
+        "entity_types"
+      ],
+      "statement": "A declaration needs a family that the registry of this package holds. An older package can lack a newer family, and a declaration never adds one.",
+      "builder_step": "Find the record in `data/registry.md` whose `type_id` is the family. When there is none, stop and tell the operator. Never add a record to the registry.",
+      "example": {
+        "fixture": "behind",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "entity-type",
+                  "type_id": "register-entry",
+                  "custom_attributes": {
+                    "fields": []
+                  },
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "no such entity type 'register-entry'"
+          ]
+        },
+        "after": [
+          {
+            "table": "entity_types",
+            "where": {
+              "type_id": "register-entry"
+            },
+            "count": 0
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "declaration-refused-families",
+      "engine_source": "server/tamheed_server.py:974:15",
+      "page": "guide/operations.md",
+      "families": [
+        "registers",
+        "register_entries",
+        "progress_entries",
+        "audit_verdicts",
+        "standup_reports"
+      ],
+      "statement": "Five families take no declaration: `register`, `register-entry`, `progress-entry`, `audit-verdict` and `standup-report`. A register declares the fields of its own entries in its own row.",
+      "builder_step": "In `data/registry.md`, leave `custom_attributes` empty for those five families. To declare the fields of register entries, change the key `fields` in the record of the register, `data/registers/REG-<n>.md`.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "entity-type",
+                  "type_id": "register",
+                  "custom_attributes": {
+                    "fields": []
+                  },
+                  "operator_confirm": true
+                },
+                {
+                  "type": "entity-type",
+                  "type_id": "register-entry",
+                  "custom_attributes": {
+                    "fields": []
+                  },
+                  "operator_confirm": true
+                },
+                {
+                  "type": "entity-type",
+                  "type_id": "progress-entry",
+                  "custom_attributes": {
+                    "fields": []
+                  },
+                  "operator_confirm": true
+                },
+                {
+                  "type": "entity-type",
+                  "type_id": "audit-verdict",
+                  "custom_attributes": {
+                    "fields": []
+                  },
+                  "operator_confirm": true
+                },
+                {
+                  "type": "entity-type",
+                  "type_id": "standup-report",
+                  "custom_attributes": {
+                    "fields": []
+                  },
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "register: a register has its own",
+            "register-entry: an entry",
+            "progress-entry: the journal",
+            "audit-verdict: the journal",
+            "standup-report: standup"
+          ]
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          },
+          {
+            "table": "entity_types",
+            "where": {
+              "custom_attributes": "{\"fields\": []}"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "declaration-key-sent",
+      "engine_source": "server/tamheed_server.py:980:15",
+      "no_place_here": "This is the shape of a tool call. In the folder, a change of the cell names the column by itself.",
+      "families": [
+        "entity_types"
+      ],
+      "statement": "A declaration item must name `custom_attributes`, with an object or with null.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "entity-type",
+                  "type_id": "risk",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "send custom_attributes"
+          ]
+        },
+        "after": [
+          {
+            "table": "entity_types",
+            "where": {
+              "type_id": "risk"
+            },
+            "has": {
+              "custom_attributes": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "declaration-depth",
+      "engine_source": "server/tamheed_server.py:989:15",
+      "page": "guide/operations.md",
+      "families": [
+        "entity_types"
+      ],
+      "statement": "A declaration nests 32 levels deep at most. Each object and each list is one level. The engine refuses text that is not JSON in the same way.",
+      "builder_step": "Before you write the field table of a family in `data/registry.md`, count the levels of the value of `fields`. The object around it is one more level. The total is 32 at most.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "entity-type",
+                  "type_id": "risk",
+                  "custom_attributes": {
+                    "fields": [
+                      [
+                        [
+                          [
+                            [
+                              [
+                                [
+                                  [
+                                    [
+                                      [
+                                        [
+                                          [
+                                            [
+                                              [
+                                                [
+                                                  [
+                                                    [
+                                                      [
+                                                        [
+                                                          [
+                                                            [
+                                                              [
+                                                                [
+                                                                  [
+                                                                    [
+                                                                      [
+                                                                        [
+                                                                          [
+                                                                            [
+                                                                              [
+                                                                                [
+                                                                                  [
+                                                                                    [
+                                                                                      [
+                                                                                        [
+                                                                                          [
+                                                                                            [
+                                                                                              [
+                                                                                                [
+                                                                                                  []
+                                                                                                ]
+                                                                                              ]
+                                                                                            ]
+                                                                                          ]
+                                                                                        ]
+                                                                                      ]
+                                                                                    ]
+                                                                                  ]
+                                                                                ]
+                                                                              ]
+                                                                            ]
+                                                                          ]
+                                                                        ]
+                                                                      ]
+                                                                    ]
+                                                                  ]
+                                                                ]
+                                                              ]
+                                                            ]
+                                                          ]
+                                                        ]
+                                                      ]
+                                                    ]
+                                                  ]
+                                                ]
+                                              ]
+                                            ]
+                                          ]
+                                        ]
+                                      ]
+                                    ]
+                                  ]
+                                ]
+                              ]
+                            ]
+                          ]
+                        ]
+                      ]
+                    ]
+                  },
+                  "operator_confirm": true
+                },
+                {
+                  "type": "entity-type",
+                  "type_id": "risk",
+                  "custom_attributes": "{no json",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "nests deeper than 32 levels, or is no JSON"
+          ]
+        },
+        "after": [
+          {
+            "table": "entity_types",
+            "where": {
+              "type_id": "risk"
+            },
+            "has": {
+              "custom_attributes": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "declaration-shape",
+      "engine_source": "server/tamheed_server.py:994:19",
+      "page": "guide/operations.md",
+      "families": [
+        "entity_types"
+      ],
+      "statement": "A declaration is an object whose key `fields` is a list. Each field is an object with a text `name`, and it can have `required`, `values` and `refs`. A name occurs one time, and it is not the name of a column of the family. `required` and `refs` are true or false. `values` is a list that is not empty, and it holds only texts, or only true and false. A field does not have `values` together with `refs` as true.",
+      "builder_step": "Before you write the field table of a family in `data/registry.md`, check each field against those rules. Compare each name with the columns of the family in `reference/rules.json`, under `columns`.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "entity-type",
+                  "type_id": "risk",
+                  "custom_attributes": {
+                    "owner": "ops"
+                  },
+                  "operator_confirm": true
+                },
+                {
+                  "type": "entity-type",
+                  "type_id": "risk",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "required": true
+                      }
+                    ]
+                  },
+                  "operator_confirm": true
+                },
+                {
+                  "type": "entity-type",
+                  "type_id": "risk",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "team",
+                        "kind": "text"
+                      }
+                    ]
+                  },
+                  "operator_confirm": true
+                },
+                {
+                  "type": "entity-type",
+                  "type_id": "risk",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "team"
+                      },
+                      {
+                        "name": "team"
+                      }
+                    ]
+                  },
+                  "operator_confirm": true
+                },
+                {
+                  "type": "entity-type",
+                  "type_id": "risk",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "title"
+                      }
+                    ]
+                  },
+                  "operator_confirm": true
+                },
+                {
+                  "type": "entity-type",
+                  "type_id": "risk",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "team",
+                        "required": "yes"
+                      }
+                    ]
+                  },
+                  "operator_confirm": true
+                },
+                {
+                  "type": "entity-type",
+                  "type_id": "risk",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "team",
+                        "values": []
+                      }
+                    ]
+                  },
+                  "operator_confirm": true
+                },
+                {
+                  "type": "entity-type",
+                  "type_id": "risk",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "team",
+                        "values": [
+                          "a"
+                        ],
+                        "refs": true
+                      }
+                    ]
+                  },
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "a family declares its fields",
+            "must be an object with a text `name`",
+            "unknown key(s) ['kind']",
+            "is declared twice",
+            "takes the name of a column",
+            "`required` is true or false",
+            "`values` is a non-empty list",
+            "both `values` and `refs`"
+          ]
+        },
+        "after": [
+          {
+            "table": "entity_types",
+            "where": {
+              "type_id": "risk"
+            },
+            "has": {
+              "custom_attributes": null
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "declaration-operator-word",
+      "engine_source": "server/tamheed_server.py:997:15",
+      "page": "guide/operations.md",
+      "families": [
+        "entity_types"
+      ],
+      "statement": "A declaration, and the removal of one, needs the word of the operator. It constrains later writes of the family.",
+      "builder_step": "Ask the operator, and write only after the explicit confirmation. Then change the record of the family in `data/registry.md`.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "entity-type",
+                  "type_id": "risk",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "team"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "only on the OPERATOR's word"
+          ]
+        },
+        "after": [
+          {
+            "table": "entity_types",
+            "where": {
+              "type_id": "risk"
+            },
+            "has": {
+              "custom_attributes": null
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "declaration-update",
+      "engine_source": "server/tamheed_server.py:1003:21",
+      "page": "guide/operations.md",
+      "families": [
+        "entity_types"
+      ],
+      "statement": "The engine replaces the whole declaration of the family, and it keeps the key `fields` only. It drops each other key of the object with no message. A null removes the declaration.",
+      "builder_step": "In the record of the family in `data/registry.md`, write `(fields)` in the cell `custom_attributes`. Give the field table one row, `fields`, with the whole new list. To remove the declaration, leave the cell empty and remove the field table. Then rebuild the block `table` of the family table, because it has one column for each declared field.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "entity-type",
+                  "type_id": "test",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "stage"
+                      }
+                    ],
+                    "note": "extra"
+                  },
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "entity_types",
+            "where": {
+              "type_id": "test"
+            },
+            "has": {
+              "custom_attributes": null
+            }
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "declared": [
+                  "stage"
+                ],
+                "write": "updated"
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "entity_types",
+            "where": {
+              "type_id": "test"
+            },
+            "has": {
+              "custom_attributes": "{\"fields\": [{\"name\": \"stage\"}]}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "declaration-journal",
+      "engine_source": "server/tamheed_server.py:1007:12",
+      "page": "guide/operations.md",
+      "families": [
+        "entity_types",
+        "progress_entries"
+      ],
+      "statement": "Each accepted declaration appends one journal row, also when it removes the declaration or changes nothing. The row holds the names of the fields and the JSON text of the list, cut at 2,000 characters.",
+      "builder_step": "After you change a declaration in `data/registry.md`, create `data/progress_entries/PE-<n>.md`. Write `note` in `event_type` and `system:declaration` in `actor`. Write this text in `entry`, with your values: `DECLARED: the <family> family's custom_attributes fields -> <name>, <name> <the JSON list> on the operator's word. operator_confirm attested`. For a removal, write `none (the declaration is cleared)` in place of the names and the list. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "entity-type",
+                  "type_id": "test",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "stage"
+                      },
+                      {
+                        "name": "team"
+                      }
+                    ]
+                  },
+                  "operator_confirm": true
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "entity-type",
+                  "type_id": "test",
+                  "custom_attributes": null,
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 1
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "entry": "DECLARED: the test family's custom_attributes fields -> stage, team [{\"name\": \"stage\"}, {\"name\": \"team\"}] on the operator's word. operator_confirm attested"
+            },
+            "count": 1
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "declaration_audit": "PE-<n>"
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 2
+          },
+          {
+            "table": "entity_types",
+            "where": {
+              "type_id": "test",
+              "custom_attributes": null
+            },
+            "count": 1
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "entry": "DECLARED: the test family's custom_attributes fields -> none (the declaration is cleared) on the operator's word. operator_confirm attested"
+            },
+            "has": {
+              "id": "PE-<n>",
+              "event_type": "note",
+              "subject_id": null,
+              "actor": "system:declaration",
+              "occurred_at": "<time>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "journal-empty-batch",
+      "engine_source": "server/tamheed_server.py:4625:15",
+      "no_place_here": "This is the shape of a tool call. In the folder, a write with no row is no write.",
+      "families": [
+        "progress_entries",
+        "audit_verdicts"
+      ],
+      "statement": "`progress_update` and `audit_record` refuse a call with no item.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "progress_update",
+            "args": {
+              "entries": []
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "non-empty array"
+          ]
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "journal-all-or-nothing",
+      "engine_source": "server/tamheed_server.py:4632:19",
+      "page": "guide/operations.md",
+      "families": [
+        "progress_entries",
+        "audit_verdicts"
+      ],
+      "statement": "One bad item refuses the whole batch of journal rows or verdicts. The engine checks each item before it writes the first one.",
+      "builder_step": "Make the full list of new rows first, and check each one. When one row breaks a rule, create no file. Correct the row, and then create all of the files.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "progress_update",
+            "args": {
+              "entries": [
+                {
+                  "entry": "A good row."
+                },
+                {
+                  "entry": null
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "entries[1]",
+            "Batch NOT applied"
+          ]
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "journal-append",
+      "engine_source": "server/tamheed_server.py:4640:16",
+      "page": "guide/operations.md",
+      "families": [
+        "progress_entries"
+      ],
+      "statement": "`progress_update` appends one row for each item. An absent `event_type` becomes `note`. The other absent columns stay null. `progress_update` never changes a row that exists: a correction is a new row that names the old one in `corrects`. Only a binding can write `last_referenced` on an old row.",
+      "builder_step": "Create `data/progress_entries/PE-<n>.md` with each column of the table. Write `note` in `event_type` when no other type fits. Leave each cell with no value empty. Never remove an old file of this folder, and change only its `last_referenced`, for a binding. To correct one, create a new row with `correction` in `event_type` and a link to the old row in `corrects`. For a `handoff`, rebuild `start-here` in `index.md`. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "progress_update",
+            "args": {
+              "entries": [
+                {
+                  "entry": "The intake waits.",
+                  "subject_id": "SL-001"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "entry": "The intake waits."
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ids": [
+              "PE-<n>"
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "entry": "The intake waits."
+            },
+            "has": {
+              "id": "PE-<n>",
+              "event_type": "note",
+              "subject_id": "SL-001",
+              "actor": null,
+              "corrects": null,
+              "phase_id": null,
+              "slice_id": null,
+              "occurred_at": "<time>",
+              "custom_attributes": null,
+              "last_referenced": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "journal-values",
+      "engine_source": "server/tamheed_server.py:4653:15",
+      "page": "guide/operations.md",
+      "families": [
+        "progress_entries"
+      ],
+      "statement": "The database refuses an `event_type` outside its set. It also refuses a `subject_id`, `corrects`, `phase_id` or `slice_id` that names no row. `corrects` names a journal row, `phase_id` a phase and `slice_id` a slice.",
+      "builder_step": "Before you create the row, compare `event_type` with `event_types` in `reference/rules.json`. Make sure that the file of each link exists, in the folder that `references` gives for the column.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "progress_update",
+            "args": {
+              "entries": [
+                {
+                  "entry": "A good row."
+                },
+                {
+                  "entry": "A bad row.",
+                  "event_type": "done"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "entries[1]",
+            "`event_type` 'done' is not one of",
+            "Batch NOT applied"
+          ]
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "entry": "A good row."
+            },
+            "count": 0
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "entry": "A bad row."
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "verdict-append",
+      "engine_source": "server/tamheed_server.py:4711:16",
+      "page": "guide/operations.md",
+      "families": [
+        "audit_verdicts"
+      ],
+      "statement": "`audit_record` appends one verdict row for each item, and it never changes a verdict that exists. The verdict with the highest number is the current one of its criterion. The engine appends no journal row for a verdict. A later verdict that is not `Met` never moves the requirement back.",
+      "builder_step": "Create `data/audit_verdicts/AV-<n>.md` with a link to the criterion in `ac_id`. Never change or remove an older verdict file. Add the line of the new verdict to the block `links` of the criterion. Write no journal row. Leave the `lifecycle_status` of the requirement as it is when the verdict is not `Met`. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "audit_record",
+            "args": {
+              "verdicts": [
+                {
+                  "ac_id": "AC-003",
+                  "verdict": "Met",
+                  "evidence": "It ran."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "audit_record",
+            "args": {
+              "verdicts": [
+                {
+                  "ac_id": "AC-003",
+                  "verdict": "Not-met",
+                  "evidence": "It broke.",
+                  "verified_by": "ci"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "ac_id": "AC-003"
+            },
+            "count": 1
+          },
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-002"
+            },
+            "has": {
+              "lifecycle_status": "Implemented"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ids": [
+              "AV-<n>"
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "ac_id": "AC-003"
+            },
+            "count": 2
+          },
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "ac_id": "AC-003",
+              "verdict": "Not-met"
+            },
+            "has": {
+              "id": "AV-<n>",
+              "evidence": "It broke.",
+              "verified_by": "ci",
+              "verification_method": null,
+              "against_commit": null,
+              "iteration": 1,
+              "recorded_at": "<time>"
+            }
+          },
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-002"
+            },
+            "has": {
+              "lifecycle_status": "Implemented"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "verdict-values",
+      "engine_source": "server/tamheed_server.py:4723:15",
+      "page": "guide/operations.md",
+      "families": [
+        "audit_verdicts"
+      ],
+      "statement": "The database refuses an `ac_id` that names no acceptance criterion. `verdict` is `Met`, `Partial`, `Not-met` or `Pending`. `verified_by` is `human`, `agent` or `ci`, or null. `verification_method` is `auto-test`, `manual` or `inspection`, or null.",
+      "builder_step": "Before you create the verdict, make sure that the file of the criterion exists under `data/acceptance_criteria/`. Compare each value with `allowed_values` in `reference/rules.json`.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "audit_record",
+            "args": {
+              "verdicts": [
+                {
+                  "ac_id": "AC-003",
+                  "verdict": "Met"
+                },
+                {
+                  "ac_id": "AC-999",
+                  "verdict": "Met"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "verdicts[1]",
+            "FOREIGN KEY constraint failed",
+            "Batch NOT applied"
+          ]
+        },
+        "after": [
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "ac_id": "AC-003"
+            },
+            "count": 0
+          },
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-002"
+            },
+            "has": {
+              "lifecycle_status": "Approved"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bind-needs-an-entity",
+      "engine_source": "server/tamheed_server.py:4740:15",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "A binding of a commit or a pull request names one entity at least.",
+      "builder_step": "Before you record a binding, make the list of the ids that the commit satisfies. With no id, record no binding.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "work_bind",
+            "args": {
+              "ref": "abc123",
+              "entity_ids": []
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "non-empty array"
+          ]
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "bind-known-entities",
+      "engine_source": "server/tamheed_server.py:4751:23",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "Each id of a binding must name an entity. One unknown id refuses the whole binding, and the engine then writes no time.",
+      "builder_step": "Before the first write, make sure that `data/<table>/<id>.md` exists for each id of the binding. When one file is missing, write nothing.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "work_bind",
+            "args": {
+              "ref": "abc123",
+              "entity_ids": [
+                "FR-001",
+                "FR-999"
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-001"
+            },
+            "has": {
+              "last_referenced": null
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "unknown entity id 'FR-999'"
+          ]
+        },
+        "after": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-001"
+            },
+            "has": {
+              "last_referenced": null
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "actor": "system:work-bind"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "bind-stamp",
+      "engine_source": "server/tamheed_server.py:4757:29",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "`work_bind` writes the time of the binding in `last_referenced` of each entity that it names. It changes no other column, and it never changes a status. It writes the time on an approved ADR or criterion too.",
+      "builder_step": "For each id of the binding, write the time in the cell `last_referenced` of `data/<table>/<id>.md`. Use one time for all of them, and the same time in the journal row of the binding. Leave `lifecycle_status` as it is. Then rebuild the row of each entity in its family table.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "work_bind",
+            "args": {
+              "ref": "abc123",
+              "entity_ids": [
+                "FR-001",
+                "AC-003"
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-001"
+            },
+            "has": {
+              "last_referenced": null
+            }
+          },
+          {
+            "table": "acceptance_criteria",
+            "where": {
+              "id": "AC-003"
+            },
+            "has": {
+              "last_referenced": null
+            }
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "bound": [
+              "FR-001",
+              "AC-003"
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-001"
+            },
+            "has": {
+              "last_referenced": "<time>",
+              "lifecycle_status": "Implemented"
+            }
+          },
+          {
+            "table": "acceptance_criteria",
+            "where": {
+              "id": "AC-003"
+            },
+            "has": {
+              "last_referenced": "<time>",
+              "lifecycle_status": "Approved"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bind-journal",
+      "engine_source": "server/tamheed_server.py:4764:12",
+      "page": "guide/operations.md",
+      "families": [
+        "progress_entries"
+      ],
+      "statement": "Each binding appends one journal row. The row keeps the commit or the pull request in `custom_attributes.ref`, and the ids in `custom_attributes.binds`. Without a note from the caller, the text is `<ref> satisfies <id>, <id>`.",
+      "builder_step": "After the times, create `data/progress_entries/PE-<n>.md`. Write `note` in `event_type` and `system:work-bind` in `actor`. Leave `subject_id` empty. Write your note in `entry`, or the text `<ref> satisfies <id>, <id>`. Write `(fields)` in `custom_attributes`, and a field table with the rows `ref` and `binds`, in that order. The value of `binds` is the JSON list of the ids. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "work_bind",
+            "args": {
+              "ref": "abc123",
+              "entity_ids": [
+                "FR-001",
+                "DEC-001"
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "actor": "system:work-bind"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "progress_entry": "PE-<n>"
+          }
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "actor": "system:work-bind"
+            },
+            "has": {
+              "id": "PE-<n>",
+              "event_type": "note",
+              "entry": "abc123 satisfies FR-001, DEC-001",
+              "subject_id": null,
+              "occurred_at": "<time>",
+              "custom_attributes": "{\"ref\": \"abc123\", \"binds\": [\"FR-001\", \"DEC-001\"]}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "criterion-immutable",
+      "engine_source": "trigger:trg_acceptance_criteria_immutable",
+      "page": "guide/families/acceptance_criteria.md",
+      "families": [
+        "acceptance_criteria"
+      ],
+      "statement": "When a criterion is `Approved` or `Implemented`, no write changes its `title`, `statement`, `requirement_id` or `slice_id`. The other columns can change.",
+      "builder_step": "Before you change `data/acceptance_criteria/<id>.md`, read its cell `lifecycle_status`. When it is `Approved` or `Implemented`, leave those four cells as they are. Create a new criterion with the new text. Then write a link to it in `superseded_by` of the old file, and `Superseded` in its `lifecycle_status`. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "acceptance-criterion",
+                  "id": "AC-003",
+                  "title": "A draft names its sender",
+                  "requirement_id": "FR-002",
+                  "slice_id": "SL-002",
+                  "lifecycle_status": "Approved"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "acceptance_criteria",
+            "where": {
+              "id": "AC-003"
+            },
+            "has": {
+              "title": "A draft names its email"
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "approved acceptance criteria are immutable"
+          ]
+        },
+        "after": [
+          {
+            "table": "acceptance_criteria",
+            "where": {
+              "id": "AC-003"
+            },
+            "has": {
+              "title": "A draft names its email"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "adr-immutable",
+      "engine_source": "trigger:trg_adrs_immutable",
+      "page": "guide/families/adrs.md",
+      "families": [
+        "adrs"
+      ],
+      "statement": "When an ADR is `Approved` or `Implemented`, no write changes its `title`, `context`, `decision`, `consequences` or `confirmation`. The other columns can change.",
+      "builder_step": "Before you change `data/adrs/<id>.md`, read its cell `lifecycle_status`. When it is `Approved` or `Implemented`, leave those five cells and their value blocks as they are. Create a new ADR with the new text. Then write a link to it in `superseded_by` of the old file, and `Superseded` in its `lifecycle_status`. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "adr",
+                  "id": "ADR-0001",
+                  "title": "Run the model on the premises",
+                  "lifecycle_status": "Approved"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "adr",
+                  "id": "ADR-0001",
+                  "title": "Run the model on the premises",
+                  "lifecycle_status": "Approved",
+                  "decision": "The model runs in a cloud."
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "adrs",
+            "where": {
+              "id": "ADR-0001"
+            },
+            "has": {
+              "lifecycle_status": "Approved",
+              "decision": "The model runs on our own hardware."
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "approved ADRs are immutable"
+          ]
+        },
+        "after": [
+          {
+            "table": "adrs",
+            "where": {
+              "id": "ADR-0001"
+            },
+            "has": {
+              "lifecycle_status": "Approved",
+              "decision": "The model runs on our own hardware."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lesson-immutable",
+      "engine_source": "trigger:trg_lessons_immutable",
+      "page": "guide/families/lessons.md",
+      "families": [
+        "lessons"
+      ],
+      "statement": "When a lesson is `Approved` or `Promoted`, no write changes its content, `recorded_at`, `confirmed_by` or `confirmed_at`. The content is `title`, `statement`, `context`, `recommendation`, `rationale`, `kind`, `category`, `impact_if_followed` and `impact_if_ignored`. When the lesson is `Promoted`, no write changes `promoted_to`.",
+      "builder_step": "Before you change `data/lessons/<id>.md`, read its cell `lifecycle_status`. When it is `Approved` or `Promoted`, leave those twelve cells and their value blocks as they are. When it is `Promoted`, leave `promoted_to` too. For a new text, create a new lesson, and follow the rules for the end of an approved lesson.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-001",
+                  "title": "Read the id before the title",
+                  "statement": "An id is exact and a title is not.",
+                  "kind": "improve",
+                  "lifecycle_status": "Approved",
+                  "confirmed_by": "human:operator",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-001",
+                  "title": "Read the id before the title",
+                  "statement": "An id is exact and a title is not.",
+                  "kind": "improve",
+                  "lifecycle_status": "Approved",
+                  "confirmed_by": "human:operator",
+                  "operator_confirm": true,
+                  "category": "ids"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Approved",
+              "category": null
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "approved/promoted lessons are immutable"
+          ]
+        },
+        "after": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Approved",
+              "category": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "requirement-auto-advance",
+      "engine_source": "trigger:trg_requirement_auto_advance",
+      "page": "guide/operations.md",
+      "families": [
+        "requirements",
+        "acceptance_criteria",
+        "audit_verdicts"
+      ],
+      "statement": "A new verdict `Met` can move the requirement of its criterion from `Approved` to `Implemented`. The move happens when the latest verdict of each criterion of the requirement is `Met`. A criterion counts when its `retired_in` is null, whatever its status, and one with no verdict counts as `Pending`. The engine writes no journal row for the move, and it never moves the requirement back.",
+      "builder_step": "After you write a verdict `Met`, open the requirement that the criterion names in `requirement_id`. Stop when its `lifecycle_status` is not `Approved`. Find each file of `data/acceptance_criteria/` that names the requirement and has an empty `retired_in`. For each one, take the verdicts whose `ac_id` names it, and read the one with the highest number. A criterion with no verdict is not `Met`. When every one is `Met`, write `Implemented` in `lifecycle_status` of `data/requirements/<id>.md`. Write no journal row. Do this check only after a verdict `Met`, and never write `Approved` back. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "audit_record",
+            "args": {
+              "verdicts": [
+                {
+                  "ac_id": "AC-003",
+                  "verdict": "Met",
+                  "evidence": "It ran."
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-002"
+            },
+            "has": {
+              "lifecycle_status": "Approved"
+            }
+          },
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "ac_id": "AC-003"
+            },
+            "count": 0
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true
+        },
+        "after": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-002"
+            },
+            "has": {
+              "lifecycle_status": "Implemented"
+            }
+          },
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "ac_id": "AC-003"
+            },
+            "count": 1
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "standup-draft-moves",
+      "engine_source": "trigger:trg_standup_reports_draft_moves",
+      "no_place_here": "The export leaves out each standup report, so the folder has no row that this rule can judge.",
+      "families": [
+        "standup_reports"
+      ],
+      "statement": "A draft standup report becomes `Approved` or leaves the store. It never becomes `Superseded`."
+    },
+    {
+      "id": "standup-immutable",
+      "engine_source": "trigger:trg_standup_reports_immutable",
+      "no_place_here": "The export leaves out each standup report, so the folder has no row that this rule can judge.",
+      "families": [
+        "standup_reports"
+      ],
+      "statement": "After the draft, no write changes a standup report, except its `last_referenced` and the move from `Approved` to `Superseded`."
+    },
+    {
+      "id": "standup-keep",
+      "engine_source": "trigger:trg_standup_reports_keep",
+      "no_place_here": "The export leaves out each standup report, so the folder has no row that this rule can judge.",
+      "families": [
+        "standup_reports"
+      ],
+      "statement": "The store refuses the removal of a recorded standup report in three cases. Another report names it as its base, or it corrects a report that still exists, or a later daily report exists."
+    },
+    {
+      "id": "standup-successor",
+      "engine_source": "trigger:trg_standup_reports_successor",
+      "no_place_here": "The export leaves out each standup report, so the folder has no row that this rule can judge.",
+      "families": [
+        "standup_reports"
+      ],
+      "statement": "A recorded standup report becomes `Superseded` only when another report names it in `supersedes`."
+    },
+    {
+      "id": "one-id-one-entity",
+      "engine_source": "trigger:index",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "The engine keeps an index of the ids of all families, with the family of each id. A new entity adds its id, and one id names one entity in the whole package. A reference to any family must name an id of the index. The database refuses the removal of an entity that another row names, and no tool removes an entity of an exported family.",
+      "builder_step": "Before you create `data/<table>/<id>.md`, make sure that no folder under `data/` has a file with that name. Compare the id with `id_patterns` in `reference/rules.json`. Before you write a link, make sure that its file exists. Never remove or rename an entity file: change its `lifecycle_status`. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-777",
+                  "title": "The mail server stops"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "entity_index",
+            "where": {
+              "id": "RISK-777"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true
+        },
+        "after": [
+          {
+            "table": "entity_index",
+            "where": {
+              "id": "RISK-777"
+            },
+            "has": {
+              "entity_type": "risk"
+            }
+          },
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-777"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "verdict-id",
+      "engine_source": "filled:audit_verdicts.id",
+      "page": "guide/operations.md",
+      "families": [
+        "audit_verdicts"
+      ],
+      "statement": "`audit_record` gives each verdict its id, `AV-` and a number. The number is one more than the highest number in the family. It has three digits at least. The engine compares the numbers, not the texts, and it never fills a gap.",
+      "builder_step": "List the files of `data/audit_verdicts/`. Take the highest number after `AV-`, as a number, and add one. So `AV-1000` comes after `AV-999`. Write the id in the cell `id`, in the heading and in the file name.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "audit_record",
+            "args": {
+              "verdicts": [
+                {
+                  "ac_id": "AC-003",
+                  "verdict": "Pending"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "audit_verdicts",
+            "where": {},
+            "count": 2
+          },
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "id": "AV-003"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ids": [
+              "AV-<n>"
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "audit_verdicts",
+            "where": {},
+            "count": 3
+          },
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "id": "AV-003"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "verdict-iteration",
+      "engine_source": "filled:audit_verdicts.iteration",
+      "page": "guide/operations.md",
+      "families": [
+        "audit_verdicts"
+      ],
+      "statement": "`audit_record` copies the `iteration` of the package header into each verdict. A later change of the header does not change the verdicts that exist.",
+      "builder_step": "Read the cell `iteration` of `data/package.md`. Write the same number in the cell `iteration` of the new `data/audit_verdicts/AV-<n>.md`. Never change it in an older verdict.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "iteration": 3
+                }
+              ]
+            }
+          },
+          {
+            "tool": "audit_record",
+            "args": {
+              "verdicts": [
+                {
+                  "ac_id": "AC-003",
+                  "verdict": "Pending"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "iteration": 3
+            },
+            "count": 0
+          },
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "iteration": 1
+            },
+            "count": 2
+          }
+        ],
+        "expect": {
+          "ok": true
+        },
+        "after": [
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "ac_id": "AC-003"
+            },
+            "has": {
+              "iteration": 3
+            }
+          },
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "iteration": 1
+            },
+            "count": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "verdict-time",
+      "engine_source": "filled:audit_verdicts.recorded_at",
+      "page": "guide/operations.md",
+      "families": [
+        "audit_verdicts"
+      ],
+      "statement": "`audit_record` writes the time of the write in `recorded_at`, in UTC, with the form `YYYY-MM-DDTHH:MM:SSZ`. A caller of the tool cannot choose it.",
+      "builder_step": "Read the clock of the computer. Write that time in the cell `recorded_at` of the new verdict file, in UTC, with the form `YYYY-MM-DDTHH:MM:SSZ`. Never guess a time.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "audit_record",
+            "args": {
+              "verdicts": [
+                {
+                  "ac_id": "AC-003",
+                  "verdict": "Pending"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "ac_id": "AC-003"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true
+        },
+        "after": [
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "ac_id": "AC-003"
+            },
+            "has": {
+              "recorded_at": "<time>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "feedback-confirmed-at",
+      "engine_source": "filled:feedback.confirmed_at",
+      "page": "guide/families/feedback.md",
+      "families": [
+        "feedback"
+      ],
+      "statement": "When a feedback row enters `Confirmed` from `Proposed` or `Rejected`, or starts there, the engine writes the date of today in `confirmed_at`. It does so when the write gives no date, and it then replaces an older stored date. The form is `YYYY-MM-DD`, in UTC. A date that the write gives stays.",
+      "builder_step": "When you write `Confirmed` in `lifecycle_status` of `data/feedback/<id>.md`, and the old status was `Proposed` or `Rejected`, also write `confirmed_at`. Write the date that the operator gave, or the date of today in UTC, with the form `YYYY-MM-DD`. Do not keep the date of an earlier confirmation. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "feedback",
+                  "id": "FB-001",
+                  "kind": "question",
+                  "title": "Can a label have two words?",
+                  "lifecycle_status": "Confirmed",
+                  "confirmed_by": "human:operator",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "feedback",
+            "where": {
+              "id": "FB-001"
+            },
+            "has": {
+              "lifecycle_status": "Proposed",
+              "confirmed_at": null
+            }
+          }
+        ],
+        "expect": {
+          "ok": true
+        },
+        "after": [
+          {
+            "table": "feedback",
+            "where": {
+              "id": "FB-001"
+            },
+            "has": {
+              "lifecycle_status": "Confirmed",
+              "confirmed_at": "2026-12-24"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "package-created-at",
+      "engine_source": "filled:packages.created_at",
+      "page": "guide/operations.md",
+      "families": [
+        "packages"
+      ],
+      "statement": "`package_create` writes the time of the birth of the package in `created_at`, in UTC, with the form `YYYY-MM-DDTHH:MM:SSZ`. No later header write changes it.",
+      "builder_step": "Never change the cell `created_at` of `data/package.md`.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "package_close",
+            "args": {}
+          },
+          {
+            "tool": "package_create",
+            "args": {
+              "name": "fresh",
+              "title": "A fresh package",
+              "profile": "legacy"
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "created_at": "2020-01-01T00:00:00Z"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "packages",
+            "where": {},
+            "count": 1
+          },
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "created_at": "<time>"
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "frozen"
+          ]
+        },
+        "after": [
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "created_at": "<time>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "package-name",
+      "engine_source": "filled:packages.name",
+      "page": "guide/operations.md",
+      "families": [
+        "packages"
+      ],
+      "statement": "`package_create` writes the name of the package one time. No later header write changes it.",
+      "builder_step": "Never change the cell `name` of `data/package.md`, also when you rename the folder of the export.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "package_close",
+            "args": {}
+          },
+          {
+            "tool": "package_create",
+            "args": {
+              "name": "fresh",
+              "title": "A fresh package",
+              "profile": "legacy"
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "name": "other"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "packages",
+            "where": {},
+            "count": 1
+          },
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "name": "fresh"
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "frozen"
+          ]
+        },
+        "after": [
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "name": "fresh"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "package-package-version",
+      "engine_source": "filled:packages.package_version",
+      "page": "guide/operations.md",
+      "families": [
+        "packages"
+      ],
+      "statement": "`package_create` writes `4.0.0` in `package_version`. It is the version of the shape of the store, not of your project. No later header write changes it.",
+      "builder_step": "Never change the cell `package_version` of `data/package.md`. Keep the version of your project in another place.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "package_close",
+            "args": {}
+          },
+          {
+            "tool": "package_create",
+            "args": {
+              "name": "fresh",
+              "title": "A fresh package",
+              "profile": "legacy"
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "package_version": "9.9.9"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "packages",
+            "where": {},
+            "count": 1
+          },
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "package_version": "4.0.0"
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "frozen"
+          ]
+        },
+        "after": [
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "package_version": "4.0.0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "package-profile",
+      "engine_source": "filled:packages.profile",
+      "page": "guide/operations.md",
+      "families": [
+        "packages"
+      ],
+      "statement": "`package_create` writes the profile that its caller chose. No later header write changes it.",
+      "builder_step": "Never change the cell `profile` of `data/package.md`.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "package_close",
+            "args": {}
+          },
+          {
+            "tool": "package_create",
+            "args": {
+              "name": "fresh",
+              "title": "A fresh package",
+              "profile": "legacy"
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "profile": "enterprise"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "packages",
+            "where": {},
+            "count": 1
+          },
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "profile": "legacy"
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "frozen"
+          ]
+        },
+        "after": [
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "profile": "legacy"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "journal-id",
+      "engine_source": "filled:progress_entries.id",
+      "page": "guide/operations.md",
+      "families": [
+        "progress_entries"
+      ],
+      "statement": "The engine gives each journal row that a tool appends its id, `PE-` and a number. The number is one more than the highest number in the family. It has three digits at least. The engine compares the numbers, not the texts, and it never fills a gap.",
+      "builder_step": "List the files of `data/progress_entries/`. Take the highest number after `PE-`, as a number, and add one. So `PE-1000` comes after `PE-999`. Write the id in the cell `id`, in the heading and in the file name.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "progress-entry",
+                  "id": "PE-999",
+                  "entry": "An old row."
+                },
+                {
+                  "type": "progress-entry",
+                  "id": "PE-1200",
+                  "entry": "An old row."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "progress_update",
+            "args": {
+              "entries": [
+                {
+                  "entry": "A new row."
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 2
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "id": "PE-1201"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 3
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "id": "PE-1201",
+              "entry": "A new row."
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "journal-time",
+      "engine_source": "filled:progress_entries.occurred_at",
+      "page": "guide/operations.md",
+      "families": [
+        "progress_entries"
+      ],
+      "statement": "The engine writes the time of the write in `occurred_at` of each row that a tool appends, in UTC, with the form `YYYY-MM-DDTHH:MM:SSZ`. It is not the time of the event that the text tells.",
+      "builder_step": "Read the clock of the computer. Write that time in the cell `occurred_at` of the new row, in UTC, with the form `YYYY-MM-DDTHH:MM:SSZ`. When the event was earlier, say so in `entry`.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "progress_update",
+            "args": {
+              "entries": [
+                {
+                  "entry": "A new row."
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {},
+            "has": {
+              "entry": "A new row.",
+              "occurred_at": "<time>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "last-referenced",
+      "engine_source": "filled:*.last_referenced",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "Each family has the column `last_referenced`. The engine itself fills it only in `work_bind`. `entity_upsert` accepts a value from a caller, but it never asks for one. A later write that omits the column keeps the time.",
+      "builder_step": "Leave the cell `last_referenced` empty in a new entity file. When you change another cell of the file, leave this one as it is. Write it only for a binding.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "work_bind",
+            "args": {
+              "ref": "abc123",
+              "entity_ids": [
+                "RISK-001"
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "title": "Personal data gets out"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "title": "Personal data leaks",
+              "last_referenced": "<time>"
+            }
+          }
+        ],
+        "expect": {
+          "ok": true
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "title": "Personal data gets out",
+              "last_referenced": "<time>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "event-forced-override",
+      "engine_source": "event:forced-override",
+      "page": "guide/operations.md",
+      "families": [
+        "slices",
+        "phases",
+        "progress_entries"
+      ],
+      "statement": "A phase or a slice can become `Implemented` past failed blocking readiness rules only with `force`. The engine then appends one row `forced-override` that names each failed rule. It also appends the row when a forced write creates the phase or the slice as `Implemented`. `package_unlock` uses the same event type for a lock. `progress_update` refuses this event type from a caller.",
+      "builder_step": "Run the readiness rules of `guide/readiness.md` first. When a blocking rule fails, stop. Ask the operator, and write only after the explicit confirmation. Then create `data/progress_entries/PE-<n>.md` beside the change of the status. Write `forced-override` in `event_type` and `system:transition-guard` in `actor`. Link `subject_id` to the phase or the slice. Start `entry` with `FORCED transition: <id> -> Implemented past blocking readiness failures`. Then put the list of the failed rules in parentheses, and end with `— operator-confirmed override`. Write each rule as `<rule> (<count of entities>)`, with a semicolon and a space between two rules. For a phase or a slice that starts as `Implemented`, the list is `born-Implemented (no readiness measured)`. When an existing one has no failed rule, write no such row. The folder has no lock. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "slice",
+                  "id": "SL-002",
+                  "title": "Reply",
+                  "phase_id": "PH-1",
+                  "lifecycle_status": "Implemented",
+                  "force": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "slices",
+            "where": {
+              "id": "SL-002"
+            },
+            "has": {
+              "lifecycle_status": "Approved"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "forced": true,
+                "forced_audit": "PE-<n>"
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "slices",
+            "where": {
+              "id": "SL-002"
+            },
+            "has": {
+              "lifecycle_status": "Implemented"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "has": {
+              "id": "PE-<n>",
+              "event_type": "forced-override",
+              "subject_id": "SL-002",
+              "entry": "FORCED transition: SL-002 -> Implemented past blocking readiness failures (acs-met (1)) — operator-confirmed override",
+              "actor": "system:transition-guard",
+              "occurred_at": "<time>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "event-integrity-verified",
+      "engine_source": "event:integrity-verified",
+      "page": "guide/operations.md",
+      "families": [
+        "progress_entries"
+      ],
+      "statement": "`package_verify` with `record` appends one row `integrity-verified`, and only after the stored files pass its round trip. The row holds a digest of the files of the store. `progress_update` refuses this event type from a caller.",
+      "builder_step": "Never create `data/progress_entries/PE-<n>.md` with `integrity-verified` in `event_type`. The folder does not hold the files that this check reads. Keep each row of this type that the export holds. For a check of your own, write a row with `note`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "package_verify",
+            "args": {
+              "record": true
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "integrity-verified"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "verified": true,
+            "recorded": "PE-<n>"
+          }
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "integrity-verified"
+            },
+            "has": {
+              "id": "PE-<n>",
+              "subject_id": null,
+              "actor": "system:package-verify",
+              "occurred_at": "<time>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "event-lesson-confirmed",
+      "engine_source": "event:lesson-confirmed",
+      "page": "guide/operations.md",
+      "families": [
+        "lessons",
+        "progress_entries"
+      ],
+      "statement": "When a lesson becomes `Approved` on the word of the operator, the engine appends one row `lesson-confirmed`. It fills `confirmed_by` and `confirmed_at` of the lesson from the write only, and a missing date stays null. `progress_update` refuses this event type from a caller.",
+      "builder_step": "Ask the operator, and write only after the explicit confirmation. In the write that makes `data/lessons/<id>.md` `Approved`, also write `confirmed_by`, and `confirmed_at` when you know it. No later write can add them. Then create `data/progress_entries/PE-<n>.md`. Write `lesson-confirmed` in `event_type` and `system:lesson-guard` in `actor`. Link `subject_id` to the lesson. Write this text in `entry`: `LESSON CONFIRMED: <id> (confirmed_by <name>) — operator_confirm attested`. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-001",
+                  "title": "Read the id before the title",
+                  "statement": "An id is exact and a title is not.",
+                  "kind": "improve",
+                  "lifecycle_status": "Approved",
+                  "confirmed_by": "human:operator",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Proposed"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "lesson-confirmed"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "lesson_audit": "PE-<n>"
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Approved",
+              "confirmed_at": null
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "lesson-confirmed"
+            },
+            "has": {
+              "id": "PE-<n>",
+              "entry": "LESSON CONFIRMED: LL-001 (confirmed_by human:operator) — operator_confirm attested",
+              "subject_id": "LL-001",
+              "actor": "system:lesson-guard",
+              "occurred_at": "<time>"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "event-lesson-promoted",
+      "engine_source": "event:lesson-promoted",
+      "page": "guide/operations.md",
+      "families": [
+        "lessons",
+        "skills",
+        "progress_entries"
+      ],
+      "statement": "When an approved lesson becomes `Promoted` on the word of the operator, the engine appends one row `lesson-promoted`. The row names the skill of `promoted_to`. `progress_update` refuses this event type from a caller.",
+      "builder_step": "Ask the operator, and write only after the explicit confirmation. Make sure that the skill of `promoted_to` has a file under `data/skills/`. After you change `data/lessons/<id>.md`, create `data/progress_entries/PE-<n>.md`. Write `lesson-promoted` in `event_type` and `system:lesson-guard` in `actor`. Link `subject_id` to the lesson. Write this text in `entry`: `LESSON PROMOTED: <id> (promoted_to <skill id>) — operator_confirm attested`. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-001",
+                  "title": "Read the id before the title",
+                  "statement": "An id is exact and a title is not.",
+                  "kind": "improve",
+                  "lifecycle_status": "Approved",
+                  "confirmed_by": "human:operator",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-001",
+                  "title": "Read the id before the title",
+                  "statement": "An id is exact and a title is not.",
+                  "kind": "improve",
+                  "lifecycle_status": "Promoted",
+                  "confirmed_by": "human:operator",
+                  "operator_confirm": true,
+                  "promoted_to": "SKL-001"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Approved",
+              "promoted_to": null
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "lesson-promoted"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "lesson_audit": "PE-<n>"
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Promoted",
+              "promoted_to": "SKL-001"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "lesson-promoted"
+            },
+            "has": {
+              "id": "PE-<n>",
+              "entry": "LESSON PROMOTED: LL-001 (promoted_to SKL-001) — operator_confirm attested",
+              "subject_id": "LL-001",
+              "actor": "system:lesson-guard",
+              "occurred_at": "<time>"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "exclusions": [
+    {
+      "id": "header-row-missing",
+      "engine_source": "server/tamheed_server.py:845:15",
+      "reason": "The site fires when a store has no row in `packages`. `package_create` writes that row and no tool removes it. It states no rule of a write."
+    },
+    {
+      "id": "declaration-no-custom-attributes",
+      "engine_source": "server/tamheed_server.py:978:15",
+      "reason": "The site fires for a family whose table has no column `custom_attributes`. Each family of the registry has that column, so no call reaches the site."
+    },
+    {
+      "id": "declaration-database-failure",
+      "engine_source": "server/tamheed_server.py:1018:15",
+      "reason": "The site passes on a failure of the database after each check passed. It states no rule. A measured case is a field name that has no UTF-8 form."
+    },
+    {
+      "id": "audit-empty-batch",
+      "engine_source": "server/tamheed_server.py:4699:15",
+      "reason": "The entry `journal-empty-batch` states this rule for the two journal tools."
+    },
+    {
+      "id": "audit-item-check",
+      "engine_source": "server/tamheed_server.py:4702:19",
+      "reason": "The entry `journal-all-or-nothing` states this rule for the two journal tools. The entries `journal-item-keys` and `journal-item-required` state what the check reads."
+    },
+    {
+      "id": "bind-unmapped-type",
+      "engine_source": "server/tamheed_server.py:4755:23",
+      "reason": "The site fires for an id whose family has no table in the engine. Each family of the registry has one, so no call reaches the site."
+    },
+    {
+      "id": "bind-database-failure",
+      "engine_source": "server/tamheed_server.py:4771:15",
+      "reason": "The site passes on a failure of the database or of the JSON writer. It states no rule. A measured case is a `note` that is an object."
+    }
+  ]
+}

@@ -801,3 +801,163 @@ The goldens after the rulings: `values.json` 76 pairs, `attrs.json` 42, `refused
 `FR-003` added), `malformed/` 28 cases (new: a block with no label, the label of another
 column, a label with the encoded key, the `links` block after a value block). 56 tests under
 the tracer on Python 3.10 to 3.13, 100% line coverage of `tamheed_md/*.py` (128 lines).
+
+### 11.10 Wave 1 and the golden audit (2026-12-24)
+
+Six sub-agents (`opus`, medium effort), one owner per file. I read each diff and ran each
+suite myself. Nothing of wave 1 is committed yet: the commit of M1 comes after T13a.
+
+| Task | Files | State | My check |
+|---|---|---|---|
+| The golden audit (11.6) | `plans/evidence/264-golden-audit.md` | **Done.** | See below. |
+| T1 | `tamheed_md/codec.py`, `tests/tamheed_md/test_codec.py` | **Done, accepted.** | 11 tests on 3.13 and 3.10. The law of 5.6 is one check in `decode` and one in `decode_attr`. |
+| T3 | `tamheed_md/facts.py`, `test_facts.py` | **Done, accepted**, after one follow-up. | 25 tests. `rules()` has twelve keys. It types no engine name. |
+| T4 | `tamheed_md/source.py`, `test_source.py` | **Done, accepted**, after one follow-up. | 24 tests. Two more refusals: a null primary key, a `.jsonl` file that is no table of this build. |
+| T2a | `tamheed_md/census/write_guards_upsert.json` | **Done**; one follow-up is owed (the tool's three missed shapes, below). | `count T2a <file>` covers each of the 71 sites one time. `run`: 57 examples, 0 failed. |
+| T2b | `tamheed_md/census/write_guards_other.json` | Running when this was written. | |
+
+All suites under the tracer on Python 3.13 and 3.10: 116 tests, 411 of 411 lines of
+`tamheed_md/*.py`.
+
+**The audit.** An agent that never saw `plans/evidence/scripts-264/` derived the export
+from `FORMAT.md`, `snapshot.json` and `rules.json`. It wrote three entity files by hand
+first, and then its own writer and codec.
+
+| Item | Result |
+|---|---|
+| The 34 files of `export/` | Equal byte for byte. Its writer was equal on 34 of 34 at its first run. |
+| The 162 codec cases | All agree. |
+| The 28 malformed cases | `FORMAT.md` refuses each one. **One case file had a fault**: in `simple-text-in-a-block` the new block stood before the `statement` block, so its line was also out of order. Fixed. |
+| `FORMAT.md` | 23 unclear places. Each one is settled now: the table of 5.6 has the line and the word of each refusal and the order of two faults, and 5.7 holds the rules of a reader. The most important: **the cell decides if a block is marked or fenced**, because the bytes can be the same. |
+
+After the audit the goldens hold 163 codec cases (the new one is the text that looks like a
+fenced block), 34 export files and 36 malformed cases. Its limit, in its own words: where
+the text has two readings and both of us took the same one, a comparison cannot show it.
+
+**What the agents found in my work.**
+
+| Finding | By | Disposition |
+|---|---|---|
+| The integer shape of 5.2 admitted `-0`, and the golden refuses it. | T1 | The shape is `0\|-?[1-9][0-9]*`. |
+| "JSON has no escape for U+007F" (11.2, point 6) is wrong. `\u007f` is legal JSON. Python's `json.dumps` never writes it. | T1 | The comment in `__init__.py` is corrected. The format does not change. |
+| A text with the two halves of a surrogate pair as two characters has no form. SQLite refuses it, so no store holds one. | T1 | `FORMAT.md` 5.5 and 12. |
+| `packages.mode` also accepts `stage:*`, so its list in `allowed_values` is not closed. | T3 | A twelfth key, `allowed_patterns`. |
+| The schema admits a row with a null primary key. The loader ignores a `.jsonl` file that it does not know. | T4 | `source.read` refuses each. `FORMAT.md` 9. |
+| **`census_tool.py` misses three shapes of a refusal**: text returned inside a tuple (most refusals of `_materialize_substitute` and `_materialize_merge`), text returned through a variable, and a fill in Python that is not SQL. So "71 of 71" proves less than risk R1 assumes. | T2a | T2a put the missed rules into the entry that reports them. **Owed:** the tuple shape in the tool, then a follow-up for T2a and T2b. T12 gets the order to look for a refusal that the tool's shapes miss. |
+
+**What the agents found in the engine** (outside plan 264; no engine file changed; for the
+operator):
+
+| Finding | By |
+|---|---|
+| **A blocking readiness rule that is `indeterminate` does not stop a close.** On a store with no defect row, `readiness_check` says `ready: false`, and the change of a slice to `Implemented` still passes with no `force` and no journal row. `CLAUDE.md` says that the same blocking rules guard that change. | T2a, by a probe |
+| An omission with no `entity_type` is stored with a null key. | T2a, by a probe |
+| The approval of a lesson does not fill `confirmed_at`, and the trigger then freezes it empty. | T2a, by a probe |
+| `package_open` refuses a store whose title holds U+2028, and the loader accepts it. | T4 |
+| `store.load` leaves its connection open when it raises. | T4 |
+| `AC-153` of ACMP holds text in an `INTEGER` column, and `entity_upsert` also accepts a float there. | T0 (11.3) |
+
+### 11.11 Waves 2 and 3, and two more rulings (2026-12-24)
+
+| Task | Files | State | My check |
+|---|---|---|---|
+| T2a, follow-up | `census/write_guards_upsert.json` | **Done.** | The tool now counts a `return` of a tuple that holds text. That gave 29 more sites, all in `_materialize_substitute` and `_materialize_merge`. `count`: 100 sites, each one time. `run`: 67 examples, 0 failed. |
+| T2b | `census/write_guards_other.json` | **Done.** | `count`: 57 sites. `run`: 46 examples, 0 failed. |
+| T2c | `census/readiness_a.json` | **Done.** | `count`: 25 sites. `run`: 25 examples, 0 failed. The agent also compared each example with the engine's exact list. |
+| T2d | `census/readiness_b.json` | **Done**; a follow-up for the ruling below was running. | `count`: 37 sites. `run`: 26 examples, 0 failed. Its two list fields have the shape of T2c's file now. |
+| T2e | `census/use_cases.json` | **Done.** | `count`: 606 sites, 560 entries and 46 exclusions. It read the standup and the slate modules in part only: T12 checks those first. |
+| T6 | `tamheed_md/mdparse.py`, `test_mdparse.py` | **Done, accepted**; a follow-up for the ruling below was running. | 57 tests. Each malformed case is refused at its line with its word. |
+| T5 | `tamheed_md/mdrender.py`, `test_mdrender.py` | **Done, accepted**; the same follow-up was running. | 26 tests. The 34 golden files are equal byte for byte. |
+
+**Two cross-checks that only the main agent can run** (`plans/evidence/scripts-264/cross_check.py`
+and `cross_check2.py`, with the private reference `ref.py`):
+
+| Check | Result |
+|---|---|
+| For each of the five fixtures: the store, `source.read`, the reference writer, `mdparse.parse` | The rows are equal with type. 0 differences, the hostile store too. |
+| For each of the five fixtures: `mdrender.render` against the reference writer | The same paths and the same bytes: 312 files, 0 differences. |
+
+So three writers that did not see each other (the reference, the auditor's, T5's) give the
+same bytes, and the reader reads each one back. All suites under the tracer on Python 3.13,
+3.10 and 3.11 before the last ruling: 199 tests, 959 of 959 lines.
+
+**Ruling (operator, 13:44): a reference to a row that the export leaves out keeps its id.**
+T2c and T2d found the hazard: the export wrote null there, and an empty cell has its own
+meaning. An empty `applies_to` of a waiver covers the whole rule, an empty `discharged_by`
+reads as a risk that nothing discharges. The cell is now the file name of the id and the
+words `(left out)`: `RPT-001 (left out)`. `FORMAT.md` sections 4 and 9. This replaces the
+part of default S4 that wrote null. Follow-ups went to T4, T5, T6 and T2d.
+
+**No tracking, applied to the fixtures** (found by a side agent, done under the standing
+ruling): `fixtures.full` checked itself against the engine's live family list, so a release
+that adds a family would fail the gate. It now uses its own list, `FULL_TABLES`. The
+engine's readiness verdict left `fixtures.trial` for a function `trial_ready`, which the
+trial (T15) calls one time.
+
+**The graph at the size of a field store** (found by a side agent; my miss): the filter that
+`index.md` prints keeps the journal entries, and one field store has about 4,100 journal
+references. `FORMAT.md` section 14 has a second filter line that leaves the journal out.
+Measured on the sample: 16 nodes and 11 lines in place of 19 and 15.
+
+**The census tool counts in both directions wrongly** (T2a, T2e). It misses a reason that a
+variable returns, a refusal dict with `error` and no `ok`, a write through `Path.open`, and
+a write that a helper makes for its caller. It also counts 41 sites that are no refusal (a
+tuple that holds a value, the lines of the hook's output). A site that is no refusal is a
+stated exclusion. A missed site is the real limit: the count is evidence of the coverage
+and not a proof. T12 gets the lists of what the tool cannot see.
+
+**More engine findings for the operator** (outside plan 264; no engine file changed):
+
+| Finding | By |
+|---|---|
+| Only a `fail` stops a close. An `indeterminate` blocking rule gives `ready: false`, and the close passes. `quality-gates.md` says this rightly, and `CLAUDE.md` does not. | T2a, T2d, by probes |
+| `CLAUDE.md` lists open slices and work as blocking rules. Only the phase and the slice scope have such a rule. | T2d |
+| G-REQ-SRC does not catch a `source_span` of one tab or one newline: SQLite's `trim` removes spaces only. `CLAUDE.md` says that it does. | T2c, by a probe |
+| `acs-met` still blocks on a `Superseded` criterion with an empty `retired_in`. | T2c, T2d |
+| `open-questions-overdue` lists a `Superseded` or `Deferred` question. Two rules disagree on an empty `resolution`. | T2c |
+| The expiry of a waiver is a text comparison: `expires: "soon"` never expires. | T2c |
+| G-INJECT screens the lessons that the note shows (each pinned one and 10 others), not every Approved lesson, as `quality-gates.md` says. | T2d, by a probe |
+| `handoff_emit` runs its stock-file step before it checks for a kickoff prompt, so a refused call can still write a file. | T2e, by reading |
+| An approved ADR can go back to `Draft`. `entity_upsert` accepts a caller's `last_referenced`. | T2b |
+
+**The left-out form, checked after the ruling** (14:00):
+
+| Point | Result |
+|---|---|
+| Follow-ups | T4 keeps the id in the row. T5 writes the cell and gives it no `links` line. T6 reads it. T2c and T2d corrected each sentence that said the cell is empty; `guide_static/format.md` explains the cell. |
+| All suites under the tracer, Python 3.13, 3.10, 3.11, 3.12 | 209 tests, 976 of 976 lines, on each. |
+| The two cross-checks with the private reference | 0 differences on the five fixtures, in rows and in bytes. |
+| One more rule (the reader's agent asked; the advisor made me prove it) | The form is legal only in a reference column whose `target` is `entity_index`. Proof from the facts: none of the 50 items of `rules()["references"]` has the left-out table as its target, and each left-out reference of the five fixtures is in such a column. The reader and the writer refuse the form in a column with one family. |
+| The golden cases | 39 malformed cases. The two left-out cases moved to a column with the target `entity_index`, so each has the one fault of its name. A third proves the rule of the column. |
+
+**Dated text:** section 8.2 and default S4 above still say that such a reference is written
+as null. The ruling of 13:44 and `FORMAT.md` sections 4 and 9 replace that.
+
+**Owed to the operator at the M1 stop:** `fixtures.full` now fills its own list of tables,
+so a family that a later release adds has no row in any test of this tool. That is the cost
+of "no tracking". The other choice is a test that follows the engine and fails on each new
+family.
+
+### 11.12 Wave 4 and the M1 bar (2026-12-24)
+
+| Task | Files | My check |
+|---|---|---|
+| T7 | `tamheed_md/export.py`, `validate.py`, `tests/tamheed_md/test_export_validate.py` | I read both modules. 54 tests of its own. `FORMAT.md` section 12 now names its three more public names and its readings. |
+| T13a (mine) | `tests/test_tamheed_md.py`; `check.py` `SUITES`; `docs/guide/content.py` (one entry, EN + AR); `index.html` rebuilt; `tests/README.md` | The registered suite runs `tests/tamheed_md/cover.py` in its own process. |
+
+| The M1 bar | Result |
+|---|---|
+| All suites under the tracer, Python 3.13, 3.10, 3.11, 3.12 | 265 tests, 1223 of 1223 lines, on each. |
+| Export, then validate, on the five fixtures | Code 0 and no finding, on each. |
+| Export, then validate, on the field copy (8,593 rows, read from its git as blobs) | 6,616 files, 18.1 MB. Export 3.6 s, validate 6.3 s. Code 0, no finding. |
+| One seeded fault on the field export (a changed status cell) | Code 1, one finding. It names the file and holds no value. Code 0 after the repair. |
+| The two cross-checks with the private reference | 0 differences. |
+
+The script is `plans/evidence/scripts-264/m1_check.py`. It prints counts, codes and times only.
+
+**Not built in M1, by the plan:** `index.md` and the guide pages (T8 to T11), and the command
+line (T13b). The field export of this milestone holds `data/` and `reference/` only.
+
+**The probes of the census agents** are in `plans/evidence/scripts-264/census-probes/`, one
+folder for each of T2a to T2e. They are the scripts that proved the entries. They hold the
+path of this machine's checkout, as the other evidence folders do.

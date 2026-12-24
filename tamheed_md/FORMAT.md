@@ -81,7 +81,7 @@ capital hexadecimal digits. Then a `.` at the end of the name becomes `%2E`.
 | Letter case | Two entity files of one table whose names are equal when letter case is ignored are refused. |
 | Link | `[<text>](<target>)`. It is a standard relative Markdown link. The format has no wikilink. |
 | Link text | The id when the id is simple text. If not, the file name of the id. |
-| Link target | The relative path from the file that holds the link. `link_target` writes each `%` of a file name as `%25`. |
+| Link target | The path from the file that holds the link, in the one form of the table below. `link_target` writes each `%` of a file name as `%25`. |
 
 The target of a link to the entity `FR-001` of the table `requirements`:
 
@@ -97,6 +97,24 @@ must be the `target` table of the reference. For a reference to `entity_index` a
 end of an edge, the folder must be a family table. The text of the link must be the text
 that this section gives. The reader refuses a link that breaks one of these rules. It does
 not look for the file: `validate` does that.
+
+The target has the folder of the table each time, for a link inside one folder too. A
+reference column holds null or the id of a row of the store. It never holds the empty text:
+the foreign keys of the store refuse that.
+
+**A reference to a row that the export leaves out** (section 9) is not a link, because no
+file exists. Its cell is the file name of the id, one space, and the words `(left out)`:
+`RPT-001 (left out)`. A family table holds the same cell. A reader takes the id with
+`name_text`. It refuses such a cell when the id is an entity of the folder, and when the
+name is not one that `file_name` writes. It also refuses the form in a reference column
+whose `target` is one family. Only a column with the target `entity_index` can name a row
+of a family that the export leaves out. An empty cell in its place would change what the
+row means: a waiver with an empty `applies_to` covers its whole rule.
+
+`render` writes that form for each reference that `Snapshot.left_out` lists. It raises
+`ValueError` for each other id that no family of the snapshot holds. It also raises
+`ValueError` when `left_out` lists a column whose `target` is one family, or a column
+that is no reference column. A reader refuses that cell.
 
 `render` refuses a path that is too long and a clash of letter case with `ValueError`. The
 message names the ids.
@@ -143,7 +161,7 @@ The first row that matches gives the one written form of a value.
 | 1 | null | empty | none |
 | 2 | The empty text | `""` | none |
 | 3 | An integer in an `INTEGER` column | Its digits, with `-` before a negative one | none |
-| 4 | A value that is not null, in a reference column | A link (section 4) | none |
+| 4 | A value that is not null, in a reference column | A link, or the left-out form (section 4) | none |
 | 5 | The text of `custom_attributes`, when `fields_of` gives its fields | `(fields)` | The field table (5.5) |
 | 6 | Simple text | The text | none |
 | 7 | Other plain text | `(long)` | A marked block (5.3) |
@@ -158,8 +176,9 @@ More rules for the table above:
   a field store holds some.
 - A reference column is a column that `rules["references"]` lists. `mdrender` writes its
   cell and `mdparse` reads it. The codec has no part in rows 4 and 5.
-- A reader of an `INTEGER` column reads a cell of the shape `-?(0|[1-9][0-9]*)` as an
-  integer. It refuses each other cell of the shape `[+-]?[0-9]+`.
+- A reader of an `INTEGER` column reads a cell of the shape `0|-?[1-9][0-9]*` as an
+  integer. It refuses each other cell of the shape `[+-]?[0-9]+`, and `-0` is one of them.
+  The format sets no limit on the size of an integer.
 - A value that is not null, text or an integer has no form. `source.read` refuses the store.
   The engine's `entity_upsert` accepts a float in an `INTEGER` column, so such a store can
   exist.
@@ -251,15 +270,19 @@ The first row that matches gives the one written form of a value of a field.
 
 | # | Value | Cell | Block |
 |---|---|---|---|
-| 1 | A value whose JSON text has 120 characters at most. For a string: the string holds no newline. | The JSON text | none |
+| 1 | A value whose cell has 120 characters at most. For a string: the string holds no newline. | The JSON text, with each `|` as `\u007c` | none |
 | 2 | Another string that is plain text | `(long)` | A marked block (5.3) |
 | 3 | Each other value | `(fenced)` | A fenced block with a `json` fence (5.4) |
 
 The JSON text of a value is the text that `json.dumps(value, ensure_ascii=False)` gives.
-When that text holds a control character, the JSON text is the text that
-`json.dumps(value)` gives. In a cell, each `|` of the JSON text is written as `\u007c`. The
-count of 120 characters applies to the cell. A number that is not finite has no JSON text:
-`encode_attr` refuses it, and `decode_attr` refuses `NaN` and `Infinity`.
+When that text, and not the value, still holds a control character, the JSON text is the
+text that `json.dumps(value)` gives. So `a`, a carriage return and `b` give `"a\rb"` by the
+first call, and no control character is left. U+0085 stays in the first text, so the second
+call writes `"\u0085"`. Section 5.4 uses the same rule for the text of a column. In a cell, each `|` of the JSON text is written as `\u007c`. The
+count of 120 characters applies to the cell. A value that JSON does not give back has no JSON text, and `encode_attr` refuses it. Two
+kinds come from text. One is a number that is not finite. The other is a text that holds
+the two halves of a surrogate pair as two characters. `decode_attr` refuses `NaN` and `Infinity`. The codec
+does not apply the two bounds of `fields_of`: `mdparse` applies them to the whole object.
 
 ### 5.6 One written form
 
@@ -284,19 +307,69 @@ count of 120 characters applies to the cell. A number that is not finite has no 
 - A field table with one key in two rows.
 - A field table whose fields `fields_of` does not give back from their normal form.
 
-`mdparse` names one line for each refusal:
+`mdparse` names one line and one word for each refusal. The reason holds the word.
 
-| Refusal | Line |
-|---|---|
-| A cell: a link, an integer, a token with no block, a column that is unknown or out of order | The row of the cell. |
-| A block: the codec refuses it, it has no cell, it is the second one, it is out of order, it has no end marker | The opening marker line of the block. |
-| A block with no label, or with a wrong label | The opening marker line of the block. |
-| The `links` block after a value block | The first marker line of the `links` block. |
-| A field table with no `(fields)` cell | The header row of the field table. |
-| A key in two rows | The second row. |
-| A record of another table | The marker line of the record. |
-| A heading, a byte order mark | Line 1. |
-| A line that belongs to no part | That line. |
+| Refusal | Line | Word |
+|---|---|---|
+| A file that is not UTF-8 | Line 1 | `UTF-8` |
+| A byte order mark | Line 1 | `mark` |
+| A first line that is not the heading of the file | Line 1 | `heading` |
+| No record where one must be, or two where one must be | The line where the reader stops | `record` |
+| A record of another table | The marker line of the record | `table` |
+| A column that is unknown, absent or not the next one of the schema | The first row that is not the next column. For an absent last column, the last row | `column` |
+| A row that does not have two cells, or a header row with other words | That row | `column` |
+| An `id` cell that does not give the name of the file | The row of the cell | `name` |
+| A reference or an edge end that is not the link of section 4 | The row of the cell | `link` |
+| A left-out reference whose id is an entity of the folder, or whose name `file_name` does not write | The row of the cell | `link` |
+| A left-out reference in a column that has one family as its `target` | The row of the cell | `link` |
+| A cell that the codec refuses | The row of the cell | `form` |
+| A `(long)` or `(fenced)` cell with no block | The row of the cell | `block` |
+| A `(fields)` cell with no field table | The row of the cell | `field` |
+| A `custom_attributes` cell or block with text that `fields_of` reads as fields | The row of the cell, or the opening marker of the block | `form` |
+| An empty cell of a primary key, in a file that is not an entity file | The row of the cell | `key` |
+| `reference/rules.json` that is not JSON | The line of the fault in that file | `form` |
+| A field table with no `(fields)` cell | The header row of the field table | `field` |
+| A key in two rows of a field table | The second row | `key` |
+| Fields that `fields_of` does not give back | The header row of the field table | `field` |
+| A block with no label line, or with another label | The opening marker of the block | `label` |
+| A block with no cell, or a second block for one cell | The opening marker of the block | `block` |
+| A block that is not the next one that the cells ask for | The opening marker of that block | `order` |
+| A block with no end marker | The opening marker of the block | `end` |
+| A block that the codec refuses | The opening marker of the block | `form` |
+| The `links` block after a value block | The first marker of the `links` block | `order` |
+| A second `links` block, one with no end marker, or a built block of another name | The first marker of that block | `built` |
+| Two rows of a table, or two records of a file, with one primary key | The second one | `key` |
+| A line that is not empty and belongs to no part | That line | `part` |
+
+When a file has more than one fault, the fault on the lowest line wins. When two faults fall
+on one line, the first of this list wins: the label, the cell of the block, the order, the
+codec.
+
+### 5.7 More rules for a reader
+
+- **The cell decides the form of a block.** After a `(long)` cell the lines between the two
+  markers are the value, as they are. After a `(fenced)` cell they are a fence. The bytes
+  can be the same in the two cases: a value can be text that looks like a fence. A reader
+  never looks at the first line of a block to choose.
+- **Empty lines.** Between two parts a reader accepts any count of empty lines, and none.
+  That includes the place between a label line and its opening marker. Line 1 is the
+  heading: no line comes before it.
+- **A table.** Each row starts with `|` and ends with `|`. A reader splits a row at each
+  `|` between them. The table ends at the first line that does not start with `|`. The field
+  table starts at the row whose two cells are `custom field` and `value`. No column has that
+  name, so the column table ends there when no empty line stands between the two tables.
+- **An empty line** holds no character. A line of spaces is not empty.
+- **A fence in a file.** A fence that is too short has a line of the value that closes it.
+  The reader then finds no end marker after that line, and the word is `end`. The codec
+  alone gives `form` for such a `Written`. A fence with no closing line gives `form` when
+  the end marker of the block exists, and `end` when it does not.
+- **The order of rows.** A reader accepts the rows of the edge table, the records of a file
+  and the files of a folder in any order. It gives them in the order of section 8.
+- **Built text.** `parse` reads no family table and no block of `index.md`. An entity file
+  holds no `links` block or one. `built` reads the built blocks.
+- **Files.** `parse` reads the files that section 6 names. It does not refuse a file that
+  is absent or one that it does not know: `validate` compares the set of files. Only
+  `render` refuses a path that is too long and a clash of letter case.
 
 ## 6. The files under `data/`
 
@@ -319,6 +392,7 @@ More rules for the table above:
 - Every exported table has its file, with no row too. Then `registry.md` and `omissions.md`
   hold the heading line only, and a family has an empty family table and no entity file.
 - The column `entity_type` of `omissions` is not a reference column.
+- `trace-edges.md` with no edge holds the heading, the header row and the delimiter row.
 
 The edge table has one row for each edge. Each end is a link, and the reader takes the id
 from the target of the link. The relation is simple text.
@@ -406,7 +480,9 @@ register come, in id order. A name has a column when it obeys all of these rules
 3. It has no column yet.
 
 When `registry_status` of the family is `not-registered`, the line
-`Not registered in this store.` and one empty line come before the table.
+`Not registered in this store.` comes before the table, inside the built block. One empty
+line follows it. A `fields` value that is not a list gives no column. An item of the list
+that is not an object with a `name` gives none.
 
 ### 7.3 `statistics` and `start-here`, in `index.md`
 
@@ -440,11 +516,13 @@ block that the write changes:
 
 | Write | Blocks to rebuild |
 |---|---|
-| A new entity | Its `links` block. Its row in the family table. The row count in `statistics`. |
+| A new entity | Its `links` block. The `links` block of each entity that it names in a reference column. Its row in the family table. The row count in `statistics`. |
 | A changed value | The row in the family table. |
 | A changed reference | The row in the family table. The `links` block of the old target and of the new one. |
 | A new edge or a removed edge | The `links` block of the two ends. The row count of `trace-edges`. |
 | A new handoff, or a changed `entry_point` | `start-here`. |
+| A new or a changed declaration of fields | The columns of the family table. |
+| A new row in `registry.md` or `omissions.md` | Its row count in `statistics`. For a family: the `registered` cell, and the line `Not registered in this store.`. |
 
 ## 8. Order
 
@@ -458,8 +536,9 @@ Text order is the order of the code points, which is the order of Python's `sort
 
 The id order sorts by three keys:
 
-1. The text up to the first `-`.
-2. The first number after it, as a number.
+1. The text up to the first `-`, with that `-`. An id with no `-` has the empty text here.
+2. The digits that follow that `-` directly, as a number. No digit there gives 0. So `FR-x9`
+   has the number 0.
 3. The whole id, as text.
 
 SQLite does the sort, with the expression `ID_ORDER_SQL`. A test holds that expression
@@ -475,10 +554,22 @@ The export holds 43 of the 44 stored tables. `Snapshot.tables` has one key for e
 |---|---|---|
 | Each row of `standup_reports` | The table has no key. | `("standup_reports", <id>, None, "a standup report")` |
 | An edge with a standup report at one end | The edge is absent. | `("trace_edges", "<from_id> <to_id> <relation>", None, "an edge of a standup report")` |
-| A reference column that names a standup report | The value is null. | `(<table>, <id of the row>, <column>, "a reference to a standup report")` |
+| A reference column that names a standup report | The value stays: the id of the report. The cell has the left-out form of section 4. | `(<table>, <id of the row>, <column>, "a reference to a standup report")` |
 
 A standup report is a row of `standup_reports`, found by its id in that table and never by
-the letters of the id. The row of the family in `registry.md` stays.
+the letters of the id. The row of the family in `registry.md` stays. The name of the table
+is `LEFT_OUT_TABLE` of `tamheed_md/__init__.py`, and no other module types it.
+
+More rules for the table above:
+
+- `Snapshot.left_out` has three groups, in this order. The standup reports come first, in
+  id order. Their edges follow, in the order of section 8. The references come last, in
+  the order of table, column and id.
+- `source.read` refuses a store with a row whose primary key holds null, in each stored
+  table. Such a row has no file name. The schema admits it.
+- `source.read` refuses a store with a `.jsonl` file that is not a table of this build. The
+  name must be exactly `<table>.jsonl` for a stored table, in that letter case. The engine's
+  loader ignores each other such file, and an export must not drop rows without a word.
 
 ## 10. The files under `reference/`
 
@@ -488,22 +579,23 @@ the letters of the id. The row of the family in `registry.md` stays.
 | `rules.json` | `json.dumps(facts.rules(), ensure_ascii=False, indent=2, sort_keys=True)`, with one newline at the end. |
 | `manifest.json` | The same call on the manifest. `export` writes it last. |
 
-`rules()` has exactly these keys. `mdrender` and `mdparse` read the first three, and no
-other fact about the engine.
+`rules()` has exactly these twelve keys. `mdrender` and `mdparse` read the first three, and
+no other fact about the engine. A table with no item under a key has no entry there.
 
 | Key | Shape |
 |---|---|
 | `columns` | `{<table>: [{"name", "type", "notnull", "pk", "default"}]}` for each exported table, in schema order. `type` is `TEXT` or `INTEGER`. |
 | `families` | `[{"type", "table", "label", "prefix", "class"}]`: the exported families, in the order of the engine's `BASELINE_ENTITY_TYPES`. |
-| `references` | `[{"table", "column", "target", "in_links"}]`, sorted by table and then column. One item for each foreign key of a family table whose parent is `entity_index` or a family table. `target` is that parent. `in_links` is false for the columns of `progress_entries`. |
+| `references` | `[{"table", "column", "target", "in_links"}]`, sorted by table and then column. One item for each foreign key of a family table whose parent is `entity_index` or a family table. `target` is that parent. `in_links` is false for the columns of `progress_entries`. The two ends of an edge and `omissions.entity_type` have no item: sections 6 and 7 give their rules. |
 | `id_patterns` | `{<table>: [<GLOB pattern>]}` |
-| `allowed_values` | `{<table>: {<column>: [<value>]}}`, from the `CHECK ... IN` sets. |
-| `relations` | `{<relation>: {"from": [<type>], "to": [<type>]}}`. The value is `"SAME_TYPE"` for `supersedes` and `"ANY"` for `relates_to`. |
+| `allowed_values` | `{<table>: {<column>: [<value>]}}`, from the `CHECK ... IN` sets. A value is text or an integer. |
+| `allowed_patterns` | `{<table>: {<column>: [<GLOB pattern>]}}`: a column that also accepts each value of a pattern, as `packages.mode` accepts `stage:*`. Its list in `allowed_values` is then not closed. The patterns of a primary key are in `id_patterns` only. |
+| `relations` | `{<relation>: {"from": [<type>], "to": [<type>]}}`, with one key for each relation that the schema admits. The value is `"SAME_TYPE"` when the two ends must have one type. It is `"ANY"` for a relation with no rule in the engine. One side with no limit is `"ANY"` in place of its list. |
 | `event_types` | The sorted event types of the journal. |
-| `server_only_events` | `{<event type>: <the tool that writes it>}` |
+| `server_only_events` | `{<event type>: <the engine's own words about what writes it>}`. The value is a phrase and can name two tools. |
 | `plugin_skills` | The sorted names that the column `plugin_skill` accepts. |
-| `plain_words` | The word list of the plain-English rule, with each set as a sorted list. |
-| `versions` | `{"tool": TOOL_VERSION, "engine": <plugin version>, "schema": <migration head>}` |
+| `plain_words` | The word list of the plain-English rule, as `ste_lint.load_vocabulary` gives it. A set in it becomes a sorted list. |
+| `versions` | `{"tool": TOOL_VERSION, "engine": <plugin version>, "schema": <migration head>}`. `export` refuses to write when the engine gives no plugin version. |
 
 The manifest has exactly these keys:
 
@@ -521,7 +613,7 @@ The manifest has exactly these keys:
 | Name | Definition |
 |---|---|
 | `Row` | `dict[str, None \| str \| int]`: column name to value, in schema order. `custom_attributes` holds the normal form of section 5.5. |
-| `Tables` | `dict[str, list[Row]]`: table name to rows, in the order of section 8. |
+| `Tables` | `dict[str, list[Row]]`: table name to rows, in the order of section 8. The order of the table names has no meaning. |
 | `LeftOut` | A named tuple: `table`, `key`, `column` (or `None`), `reason`. |
 | `Snapshot` | A named tuple: `tables: Tables`, `left_out: list[LeftOut]`, `registry_status: dict[str, str]`. The last one maps each family table to `registered` or `not-registered`. |
 | `Written` | A named tuple: `form` (`inline`, `marked` or `fenced`) and `text`. |
@@ -565,9 +657,12 @@ never import the engine: they read `rules` only.
 | `export` | `PagesFor = Callable[[Snapshot], Files]` |
 | | `export_data(package_dir, out_dir, pages_for: PagesFor \| None = None) -> None` |
 | | `init(out_dir, name, title, profile, pages_for: PagesFor \| None = None) -> Snapshot` |
+| | `read_store(package_dir) -> Snapshot` |
+| | `expected_files(snapshot: Snapshot, rules: dict, pages_for: PagesFor \| None) -> Files` |
+| | `class Refused(Exception)`, made as `Refused(reason)`. The text is one line. |
 | `validate` | `validate(out_dir, package_dir, pages_for: PagesFor \| None = None) -> Report` |
 | | `validate_snapshot(out_dir, snapshot: Snapshot, pages_for: PagesFor \| None = None) -> Report` |
-| | `Report`, with `code`: 0 clean, 1 differences, 2 error |
+| | `Report`, a named tuple: `code` (0 clean, 1 differences, 2 the check did not run) and `findings`, a list of lines |
 | `guide` | `load_census() -> Census` |
 | | `pages(snapshot: Snapshot, rules: dict, census: Census) -> Files` |
 | `product` | `pages_for(snapshot: Snapshot) -> Files` |
@@ -575,18 +670,45 @@ never import the engine: they read `rules` only.
 More rules for the table above:
 
 - `encode` covers rows 1 to 3 and 6 to 9 of section 5.2. It raises `Malformed` for a value
-  with no form: a `bool`, a float, bytes, or an integer in a `TEXT` column.
+  with no form: a `bool`, a float, bytes, or an integer in a `TEXT` column. It also refuses
+  a text that holds the two halves of a surrogate pair as two characters. No store holds
+  such a text: SQLite refuses it.
 - `source.read` gives the rows of section 9 in the order of section 8, with
   `custom_attributes` in its normal form. It takes no lock.
 - `mdparse.parse` reads `reference/rules.json` of the folder for the columns and the
   references. It gives one key for each table of `rules["columns"]`. It ignores a folder
   whose name starts with a dot.
 - `mdparse.Malformed` names the file by its path and the line by its number, from 1. When
-  the codec raises its own `Malformed`, `mdparse` raises its own. The line is then the line
-  of the cell, or the first line of the block.
+  the codec raises its own `Malformed`, `mdparse` raises its own. The line is then the row
+  of the cell, or the opening marker of the block (section 5.6).
+- `mdparse.parse` raises `FileNotFoundError` when `reference/rules.json` is absent, and
+  `KeyError` when it lacks one of the three keys. `validate` gives the code 2 for each.
+- `mdparse.built` reads an entity file through the record reader, because a fenced value can
+  hold a line that looks like a marker. So it raises `Malformed` for a broken record. It
+  gives the text after the carriage returns are removed.
 - `mdparse.built` gives the content of each built block as it is in the folder. The key is
   `<path>#<name>`, for example `data/requirements/FR-001.md#links`. The value is the lines
   between the two marker lines, each with its newline. It reads `index.md` too.
+- `mdrender.render` writes the rows in the order that the snapshot gives. It does not sort.
+- `export_data` and `init` write into a temporary folder beside the target and rename it at
+  the end. The target must be absent or an empty folder, and its parent must exist. The
+  target and the package folder must not hold each other. After a refusal or a fault, no
+  part of the export stays on the disk.
+- `export.Refused` is the one refusal of `export`. It wraps each refusal of `source`, of
+  `mdrender` and of the engine. Only an `OSError` of the system also reaches the caller.
+- The path of a page that `pages_for` gives has plain parts, each one matching
+  `[A-Za-z0-9_-][A-Za-z0-9._-]*`. Its first part is not `data` or `reference`.
+- `validate` compares the rows and the built blocks of `data/`, and not the bytes. So a
+  folder with other padding or more empty lines is clean. It compares each other file with a
+  fresh export, after it removes the carriage returns.
+- A finding of `validate` is one line of printable ASCII. It names the file, the table, the
+  id and the column. It never holds the value of a column.
+- The code is 1 for a file that is not in the format. The finding then gives the file, the
+  line and the reason word. The code is 2 when the check cannot run. The causes are a store
+  that `source` refuses, a folder with no `reference/rules.json`, other versions in that
+  file, and a fault of the system.
+- `init` gives a `data/package.md` with the creation time of the engine. Two runs of `init`
+  can differ in that file. Two exports of one store are equal byte for byte.
 - `mdrender.render` gives the files under `data/` only. It gives the bytes of each built
   block of those files by the rules of section 7.
 
@@ -627,4 +749,5 @@ The text that `index.md` prints for the graph:
 | Text | Use |
 |---|---|
 | `path:/^data\/[a-z_]+\//` | The filter of the graph view, when the export is the vault. It keeps the entity files only. A reader whose export sits below the vault root puts that folder before `data`. |
+| `path:/^data\/[a-z_]+\// -path:data/progress_entries/` | The same filter with the journal left out. One phase can have hundreds of journal entries, and each one is a dot with a line to its phase, its slice and its subject. Measured on the sample: 16 nodes and 11 lines in place of 19 and 15. |
 | `"userIgnoreFilters": ["index.md", "data/trace-edges.md", "/^data\\/[^\\/]+\\.md$/"]` | A line for `.obsidian/app.json`. It also cleans the local graph. Obsidian's search then leaves those files out. |

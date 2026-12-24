@@ -133,6 +133,8 @@ TABLES: dict[str, list[dict]] = {
             decision="Each reply waits for a person.", lifecycle_status="Approved"),
         row("decisions", id="DEC-002", title="Keep the mail on the premises",
             decision="Latency < 2 s on the premises.", lifecycle_status="Proposed",
+            # plain text that looks like a json fence: a (long) block, never a fenced one
+            rationale='```json\n"a\\rb"\n```',
             custom_attributes='{"a|b": 1}'),
     ],
     "risks": [
@@ -160,7 +162,7 @@ TABLES: dict[str, list[dict]] = {
             subject_id="FR-001", actor="human:operator", corrects="PE-001",
             occurred_at="2026-12-24T06:05:00Z"),
         row("progress_entries", id="PE-003", event_type="note", entry="The standup report is recorded.",
-            actor="system:standup", occurred_at="2026-12-24T06:10:00Z"),
+            subject_id="RPT-001", actor="system:standup", occurred_at="2026-12-24T06:10:00Z"),
     ],
     "lessons": [],
     "registers": [row("registers", id="REG-001", title="Source authorizations",

@@ -29,6 +29,8 @@ def whole(text: str, kind: str, name: str) -> str:
 
 def malformed(files: dict[str, bytes]) -> list[tuple[str, str, str, int, str]]:
     fr1 = files["data/requirements/FR-001.md"].decode("utf-8")
+    fr3 = files["data/requirements/FR-003.md"].decode("utf-8")
+    ac2 = files["data/acceptance_criteria/AC-002.md"].decode("utf-8")
     fr2 = files["data/requirements/FR-002.md"].decode("utf-8")
     nfr = files["data/requirements/NFR-1.md"].decode("utf-8")
     ac1 = files["data/acceptance_criteria/AC-001.md"].decode("utf-8")
@@ -63,8 +65,8 @@ def malformed(files: dict[str, bytes]) -> list[tuple[str, str, str, int, str]]:
     add("links-block-after-a-value-block", p1, t, line_of(t, built_open), "order")
 
     t = swap(fr1, "| priority | must |", "| priority | (long) |")
-    t = swap(t, statement, "**column: priority**\n\n<!-- tamheed:value column=priority -->\nmust\n"
-                           "<!-- tamheed:end column=priority -->\n\n" + statement)
+    t = swap(t, statement, statement + "\n\n**column: priority**\n\n<!-- tamheed:value column=priority -->\nmust\n"
+                           "<!-- tamheed:end column=priority -->")
     add("simple-text-in-a-block", p1, t, line_of(t, "<!-- tamheed:value column=priority -->"), "form")
 
     t = swap(swap(nfr, "```text\n", "````text\n"), "\n```\n" + st_close, "\n````\n" + st_close)
@@ -132,6 +134,53 @@ def malformed(files: dict[str, bytes]) -> list[tuple[str, str, str, int, str]]:
 
     t = "\ufeff" + fr1
     add("byte-order-mark", p1, t, 1, "mark")
+
+    # ---- cases that the golden audit asked for (plan 264, section 11.10)
+    target = "| requirement_id | [FR-9/x](../requirements/FR-9%252Fx.md) |"
+    t = swap(ac2, target, "| requirement_id | [FR-9/x](../requirements/FR-9%2Fx.md) |")
+    add("link-target-with-the-file-name-as-it-is", "data/acceptance_criteria/AC-002.md", t,
+        line_of(t, "| requirement_id | [FR-9/x](../requirements/FR-9%2Fx.md) |"), "link")
+
+    t = swap(fr2, "| rationale | (long) |", "| rationale | (fenced) |")
+    add("fenced-cell-with-a-block-that-is-no-fence", p2, t,
+        line_of(t, "<!-- tamheed:value column=rationale -->"), "form")
+
+    p3 = "data/requirements/FR-003.md"
+    t = swap(fr3, whole(fr3, "column", "statement") + "\n\n", "")
+    add("fenced-cell-with-no-block", p3, t, line_of(t, "| statement | (fenced) |"), "block")
+
+    t = swap(fr3, "\n````\n" + st_close, "\n````\nA line after the closing fence.\n" + st_close)
+    add("closing-fence-with-no-end-marker", p3, t, line_of(t, st_open), "end")
+
+    t = swap(fr1, "| priority | must |\n| verification_method | Test |",
+             "| verification_method | Test |\n| priority | must |")
+    add("columns-in-another-order", p1, t, line_of(t, "| verification_method | Test |"), "column")
+
+    notes, history = whole(fr1, "field", "review notes"), whole(fr1, "field", "history")
+    t = swap(swap(fr1, notes, "@@N@@"), history, notes)
+    t = swap(t, "@@N@@", history)
+    add("field-blocks-in-another-order", p1, t, line_of(t, "<!-- tamheed:value field=history -->"), "order")
+
+    t = swap(fr1, links1, links1 + "\n\n" + links1)
+    add("two-links-blocks", p1, t, line_of(t, built_open, 2), "built")
+
+    # ---- the operator's ruling of 13:44: a reference to a left-out row keeps its id, marked
+    # `disposition_reason_ref` can name any family (its target is `entity_index`), so the
+    # form itself is legal there, and each case has the one fault of its name.
+    any_family = "| disposition_reason_ref |  |"
+    for name, bad in (("left-out-reference-to-an-entity-of-the-folder", "FR-001 (left out)"),
+                      ("left-out-reference-with-a-name-that-file-name-does-not-write", "RPT-1/x (left out)")):
+        t = swap(ac1, any_family, f"| disposition_reason_ref | {bad} |")
+        add(name, pa, t, line_of(t, f"| disposition_reason_ref | {bad} |"), "link")
+
+    # `requirement_id` names a requirement only: the form is refused for the column alone.
+    t = swap(ac1, cell, "| requirement_id | RPT-001 (left out) |")
+    add("left-out-reference-in-a-column-with-one-family", pa, t,
+        line_of(t, "| requirement_id | RPT-001 (left out) |"), "link")
+
+    first_edge = [line for line in edges.split("\n") if line.startswith("| [AC-001]")][0]
+    t = swap(edges, first_edge, first_edge + "\n" + first_edge)
+    add("two-edges-with-one-key", "data/trace-edges.md", t, line_of(t, first_edge, 2), "key")
 
     t = swap(edges, "| [AC-001](acceptance_criteria/AC-001.md) |", "| AC-001 |")
     row_line = [i for i, line in enumerate(t.split("\n"), 1) if line.startswith("| AC-001 |")][0]

@@ -6,6 +6,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PE-001](progress_entries/PE-001.md) | handoff | [(long)](progress_entries/PE-001.md) |  | agent:golden |  | [PH-1](phases/PH-1.md) | [SL-001](slices/SL-001.md) | 2026-12-24T06:00:00Z |  |  |
 | [PE-002](progress_entries/PE-002.md) | correction | PE-001 named the wrong phase. | [FR-001](requirements/FR-001.md) | human:operator | [PE-001](progress_entries/PE-001.md) |  |  | 2026-12-24T06:05:00Z |  |  |
-| [PE-003](progress_entries/PE-003.md) | note | The standup report is recorded. |  | system:standup |  |  |  | 2026-12-24T06:10:00Z |  |  |
+| [PE-003](progress_entries/PE-003.md) | note | The standup report is recorded. | RPT-001 (left out) | system:standup |  |  |  | 2026-12-24T06:10:00Z |  |  |
 
 <!-- tamheed:end-built name=table -->

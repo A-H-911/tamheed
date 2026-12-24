@@ -49,6 +49,7 @@ SUITES = [
     "tests/test_check_lints.py",
     "tests/test_user_guide.py",
     "tests/test_ste_lint.py",
+    "tests/test_tamheed_md.py",
 ]
 
 # Lint 14 (plan 181, R26): the plain-English roster. A rostered file has zero hard findings at

@@ -50,6 +50,23 @@ In the target, write each `%` of a file name as `%25`. So the link to `FR-9%2Fx.
 When the id is not simple text (see below), the text of the link is the file name without
 `.md`.
 
+### A reference with no file
+
+The export leaves some records out. `reference/manifest.json` lists them under `left_out`.
+A reference to such a record is not a link, because no file exists. Its cell holds the id
+and the words `(left out)`:
+
+```
+| applies_to | RPT-001 (left out) |
+```
+
+That cell is not empty. It names one record that is not in this folder. So a waiver with
+that cell covers that one record, and not its whole rule. Write the id by the rule for file
+names, as in a file name.
+
+Only a reference that can name a record of any family takes this form. A reference to one
+family, such as the requirement of an acceptance criterion, is always a link.
+
 ## A record
 
 A record is one row of a table. Its parts come in this order:
@@ -77,7 +94,9 @@ viewer reads wrongly, and then the viewer still shows the tables and the links.
 | custom_attributes | (fields) |
 ```
 
-Write every column. Put one empty line between two parts of a file.
+Write every column of the table, in that order, and no other column. A reader refuses a
+record with a column that the schema does not have, and one that lacks a column. Put one
+empty line between two parts of a file.
 
 ## The cell of a value
 
@@ -89,6 +108,7 @@ Use the first row that matches.
 | The empty text | `""` |
 | A whole number in a number column | The digits: `0`, `7`, `-12`. |
 | A reference to another entity | A link to its file. |
+| A reference to a record that this export leaves out | The id and the words `(left out)`: `RPT-001 (left out)`. |
 | Custom fields | `(fields)`, and a field table after the record. |
 | Simple text | The text. |
 | Text that holds `<!-- tamheed:` or a control character, or that ends in an open code fence | `(fenced)`, and a fenced block. |

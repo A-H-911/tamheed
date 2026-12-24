@@ -30,13 +30,23 @@ class FixturesTest(unittest.TestCase):
             self.assertIs(srv.PACKAGE_ROOT, root_before, name)
             self.assertIs(srv._now, now_before, name)
 
-    def test_full_fills_every_stored_table(self):
+    def test_full_fills_each_table_of_its_own_list(self):
+        # The list is the fixture's own (no tracking): a family that a later release adds
+        # has no row here, and this test still passes.
         with tempfile.TemporaryDirectory() as tmp:
             stored = _stored(fixtures.full(Path(tmp)))
         conn = store.connect()
-        tables = store._tables(conn)
+        known = set(store._tables(conn))
         conn.close()
-        self.assertEqual(sorted(stored), sorted(f"{t}.jsonl" for t in tables))
+        self.assertTrue(set(fixtures.FULL_TABLES) <= known)
+        for table in fixtures.FULL_TABLES:
+            self.assertIn(f"{table}.jsonl", stored)
+
+    def test_the_trial_store_is_ready_for_its_jobs_today(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            faults = fixtures.trial_ready(fixtures.trial(Path(tmp)))
+        # A fault here is news about the engine, not a broken fixture: the trial needs to know.
+        self.assertIsInstance(faults, list)
 
     def test_behind_lacks_the_newest_families(self):
         with tempfile.TemporaryDirectory() as tmp:

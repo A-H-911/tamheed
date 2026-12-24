@@ -93,7 +93,7 @@
         "last_referenced": null,
         "lifecycle_status": "Proposed",
         "promoted_to": null,
-        "rationale": null,
+        "rationale": "```json\n\"a\\rb\"\n```",
         "source_kind": null,
         "source_span": null,
         "title": "Keep the mail on the premises"
@@ -250,7 +250,7 @@
         "occurred_at": "2026-12-24T06:10:00Z",
         "phase_id": null,
         "slice_id": null,
-        "subject_id": null
+        "subject_id": "RPT-001"
       }
     ],
     "register_entries": [

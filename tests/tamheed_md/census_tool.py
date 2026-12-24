@@ -21,7 +21,10 @@ The kinds of a place in the code, each found by the syntax tree:
     refusal     a call of `_err`; a dict with "ok": False; a `raise`; a call of a nested function
                 that returns such a dict; a `return` of text in a function that returns a reason
                 (its name ends in `_error`, or its return type is `str | None`); an `append` of
-                text in a function whose return type is `list[str]`
+                text in a function whose return type is `list[str]`; a `return` of a tuple
+                that holds text. NOT found: a reason returned through a variable, and a
+                value that Python fills with no SQL. A census names those inside the entry
+                of the site that reports them, and the factual review looks for them.
     sql_write   a text that starts with INSERT, UPDATE, DELETE or REPLACE
     file_write  a call that creates, changes or removes a file or a folder
     file_read   a call that reads a file or lists a folder
@@ -154,6 +157,9 @@ def sites_of(scope_node: ast.AST, rel: str, function: str) -> list[Site]:
             kind = "refusal"
         elif isinstance(node, ast.Return) and reason and _is_text(node.value):
             kind = "refusal"
+        elif (isinstance(node, ast.Return) and isinstance(node.value, ast.Tuple)
+              and any(_is_text(part) for part in node.value.elts)):
+            kind = "refusal"  # a function that gives (value, reason): the text is the reason
         elif isinstance(node, (ast.Constant, ast.JoinedStr)) and id(node) not in skip and _sql_start(node):
             kind = "sql_write"
         if kind:

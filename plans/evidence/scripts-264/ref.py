@@ -134,6 +134,7 @@ class World:
         self.families = [f["table"] for f in rules["families"]]
         self.type_of = {f["table"]: f["type"] for f in rules["families"]}
         self.table_of = {row["id"]: t for t in self.families for row in self.tables[t]}
+        self.left_out = {(item.table, item.key, item.column) for item in snapshot.left_out if item.column}
         self.refs: dict[str, dict[str, dict]] = {}
         for ref in rules["references"]:
             self.refs.setdefault(ref["table"], {})[ref["column"]] = ref
@@ -162,7 +163,8 @@ def cells(world: World, table: str, row: dict, prefix: str) -> tuple[list, list,
     for col in world.rules["columns"][table]:
         name, value = col["name"], row[col["name"]]
         if value is not None and name in world.refs.get(table, {}):
-            out.append((name, world.link(value, prefix), "inline"))
+            gone = (table, row.get("id"), name) in world.left_out
+            out.append((name, f"{md.file_name(value)} (left out)" if gone else world.link(value, prefix), "inline"))
         elif name == "custom_attributes" and md.fields_of(value) is not None:
             fields = md.fields_of(value)
             out.append((name, "(fields)", "fields"))

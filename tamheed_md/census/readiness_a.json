@@ -1,0 +1,3063 @@
+{
+  "entries": [
+    {
+      "id": "rule-decisions-approved",
+      "engine_source": "readiness:package:decisions-approved",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report"
+      ],
+      "scope": "package",
+      "severity": "blocking",
+      "population": "Every record in `data/decisions/`. The rule reads the column `lifecycle_status` only. A disposition or a promotion to an ADR changes nothing.",
+      "test": "A decision fails when its `lifecycle_status` is `Proposed`. It passes with `Approved`, `Rejected`, `Superseded`, `Deferred` or `Implemented`. The rule reports the id of each failed decision. One failed row makes the package not ready. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/decisions/` holds no record at all, and `data/omissions.md` has no record for `decision`. The rule then measured nothing. The rule is blocking, so the package is not ready. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/decisions/` holds no record, and `data/omissions.md` has a record for `decision`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `decisions-approved` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "failed statuses",
+          "value": [
+            "Proposed"
+          ]
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "decision",
+                  "id": "DEC-002",
+                  "title": "Keep the mail for one year",
+                  "lifecycle_status": "Proposed"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ready": false,
+            "rules": [
+              {
+                "rule": "decisions-approved",
+                "severity": "blocking",
+                "status": "fail",
+                "entities": [
+                  "DEC-002"
+                ]
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-adrs-approved",
+      "engine_source": "readiness:package:adrs-approved",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report"
+      ],
+      "scope": "package",
+      "severity": "blocking",
+      "population": "Every record in `data/adrs/`. The rule reads the column `lifecycle_status` only.",
+      "test": "An ADR fails when its `lifecycle_status` is `Draft` or `Proposed`. It passes with each other status, `Deferred` included. The rule reports the id of each failed ADR. One failed row makes the package not ready. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/adrs/` holds no record at all, and `data/omissions.md` has no record for `adr`. The rule then measured nothing. The rule is blocking, so the package is not ready. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/adrs/` holds no record, and `data/omissions.md` has a record for `adr`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `adrs-approved` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "failed statuses",
+          "value": [
+            "Draft",
+            "Proposed"
+          ]
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "adr",
+                  "id": "ADR-0001",
+                  "title": "Run the model on the premises",
+                  "lifecycle_status": "Draft"
+                },
+                {
+                  "type": "adr",
+                  "id": "ADR-0002",
+                  "title": "Store the mail in one table",
+                  "lifecycle_status": "Proposed"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ready": false,
+            "rules": [
+              {
+                "rule": "adrs-approved",
+                "severity": "blocking",
+                "status": "fail",
+                "entities": [
+                  "ADR-0001",
+                  "ADR-0002"
+                ]
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-acs-met",
+      "engine_source": "readiness:package:acs-met",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report",
+        "v_latest_verdicts"
+      ],
+      "scope": "package",
+      "severity": "blocking",
+      "population": "Every record in `data/acceptance_criteria/` with an empty `retired_in` cell. The `lifecycle_status` has no effect. A `Superseded` criterion with an empty `retired_in` cell still counts. A criterion with a value in `retired_in` does not count.",
+      "test": "A criterion passes only when its latest verdict is `Met`. The latest verdict of a criterion is the record in `data/audit_verdicts/` with the highest number in its id. Look only at the records whose `ac_id` is the criterion. The number is the digits directly after `AV-`. Compare numbers, so `AV-10` is later than `AV-9`. The date in `recorded_at` has no effect. No rule decides between two ids with one number, such as `AV-7` and `AV-07`. Never write such a pair. It fails when it has no verdict, or when the latest verdict is `Partial`, `Not-met` or `Pending`. An old `Met` does not help after a later verdict. The rule reports the id of each failed criterion. One failed row makes the package not ready. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "pass, with every criterion retired",
+          "condition": "The family has records, and each of them has a value in `retired_in`. The result is `pass` and not `indeterminate`."
+        },
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/acceptance_criteria/` holds no record at all, and `data/omissions.md` has no record for `acceptance-criterion`. The rule then measured nothing. The rule is blocking, so the package is not ready. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/acceptance_criteria/` holds no record, and `data/omissions.md` has a record for `acceptance-criterion`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `acs-met` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "passing verdict",
+          "value": "Met"
+        },
+        {
+          "name": "verdict order",
+          "value": "the number after `AV-`, the highest is the latest"
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "audit_record",
+            "args": {
+              "verdicts": [
+                {
+                  "ac_id": "AC-002",
+                  "verdict": "Not-met",
+                  "evidence": "The draft was empty for two emails."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "ac_id": "AC-002",
+              "verdict": "Met"
+            },
+            "count": 1
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ready": false,
+            "rules": [
+              {
+                "rule": "acs-met",
+                "severity": "blocking",
+                "status": "fail",
+                "entities": [
+                  "AC-002",
+                  "AC-003"
+                ]
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "ac_id": "AC-002"
+            },
+            "count": 2
+          },
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "ac_id": "AC-003"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "rule-defects-closed",
+      "engine_source": "readiness:package:defects-closed",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report"
+      ],
+      "scope": "package",
+      "severity": "blocking",
+      "population": "Every record in `data/defects/`. The rule reads `lifecycle_status` and `severity`. The cell `found_in` has no effect at package scope.",
+      "test": "A defect fails when its `lifecycle_status` is `Open` or `In-progress` and its `severity` is `critical` or `high`. It passes with `Fixed`, `Won't-fix` or `Duplicate`. The rule `defects-minor` reads the other severities. The rule reports the id of each failed defect. One failed row makes the package not ready. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/defects/` holds no record at all, and `data/omissions.md` has no record for `defect`. The rule then measured nothing. The rule is blocking, so the package is not ready. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/defects/` holds no record, and `data/omissions.md` has a record for `defect`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `defects-closed` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "open statuses",
+          "value": [
+            "Open",
+            "In-progress"
+          ]
+        },
+        {
+          "name": "blocking severities",
+          "value": [
+            "critical",
+            "high"
+          ]
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "defect",
+                  "id": "DEF-002",
+                  "title": "Two labels on one email",
+                  "severity": "high"
+                },
+                {
+                  "type": "defect",
+                  "id": "DEF-003",
+                  "title": "The intake stops at night",
+                  "severity": "critical",
+                  "lifecycle_status": "In-progress"
+                },
+                {
+                  "type": "waiver",
+                  "id": "WVR-001",
+                  "rule": "defects-closed",
+                  "applies_to": "DEF-002",
+                  "justification": "The second label is harmless.",
+                  "approver": "human:operator",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ready": false,
+            "rules": [
+              {
+                "rule": "defects-closed",
+                "severity": "blocking",
+                "status": "fail",
+                "entities": [
+                  "DEF-003"
+                ],
+                "waived": [
+                  {
+                    "entity": "DEF-002",
+                    "waiver": "WVR-001"
+                  }
+                ],
+                "population": {
+                  "table": "defects",
+                  "rows": 3,
+                  "scoped": false
+                }
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-defects-minor",
+      "engine_source": "readiness:package:defects-minor",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "Every record in `data/defects/`. The rule reads `lifecycle_status` and `severity`.",
+      "test": "A defect fails when its `lifecycle_status` is `Open` or `In-progress` and its `severity` is `medium` or `low`. It passes with `Fixed`, `Won't-fix` or `Duplicate`. The rule `defects-closed` reads the other severities. The rule reports the id of each failed defect. A failure never changes `ready`. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/defects/` holds no record at all, and `data/omissions.md` has no record for `defect`. The rule then measured nothing. The rule is advisory, so this does not change `ready`. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/defects/` holds no record, and `data/omissions.md` has a record for `defect`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `defects-minor` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "open statuses",
+          "value": [
+            "Open",
+            "In-progress"
+          ]
+        },
+        {
+          "name": "minor severities",
+          "value": [
+            "medium",
+            "low"
+          ]
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "defect",
+                  "id": "DEF-002",
+                  "title": "The label has a wrong colour",
+                  "severity": "low"
+                },
+                {
+                  "type": "defect",
+                  "id": "DEF-003",
+                  "title": "The list is slow",
+                  "severity": "medium",
+                  "lifecycle_status": "In-progress"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "rules": [
+              {
+                "rule": "defects-minor",
+                "severity": "advisory",
+                "status": "fail",
+                "entities": [
+                  "DEF-002",
+                  "DEF-003"
+                ]
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-risks-discharged",
+      "engine_source": "readiness:package:risks-discharged",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report",
+        "na_note",
+        "_discharge_candidates",
+        "standup_facts.RISK_UNDISCHARGED",
+        "v_latest_verdicts"
+      ],
+      "scope": "package",
+      "severity": "blocking",
+      "population": "Every record in `data/risks/` whose `risk_state` is `open` or `materialized`. A risk with `mitigated`, `retired` or `accepted` does not count. The `lifecycle_status` has no effect. A `Superseded` risk whose `risk_state` is still `open` counts.",
+      "test": "A risk fails when its `discharged_by` cell is empty. It passes when the cell holds a link to an entity of any family, or an id with the words `(left out)`. The rule does not look at the state or the verdict of that entity. An edge `discharges` in `data/trace-edges.md` is a plan. It does not discharge the risk. The rule reports the id of each failed risk. One failed row makes the package not ready. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate, with records in the family",
+          "condition": "The family has records, and no risk of any state has a value in `discharged_by`. The rule then cannot tell a good record from a bad one. Report `discriminating: false`. With no failed id, the result is `indeterminate` and not `pass`. With a failed id, the result stays `fail`. An `indeterminate` result of this blocking rule also makes the package not ready."
+        },
+        {
+          "status": "candidates, a remark beside the result",
+          "condition": "For each failed risk, find the edges `discharges` whose `to_id` is the risk. Name the source when it is a criterion with the latest verdict `Met`, or a test with the `verdict` `Pass`. The latest verdict is the one with the highest number after `AV-`. Such a source is a candidate for `discharged_by`. Write it there only on the word of the operator. A candidate does not change the result."
+        },
+        {
+          "status": "a reference that the export left out",
+          "condition": "The cell `discharged_by` can read `RPT-001 (left out)`. It names a standup report, and this folder holds no file for it. The cell is not empty. Read it as a value, the same as a link."
+        },
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/risks/` holds no record at all, and `data/omissions.md` has no record for `risk`. The rule then measured nothing. The rule is blocking, so the package is not ready. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/risks/` holds no record, and `data/omissions.md` has a record for `risk`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `risks-discharged` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "live risk states",
+          "value": [
+            "open",
+            "materialized"
+          ]
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "title": "Personal data leaks",
+                  "risk_state": "open"
+                },
+                {
+                  "type": "risk",
+                  "id": "RISK-002",
+                  "title": "The server is full",
+                  "risk_state": "mitigated"
+                },
+                {
+                  "type": "trace-edge",
+                  "from_id": "AC-001",
+                  "to_id": "RISK-001",
+                  "relation": "discharges"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ready": false,
+            "rules": [
+              {
+                "rule": "risks-discharged",
+                "severity": "blocking",
+                "status": "fail",
+                "entities": [
+                  "RISK-001"
+                ],
+                "discriminating": false
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-deferred-work-reviewed",
+      "engine_source": "readiness:package:deferred-work-reviewed",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "Every record in `data/deferred_work/`. The rule reads the column `lifecycle_status` only.",
+      "test": "A row fails when its `lifecycle_status` is `Open` or `Scheduled`. It passes with `Activated`, `Done` or `Won't-do`. The rule cannot judge the text in `activation_trigger`. A person reads it for each listed row. The rule reports the id of each failed row. A failure never changes `ready`. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/deferred_work/` holds no record at all, and `data/omissions.md` has no record for `deferred-work`. The rule then measured nothing. The rule is advisory, so this does not change `ready`. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/deferred_work/` holds no record, and `data/omissions.md` has a record for `deferred-work`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `deferred-work-reviewed` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "statuses to judge",
+          "value": [
+            "Open",
+            "Scheduled"
+          ]
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "deferred-work",
+                  "id": "DW-001",
+                  "title": "Triage attachments",
+                  "severity": "low"
+                },
+                {
+                  "type": "deferred-work",
+                  "id": "DW-002",
+                  "title": "Triage calendar mail",
+                  "severity": "low",
+                  "lifecycle_status": "Scheduled"
+                },
+                {
+                  "type": "deferred-work",
+                  "id": "DW-003",
+                  "title": "Triage voice mail",
+                  "severity": "low",
+                  "lifecycle_status": "Done"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "rules": [
+              {
+                "rule": "deferred-work-reviewed",
+                "severity": "advisory",
+                "status": "fail",
+                "entities": [
+                  "DW-001",
+                  "DW-002"
+                ]
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-deferred-work-carried",
+      "engine_source": "readiness:package:deferred-work-carried",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "Every record in `data/deferred_work/` whose `lifecycle_status` is `Activated`. A row with another status does not count.",
+      "test": "A row passes when one open work item or more carries it. A work item carries it when `data/trace-edges.md` has a row with the relation `carries`. In that row, `from_id` is a record of `data/wbs_items/` and `to_id` is the deferred row. The work item is open unless its `lifecycle_status` is `Implemented`, `Superseded`, `Obsolete` or `Rejected`. So `Review` and `Deferred` are open. The row fails when it has no such edge, or when every carrier is closed. The rule reports the id of each failed row. A failure never changes `ready`. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/deferred_work/` holds no record at all, and `data/omissions.md` has no record for `deferred-work`. The rule then measured nothing. The rule is advisory, so this does not change `ready`. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/deferred_work/` holds no record, and `data/omissions.md` has a record for `deferred-work`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `deferred-work-carried` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "closed statuses of a work item",
+          "value": [
+            "Implemented",
+            "Superseded",
+            "Obsolete",
+            "Rejected"
+          ]
+        },
+        {
+          "name": "relation",
+          "value": "carries"
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "deferred-work",
+                  "id": "DW-001",
+                  "title": "Triage attachments",
+                  "severity": "low",
+                  "lifecycle_status": "Activated"
+                },
+                {
+                  "type": "deferred-work",
+                  "id": "DW-002",
+                  "title": "Triage calendar mail",
+                  "severity": "low",
+                  "lifecycle_status": "Activated"
+                },
+                {
+                  "type": "trace-edge",
+                  "from_id": "WBS-001",
+                  "to_id": "DW-001",
+                  "relation": "carries"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "wbs_items",
+            "where": {
+              "id": "WBS-001"
+            },
+            "has": {
+              "lifecycle_status": "Implemented"
+            }
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "rules": [
+              {
+                "rule": "deferred-work-carried",
+                "severity": "advisory",
+                "status": "fail",
+                "entities": [
+                  "DW-001",
+                  "DW-002"
+                ]
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-open-questions-resolved",
+      "engine_source": "readiness:package:open-questions-resolved",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report",
+        "standup_facts.OQ_UNRESOLVED"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "Every record in `data/open_questions/`, except one whose `lifecycle_status` is `Deferred`, `Rejected`, `Superseded` or `Obsolete`. An `Approved` or `Implemented` question still counts.",
+      "test": "A question passes when `resolved_by` holds a link or an id with the words `(left out)`. It also passes when `resolution` holds text. It fails when `resolved_by` is empty and `resolution` is empty, is the empty text or holds spaces only. The engine removes spaces and no other character. A text of tabs or newlines counts as a resolution. The rule reports the id of each failed question. A failure never changes `ready`. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate, with records in the family",
+          "condition": "The family has records. No question of any status has a `resolved_by` or a `resolution` that is more than spaces. The rule then cannot tell a good record from a bad one. Report `discriminating: false`. With no failed id, the result is `indeterminate` and not `pass`. With a failed id, the result stays `fail`."
+        },
+        {
+          "status": "a reference that the export left out",
+          "condition": "The cell `resolved_by` can read `RPT-001 (left out)`. It names a standup report, and this folder holds no file for it. The cell is not empty. Read it as a value, the same as a link."
+        },
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/open_questions/` holds no record at all, and `data/omissions.md` has no record for `open-question`. The rule then measured nothing. The rule is advisory, so this does not change `ready`. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/open_questions/` holds no record, and `data/omissions.md` has a record for `open-question`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `open-questions-resolved` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "statuses that do not count",
+          "value": [
+            "Deferred",
+            "Rejected",
+            "Superseded",
+            "Obsolete"
+          ]
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "open-question",
+                  "id": "OQ-001",
+                  "title": "Which languages does the inbox hold?"
+                },
+                {
+                  "type": "open-question",
+                  "id": "OQ-002",
+                  "title": "Who reads the drafts?",
+                  "resolution": "  "
+                },
+                {
+                  "type": "open-question",
+                  "id": "OQ-003",
+                  "title": "Who owns the inbox?",
+                  "resolution": "The support lead."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "rules": [
+              {
+                "rule": "open-questions-resolved",
+                "severity": "advisory",
+                "status": "fail",
+                "entities": [
+                  "OQ-001",
+                  "OQ-002"
+                ]
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-execution-plans-approved",
+      "engine_source": "readiness:package:execution-plans-approved",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "Every record in `data/execution_plans/`. The rule reads the column `lifecycle_status` only.",
+      "test": "A plan passes with `Approved`, `Implemented`, `Superseded` or `Obsolete`. It fails with `Draft`, `Proposed`, `Rejected` or `Deferred`. So a rejected plan stays on the list until it is `Obsolete` or `Superseded`. The rule reports the id of each failed plan. A failure never changes `ready`. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/execution_plans/` holds no record at all, and `data/omissions.md` has no record for `execution-plan`. The rule then measured nothing. The rule is advisory, so this does not change `ready`. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/execution_plans/` holds no record, and `data/omissions.md` has a record for `execution-plan`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `execution-plans-approved` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "passing statuses",
+          "value": [
+            "Approved",
+            "Implemented",
+            "Superseded",
+            "Obsolete"
+          ]
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "execution-plan",
+                  "id": "EP-001",
+                  "slice_id": "SL-001",
+                  "plan": "1. Read the inbox."
+                },
+                {
+                  "type": "execution-plan",
+                  "id": "EP-002",
+                  "slice_id": "SL-002",
+                  "plan": "1. Draft the reply.",
+                  "lifecycle_status": "Rejected"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "rules": [
+              {
+                "rule": "execution-plans-approved",
+                "severity": "advisory",
+                "status": "fail",
+                "entities": [
+                  "EP-001",
+                  "EP-002"
+                ]
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-requirements-wired",
+      "engine_source": "readiness:package:requirements-wired",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report",
+        "_requirement_legs",
+        "v_req_links"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "Every record in `data/requirements/` with an empty `retired_in` cell. The value of `mvp` has no effect. The `lifecycle_status` takes no requirement out, so a `Rejected` or `Superseded` one still counts.",
+      "test": "A requirement has three possible legs: `decision`, `work` and `test`. Read every row of `data/trace-edges.md` that has the requirement at one end, in either direction and with any relation. The folder of the link at the other end decides the leg. An edge to a decision or an ADR gives the leg `decision`. An edge to a work item or a slice gives `work`. An edge to a test gives `test`. An edge to a phase, a criterion, a scope change or a lesson is not a leg. A reference column, for example `requirement_id` of a criterion, is not a leg. The status of the entity at the other end has no effect. A requirement fails when it has no leg at all. A requirement with the status `Implemented` fails when it lacks one leg or more. The rule reports the id of each failed requirement. Under `missing` it gives the legs that each id lacks. A failure never changes `ready`. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "the same list in the gate report",
+          "condition": "The gate report repeats this list under `requirements_unwired`, with the same legs and the same waivers. It is advisory there too. It never fails a gate."
+        },
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/requirements/` holds no record at all, and `data/omissions.md` has no record for `requirement`. The rule then measured nothing. The rule is advisory, so this does not change `ready`. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/requirements/` holds no record, and `data/omissions.md` has a record for `requirement`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `requirements-wired` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "leg `decision`",
+          "value": [
+            "decisions",
+            "adrs"
+          ]
+        },
+        {
+          "name": "leg `work`",
+          "value": [
+            "wbs_items",
+            "slices"
+          ]
+        },
+        {
+          "name": "leg `test`",
+          "value": [
+            "tests"
+          ]
+        },
+        {
+          "name": "status that needs the three legs",
+          "value": "Implemented"
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "requirement",
+                  "id": "FR-003",
+                  "kind": "functional",
+                  "title": "Requirement FR-003",
+                  "source_kind": "brief",
+                  "source_span": "brief L1"
+                },
+                {
+                  "type": "requirement",
+                  "id": "FR-004",
+                  "kind": "functional",
+                  "title": "Requirement FR-004",
+                  "source_kind": "brief",
+                  "source_span": "brief L1",
+                  "lifecycle_status": "Approved"
+                },
+                {
+                  "type": "trace-edge",
+                  "from_id": "FR-004",
+                  "to_id": "DEC-001",
+                  "relation": "derives_from"
+                },
+                {
+                  "type": "acceptance-criterion",
+                  "id": "AC-004",
+                  "title": "A forwarded email keeps its label",
+                  "requirement_id": "FR-004",
+                  "slice_id": "SL-002",
+                  "lifecycle_status": "Approved"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "audit_record",
+            "args": {
+              "verdicts": [
+                {
+                  "ac_id": "AC-004",
+                  "verdict": "Met",
+                  "evidence": "It ran on ten emails."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-004"
+            },
+            "has": {
+              "lifecycle_status": "Implemented"
+            }
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "rules": [
+              {
+                "rule": "requirements-wired",
+                "severity": "advisory",
+                "status": "fail",
+                "entities": [
+                  "FR-003",
+                  "FR-004"
+                ],
+                "missing": {
+                  "FR-003": [
+                    "decision",
+                    "work",
+                    "test"
+                  ],
+                  "FR-004": [
+                    "work",
+                    "test"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-decisions-look-architectural",
+      "engine_source": "readiness:package:decisions-look-architectural",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "Every record in `data/decisions/` with an empty `promoted_to` cell and the `lifecycle_status` `Approved` or `Implemented`. A decision that names an ADR in `promoted_to` does not count.",
+      "test": "Read the rows of `data/trace-edges.md` that have the decision at one end. A decision fails in two cases. First, a row has the decision in `to_id` and the relation `implements` or `satisfies`. The family of its source has no effect. Second, a row of any relation joins it, in either direction, to an invariant or a constraint. The status of that invariant or constraint has no effect. It passes in each other case. The rule reports the id of each failed decision. A person then decides if the decision needs an ADR. A choice that is hard to reverse and has a wide effect needs one. A failure never changes `ready`. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/decisions/` holds no record at all, and `data/omissions.md` has no record for `decision`. The rule then measured nothing. The rule is advisory, so this does not change `ready`. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/decisions/` holds no record, and `data/omissions.md` has a record for `decision`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `decisions-look-architectural` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "statuses that count",
+          "value": [
+            "Approved",
+            "Implemented"
+          ]
+        },
+        {
+          "name": "relations into the decision",
+          "value": [
+            "implements",
+            "satisfies"
+          ]
+        },
+        {
+          "name": "families at the other end",
+          "value": [
+            "invariants",
+            "constraints"
+          ]
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "constraint",
+                  "id": "CON-001",
+                  "title": "The mail stays on the premises"
+                },
+                {
+                  "type": "decision",
+                  "id": "DEC-002",
+                  "title": "Use one local model",
+                  "lifecycle_status": "Approved"
+                },
+                {
+                  "type": "trace-edge",
+                  "from_id": "SL-001",
+                  "to_id": "DEC-001",
+                  "relation": "implements"
+                },
+                {
+                  "type": "trace-edge",
+                  "from_id": "CON-001",
+                  "to_id": "DEC-002",
+                  "relation": "derives_from"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "rules": [
+              {
+                "rule": "decisions-look-architectural",
+                "severity": "advisory",
+                "status": "fail",
+                "entities": [
+                  "DEC-001",
+                  "DEC-002"
+                ]
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-scope-changes-merged",
+      "engine_source": "readiness:package:scope-changes-merged",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "Every record in `data/scope_changes/`. The rule reads the column `lifecycle_status` only.",
+      "test": "A scope change fails when its `lifecycle_status` is `Approved`. It passes with `Proposed` or `Merged`. The rule does not compare the plan with the edges of the scope change. A person sets `Merged` after each target row has its change. The rule reports the id of each failed scope change. A failure never changes `ready`. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/scope_changes/` holds no record at all, and `data/omissions.md` has no record for `scope-change`. The rule then measured nothing. The rule is advisory, so this does not change `ready`. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/scope_changes/` holds no record, and `data/omissions.md` has a record for `scope-change`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `scope-changes-merged` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "failed statuses",
+          "value": [
+            "Approved"
+          ]
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "scope-change",
+                  "id": "SC-001",
+                  "decision_ref": "DEC-001",
+                  "iteration": 1,
+                  "description": "The reply draft moves to the second phase.",
+                  "lifecycle_status": "Approved"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "rules": [
+              {
+                "rule": "scope-changes-merged",
+                "severity": "advisory",
+                "status": "fail",
+                "entities": [
+                  "SC-001"
+                ]
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-open-questions-overdue",
+      "engine_source": "readiness:package:open-questions-overdue",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report",
+        "na_note",
+        "_now"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "Every record in `data/open_questions/` with an empty `resolved_by` cell, an empty `resolution` cell and a value in `due_by`. An empty cell means no value. The cell `\"\"` holds the empty text, and here that counts as a value. So a question with the empty text in `resolution` does not count. The `lifecycle_status` has no effect. A `Deferred` or `Superseded` question still counts.",
+      "test": "A question fails when its `due_by` sorts before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A question that is due today passes. A `due_by` that is not a date gives a result with no meaning, so write a date as `YYYY-MM-DD`. The rule reports the id of each failed question. A failure never changes `ready`. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate, with records in the family",
+          "condition": "The family has records, and no question of any status has a value in `due_by`. The rule then cannot tell a good record from a bad one. Report `discriminating: false`. With no failed id, the result is `indeterminate` and not `pass`. With a failed id, the result stays `fail`."
+        },
+        {
+          "status": "a reference that the export left out",
+          "condition": "The cell `resolved_by` can read `RPT-001 (left out)`. It names a standup report, and this folder holds no file for it. The cell is not empty. Read it as a value, the same as a link."
+        },
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/open_questions/` holds no record at all, and `data/omissions.md` has no record for `open-question`. The rule then measured nothing. The rule is advisory, so this does not change `ready`. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/open_questions/` holds no record, and `data/omissions.md` has a record for `open-question`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `open-questions-overdue` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "open-question",
+                  "id": "OQ-001",
+                  "title": "Which languages does the inbox hold?",
+                  "due_by": "2026-12-23"
+                },
+                {
+                  "type": "open-question",
+                  "id": "OQ-002",
+                  "title": "Who reads the drafts?",
+                  "due_by": "2026-12-24"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "rules": [
+              {
+                "rule": "open-questions-overdue",
+                "severity": "advisory",
+                "status": "fail",
+                "entities": [
+                  "OQ-001"
+                ]
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-risk-liveness",
+      "engine_source": "readiness:package:risk-liveness",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report",
+        "na_note"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "Every record in `data/risks/` whose `risk_state` is `open` or `materialized`, and whose `probability` or `impact` is `high`. The `lifecycle_status` has no effect. A risk with `mitigated`, `retired` or `accepted` does not count.",
+      "test": "A risk fails when its `owner` cell is empty or its `response_strategy` cell is empty. It passes when each of the two has a value. An empty cell means no value. The cell `\"\"` holds the empty text, and here that counts as a value. The rule reports the id of each failed risk. A failure never changes `ready`. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate, with records in the family",
+          "condition": "One risk or more is `open` or `materialized`, and none of those has a `probability` or an `impact`. The rule then cannot tell a good record from a bad one. Report `discriminating: false`. With no failed id, the result is `indeterminate` and not `pass`. With a failed id, the result stays `fail`."
+        },
+        {
+          "status": "indeterminate, with no owner in the family",
+          "condition": "The family has records, and no risk of any state has a value in `owner`. Report `discriminating: false`. With no failed id, the result is `indeterminate`. With a failed id, the result stays `fail`."
+        },
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/risks/` holds no record at all, and `data/omissions.md` has no record for `risk`. The rule then measured nothing. The rule is advisory, so this does not change `ready`. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/risks/` holds no record, and `data/omissions.md` has a record for `risk`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `risk-liveness` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "live risk states",
+          "value": [
+            "open",
+            "materialized"
+          ]
+        },
+        {
+          "name": "level that counts",
+          "value": "high"
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "title": "Personal data leaks",
+                  "impact": "high",
+                  "owner": "the security lead"
+                },
+                {
+                  "type": "risk",
+                  "id": "RISK-002",
+                  "title": "The server is full",
+                  "probability": "high",
+                  "impact": "low"
+                },
+                {
+                  "type": "risk",
+                  "id": "RISK-003",
+                  "title": "The model is slow",
+                  "probability": "low",
+                  "impact": "low"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "rules": [
+              {
+                "rule": "risk-liveness",
+                "severity": "advisory",
+                "status": "fail",
+                "entities": [
+                  "RISK-001",
+                  "RISK-002"
+                ]
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-assumptions-current",
+      "engine_source": "readiness:package:assumptions-current",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report",
+        "na_note",
+        "_now"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "Every record in `data/assumptions/` with a value in `validation_date`, except one whose `lifecycle_status` is `Rejected`, `Superseded` or `Obsolete`. An `Implemented` or `Deferred` assumption counts.",
+      "test": "An assumption fails when its `validation_date` sorts before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. An assumption whose date is today passes. Write the date as `YYYY-MM-DD`, because the rule cannot read another form. The rule reports the id of each failed assumption. A failure never changes `ready`. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate, with records in the family",
+          "condition": "The family has records, and no assumption of any status has a value in `validation_date`. The rule then cannot tell a good record from a bad one. Report `discriminating: false`. With no failed id, the result is `indeterminate` and not `pass`. With a failed id, the result stays `fail`."
+        },
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/assumptions/` holds no record at all, and `data/omissions.md` has no record for `assumption`. The rule then measured nothing. The rule is advisory, so this does not change `ready`. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/assumptions/` holds no record, and `data/omissions.md` has a record for `assumption`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `assumptions-current` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "statuses that do not count",
+          "value": [
+            "Rejected",
+            "Superseded",
+            "Obsolete"
+          ]
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "assumption",
+                  "id": "ASM-001",
+                  "title": "Fewer than 1000 emails each day",
+                  "validation_date": "2026-12-23"
+                },
+                {
+                  "type": "assumption",
+                  "id": "ASM-002",
+                  "title": "The inbox is in one language",
+                  "validation_date": "2026-12-24"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "rules": [
+              {
+                "rule": "assumptions-current",
+                "severity": "advisory",
+                "status": "fail",
+                "entities": [
+                  "ASM-001"
+                ]
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "rule-hypotheses-measurable",
+      "engine_source": "readiness:package:hypotheses-measurable",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "Every record in `data/hypotheses/`, except one whose `lifecycle_status` is `Draft`, `Rejected`, `Superseded` or `Obsolete`. So a `Proposed`, `Approved`, `Deferred` or `Implemented` hypothesis counts.",
+      "test": "A hypothesis fails when its `metric` cell is empty or its `threshold` cell is empty. It passes when each of the two has a value. An empty cell means no value. The cell `\"\"` holds the empty text, and here that counts as a value. The rule does not judge the text of the two cells. The rule reports the id of each failed hypothesis. A failure never changes `ready`. Beside the result, give the number of all records in the family.",
+      "special_statuses": [
+        {
+          "status": "indeterminate",
+          "condition": "The folder `data/hypotheses/` holds no record at all, and `data/omissions.md` has no record for `hypothesis`. The rule then measured nothing. The rule is advisory, so this does not change `ready`. A record counts here with any status, so a family of closed records is not empty."
+        },
+        {
+          "status": "pass, with the omission",
+          "condition": "The folder `data/hypotheses/` holds no record, and `data/omissions.md` has a record for `hypothesis`. The result is `pass`. Report the family and its `reason` under `omitted`."
+        },
+        {
+          "status": "waived",
+          "condition": "A record in `data/waivers/` counts for this rule when its `rule` is exactly `hypotheses-measurable` and it has not expired. With an id in `applies_to`, it takes that id out of the failed list. With an empty `applies_to`, it takes every id out of the failed list. Report each such id with the id of its waiver under `waived`. The result is `waived` when no failed id remains. A waived rule does not block. The result stays `fail` while one failed id remains. A waiver changes nothing when the rule has no failed id."
+        },
+        {
+          "status": "an expired waiver",
+          "condition": "A waiver has expired when `expires` holds a value whose first 10 characters sort before today's date. Compare the two as text. Today's date is the date in UTC as `YYYY-MM-DD`, and you supply it. A waiver still counts on the day that it names. An empty `expires` cell means that it never expires. The cell `\"\"` means that it has expired. An expired waiver changes no result. Report it apart from the rules."
+        },
+        {
+          "status": "a waiver with a reference that the export left out",
+          "condition": "The cell `applies_to` can read `RPT-001 (left out)`. The words `(left out)` mean that this folder holds no file for the id. The cell is not empty, so the waiver is for that one id and never for the whole rule. That waiver names one standup report. It covers no id of this rule."
+        },
+        {
+          "status": "two waivers for one id",
+          "condition": "Name the waiver that has the id in `applies_to` before a waiver of the whole rule. Of two waivers with the same `applies_to`, name the last one in the text order of the waiver ids. Of two waivers of the whole rule, name the first one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "statuses that do not count",
+          "value": [
+            "Draft",
+            "Rejected",
+            "Superseded",
+            "Obsolete"
+          ]
+        },
+        {
+          "name": "today",
+          "value": "the date in UTC as `YYYY-MM-DD`, which you supply"
+        },
+        {
+          "name": "characters of `expires` that the comparison reads",
+          "value": 10
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "hypothesis",
+                  "id": "HYP-001",
+                  "title": "A small model labels mail well enough",
+                  "metric": "share of right labels",
+                  "lifecycle_status": "Proposed"
+                },
+                {
+                  "type": "hypothesis",
+                  "id": "HYP-002",
+                  "title": "People accept the drafts"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "rules": [
+              {
+                "rule": "hypotheses-measurable",
+                "severity": "advisory",
+                "status": "fail",
+                "entities": [
+                  "HYP-001"
+                ]
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "gate-g-ids",
+      "engine_source": "gate:G-IDS",
+      "page": "guide/gates.md",
+      "helpers": [
+        "gate_run",
+        "ENTITY_TABLES",
+        "entity_index"
+      ],
+      "scope": "package",
+      "severity": "blocking",
+      "population": "Every reference that the folder holds, and every id. The references are the columns under `references` in `reference/rules.json` and the two ends of each row of `data/trace-edges.md`. The `entity_type` of each record in `data/omissions.md` is one too. A record counts with any status. A retired one counts too. An empty reference cell is not a reference. A cell such as `RPT-001 (left out)` is a reference to a record that this folder leaves out.",
+      "test": "Do these checks, because nothing in the folder does them for you:\n\n1. Each reference cell links to a file that exists, or it holds an id with the words `(left out)`. Never look for the file of such an id. Look for the id as a `key` under `left_out` in `reference/manifest.json`, with the table `standup_reports`.\n2. For a cell with a link, read `target` in `reference/rules.json`. When it is a table, the file is in the folder of that table. When it is `entity_index`, any family is right.\n3. Each end of each edge links to a file that exists.\n4. Each `entity_type` in `data/omissions.md` has a record in `data/registry.md`.\n5. Each family with a record has a record of its own in `data/registry.md`.\n6. No id occurs two times, in one family or in two families.\n7. The `id` cell of each record agrees with its file name.\n\nThe gate of the engine does checks 1 to 5 with a foreign key check. It also compares an index of all ids with each table, in both directions. The engine refuses a repeated id at the write, so check 6 replaces that refusal. Check 7 is for this folder only. For a broken reference it reports the table, a row number and the target table. It does not report the id, so report the id yourself. For the index it reports the id and the table. One failure fails the gate. The gate report is ready only when each of the 8 gates passes.",
+      "special_statuses": [
+        {
+          "status": "the index of ids",
+          "condition": "The folder holds no `entity_index`. Make the same list from the `id` cell of each record, with its family."
+        },
+        {
+          "status": "a reference that the export left out",
+          "condition": "The export leaves out each standup report and its edges. A reference to one stays as its id with the words `(left out)`. `left_out` in `reference/manifest.json` names each of the three. They are not failures."
+        },
+        {
+          "status": "the example shows a pass",
+          "condition": "The tool `entity_upsert` refuses a broken reference, so no write makes a failure to show. A broken reference in a stored row reads `defects row 1 -> entity_index` in the report. A row that the index lacks reads `TEST-002 in tests but not in entity_index`."
+        },
+        {
+          "status": "waived",
+          "condition": "Never. A gate has two results, `pass` and `fail`, and a waiver changes neither."
+        }
+      ],
+      "constants": [],
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "trace-edge",
+                  "from_id": "FR-001",
+                  "to_id": "FR-002",
+                  "relation": "relates_to"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "gate_run",
+            "args": {}
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ready": true,
+            "gates": {
+              "G-IDS": {
+                "status": "pass",
+                "failures": []
+              }
+            }
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "gate-g-dec-status",
+      "engine_source": "gate:G-DEC-STATUS",
+      "page": "guide/gates.md",
+      "helpers": [
+        "gate_run"
+      ],
+      "scope": "package",
+      "severity": "blocking",
+      "population": "Every record in `data/decisions/`. The gate reads the column `lifecycle_status` only.",
+      "test": "A decision passes when its `lifecycle_status` is exactly one of the six allowed values. It fails with each other value. `Draft`, `Obsolete` and `Review` fail, although other families allow them. The match is exact, with the same capital letters. The engine does not list an empty status here, because the schema admits none. Count an empty cell as a failure in your own check. The gate reports the id and the wrong value of each failed decision. One failure fails the gate. The gate report is ready only when each of the 8 gates passes.",
+      "special_statuses": [
+        {
+          "status": "pass, with no decision",
+          "condition": "With no record in the family, the gate passes and gives no warning. The gate `G-SET` finds the empty family."
+        },
+        {
+          "status": "the example shows a pass",
+          "condition": "The schema refuses a wrong status at the write, so no write makes a failure to show. A decision with the status `Draft` reads `DEC-050: 'Draft'` in the report."
+        },
+        {
+          "status": "waived",
+          "condition": "Never. A gate has two results, `pass` and `fail`, and a waiver changes neither."
+        }
+      ],
+      "constants": [
+        {
+          "name": "allowed statuses",
+          "value": [
+            "Proposed",
+            "Approved",
+            "Rejected",
+            "Superseded",
+            "Deferred",
+            "Implemented"
+          ]
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "decision",
+                  "id": "DEC-002",
+                  "title": "Keep the mail for one year",
+                  "lifecycle_status": "Deferred"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "gate_run",
+            "args": {}
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "gates": {
+              "G-DEC-STATUS": {
+                "status": "pass",
+                "failures": []
+              }
+            }
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "gate-g-req-src",
+      "engine_source": "gate:G-REQ-SRC",
+      "page": "guide/gates.md",
+      "helpers": [
+        "gate_run"
+      ],
+      "scope": "package",
+      "severity": "blocking",
+      "population": "Every record in `data/requirements/`. A record counts with any status and with any value in `retired_in`.",
+      "test": "A requirement passes when `source_kind` has a value and `source_span` has a character that is not a space. It fails when one of the two cells is empty, or when `source_span` is the empty text or holds spaces only. The engine removes spaces and no other character, so it passes a span of tabs or newlines. Treat such a span as a failure in your own check. The gate reports the id of each failed requirement. One failure fails the gate. The gate report is ready only when each of the 8 gates passes.",
+      "special_statuses": [
+        {
+          "status": "pass, with no requirement",
+          "condition": "With no record in the family, the gate passes and gives no warning. The gate `G-SET` finds the empty family."
+        },
+        {
+          "status": "waived",
+          "condition": "Never. A gate has two results, `pass` and `fail`, and a waiver changes neither."
+        }
+      ],
+      "constants": [
+        {
+          "name": "allowed values of `source_kind`, by the schema",
+          "value": [
+            "brief",
+            "clarification",
+            "code",
+            "inferred"
+          ]
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "requirement",
+                  "id": "FR-003",
+                  "kind": "functional",
+                  "title": "Requirement FR-003",
+                  "source_kind": "brief",
+                  "source_span": "   "
+                }
+              ]
+            }
+          },
+          {
+            "tool": "gate_run",
+            "args": {}
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ready": false,
+            "gates": {
+              "G-REQ-SRC": {
+                "status": "fail",
+                "failures": [
+                  "FR-003"
+                ]
+              }
+            }
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "gate-g-trace",
+      "engine_source": "gate:G-TRACE",
+      "page": "guide/gates.md",
+      "helpers": [
+        "gate_run",
+        "g_trace_failures",
+        "v_req_links"
+      ],
+      "scope": "package",
+      "severity": "blocking",
+      "population": "Every record in `data/requirements/` with `mvp` equal to `1` and an empty `retired_in` cell. The `lifecycle_status` has no effect. A requirement with `mvp` equal to `0` does not count.",
+      "test": "A requirement passes when it has the three legs `decision`, `work` and `test`. Read every row of `data/trace-edges.md` that has the requirement at one end, in either direction and with any relation. The folder of the link at the other end decides the leg. An edge to a decision or an ADR gives the leg `decision`. An edge to a work item or a slice gives `work`. An edge to a test gives `test`. An edge to a phase, a criterion, a scope change or a lesson is not a leg. A reference column, for example `requirement_id` of a criterion, is not a leg. The status of the entity at the other end has no effect. A requirement fails when it lacks one leg or more. The gate reports the id of each failed requirement and not the legs. One failure fails the gate. The gate report is ready only when each of the 8 gates passes.",
+      "special_statuses": [
+        {
+          "status": "pass, with a warning",
+          "condition": "No requirement at all has `mvp` equal to `1`. The gate then looked at nothing, and the report holds a `warning`. Mark the MVP set, unless the package has no scope yet."
+        },
+        {
+          "status": "pass, with every MVP requirement retired",
+          "condition": "A requirement has `mvp` equal to `1`, and each such requirement has a value in `retired_in`. The gate passes with no warning, although it looked at nothing."
+        },
+        {
+          "status": "waived",
+          "condition": "Never. A gate has two results, `pass` and `fail`, and a waiver changes neither."
+        }
+      ],
+      "constants": [
+        {
+          "name": "leg `decision`",
+          "value": [
+            "decisions",
+            "adrs"
+          ]
+        },
+        {
+          "name": "leg `work`",
+          "value": [
+            "wbs_items",
+            "slices"
+          ]
+        },
+        {
+          "name": "leg `test`",
+          "value": [
+            "tests"
+          ]
+        },
+        {
+          "name": "mvp",
+          "value": 1
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "requirement",
+                  "id": "FR-003",
+                  "kind": "functional",
+                  "title": "Requirement FR-003",
+                  "source_kind": "brief",
+                  "source_span": "brief L1",
+                  "mvp": 1
+                },
+                {
+                  "type": "trace-edge",
+                  "from_id": "FR-003",
+                  "to_id": "DEC-001",
+                  "relation": "derives_from"
+                },
+                {
+                  "type": "trace-edge",
+                  "from_id": "TEST-001",
+                  "to_id": "FR-003",
+                  "relation": "tests"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "gate_run",
+            "args": {}
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ready": false,
+            "gates": {
+              "G-TRACE": {
+                "status": "fail",
+                "failures": [
+                  "FR-003"
+                ]
+              }
+            }
+          }
+        },
+        "after": [
+          {
+            "table": "g_trace_failures",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "gate-g-set",
+      "engine_source": "gate:G-SET",
+      "page": "guide/gates.md",
+      "helpers": [
+        "gate_run",
+        "g_set_failures"
+      ],
+      "scope": "package",
+      "severity": "blocking",
+      "population": "Every record in `data/registry.md` whose `generation_class` is `Always`. The registry of this folder decides. A family that the registry does not hold is not checked. A family with another class does not count.",
+      "test": "A family passes in two cases: it has one record or more, or `data/omissions.md` has a record with its `type_id` in `entity_type`. A record counts with any status, and a retired one counts too. The family fails when it has no record and no omission. To find the folder of a family, read `table` for its `type` under `families` in `reference/rules.json`. The gate reports the `type_id` of each failed family. One failure fails the gate. The gate report is ready only when each of the 8 gates passes.",
+      "special_statuses": [
+        {
+          "status": "pass, by an omission",
+          "condition": "The family has no record, and `data/omissions.md` gives a `reason` for it. The schema refuses an empty `reason`."
+        },
+        {
+          "status": "waived",
+          "condition": "Never. A gate has two results, `pass` and `fail`, and a waiver changes neither."
+        }
+      ],
+      "constants": [
+        {
+          "name": "the class that counts",
+          "value": "Always"
+        },
+        {
+          "name": "families with this class in a new package",
+          "value": [
+            "acceptance-criterion",
+            "assumption",
+            "constraint",
+            "decision",
+            "document-section",
+            "narrative-document",
+            "open-question",
+            "phase",
+            "prompt",
+            "requirement",
+            "risk"
+          ]
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "omission",
+                  "entity_type": "risk",
+                  "reason": "The team keeps its risks in another register."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "gate_run",
+            "args": {}
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ready": false,
+            "gates": {
+              "G-SET": {
+                "status": "fail",
+                "failures": [
+                  "assumption",
+                  "constraint",
+                  "document-section",
+                  "narrative-document",
+                  "open-question",
+                  "prompt"
+                ]
+              }
+            }
+          }
+        },
+        "after": [
+          {
+            "table": "g_set_failures",
+            "count": 6
+          },
+          {
+            "table": "g_set_failures",
+            "where": {
+              "type_id": "risk"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "gate-g-progress",
+      "engine_source": "gate:G-PROGRESS",
+      "page": "guide/gates.md",
+      "helpers": [
+        "gate_run",
+        "g_progress_failures"
+      ],
+      "scope": "package",
+      "severity": "blocking",
+      "population": "Every record in `data/acceptance_criteria/` with an empty `retired_in` cell. The `lifecycle_status` has no effect.",
+      "test": "First look at `data/audit_verdicts/`. With no record there, the gate passes. With one record or more, each criterion of the population needs a record there whose `ac_id` names it. A verdict of any value is enough, `Pending` included. A verdict on a retired criterion also starts the check for all the others. A criterion with no verdict fails. The gate reports the id of each failed criterion. This gate asks only for a verdict. The readiness rule `acs-met` asks for the value `Met`. One failure fails the gate. The gate report is ready only when each of the 8 gates passes.",
+      "special_statuses": [
+        {
+          "status": "pass, with a warning",
+          "condition": "No verdict exists, and one criterion or more has an empty `retired_in` cell. The gate then looked at nothing, and the report holds a `warning` with the count of those criteria."
+        },
+        {
+          "status": "pass, with no warning",
+          "condition": "No verdict exists, and no criterion has an empty `retired_in` cell."
+        },
+        {
+          "status": "waived",
+          "condition": "Never. A gate has two results, `pass` and `fail`, and a waiver changes neither."
+        }
+      ],
+      "constants": [
+        {
+          "name": "verdicts that count",
+          "value": [
+            "Met",
+            "Partial",
+            "Not-met",
+            "Pending"
+          ]
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "audit_record",
+            "args": {
+              "verdicts": [
+                {
+                  "ac_id": "AC-003",
+                  "verdict": "Pending",
+                  "evidence": "The run is planned."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "acceptance-criterion",
+                  "id": "AC-004",
+                  "title": "A draft has a greeting",
+                  "requirement_id": "FR-002",
+                  "slice_id": "SL-002"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "gate_run",
+            "args": {}
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ready": false,
+            "gates": {
+              "G-PROGRESS": {
+                "status": "fail",
+                "failures": [
+                  "AC-004"
+                ]
+              }
+            }
+          }
+        },
+        "after": [
+          {
+            "table": "g_progress_failures",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "gate-g-complete",
+      "engine_source": "gate:G-COMPLETE",
+      "page": "guide/gates.md",
+      "helpers": [
+        "gate_run",
+        "_graded_text",
+        "_strip_code",
+        "_PLACEHOLDER_RE",
+        "_scan_markers",
+        "_MARKER_RE",
+        "_LIVE_ROWS",
+        "_REPORT_COLUMNS"
+      ],
+      "scope": "package",
+      "severity": "blocking",
+      "population": "Every text value under `data/`, with these limits:\n\n1. Read the entity records, `data/omissions.md` and the three columns of `data/trace-edges.md`. Do not read `data/package.md` or `data/registry.md`.\n2. Leave out each record whose `lifecycle_status` is `Superseded` or `Obsolete`. A `Rejected` record counts. A value in `retired_in` has no effect.\n3. Leave out the column `custom_attributes` with its fields, the `entry` of a journal record and the `evidence` of a verdict.\n4. Read the value and not the file. The label lines, the hidden lines, the built text and the words `(left out)` are not values.\n5. Read only a column whose `type` is `TEXT` under `columns` in `reference/rules.json`. Text in an `INTEGER` column does not count.\n6. The engine also reads some columns of a standup report. The export has no such record.",
+      "test": "Prepare each value first. Replace each part from three backticks to the next three backticks with its newlines only. Then replace each code span in single backticks, on one line, with a space. A fence of tildes stays, and so does a code span that covers two lines. The text after three backticks with no second three also stays.\n\nA value fails when it holds a placeholder. The whole words `TODO`, `TBD` and `FIXME` are placeholders. So are the text `<placeholder>` and the words `lorem ipsum`. So are two braces around text that holds no closing brace, as in `{{name}}`. Upper case and lower case are equal. A letter, a digit or an underscore beside a whole word prevents the match. So `todo` fails, and `TODOs` and `TODO_x` pass. The gate reports the id, the column and the first match of each value.\n\nA value also fails when it holds a wrong marker. A marker starts with `[NEEDS-CLARIFICATION` and ends at the next `]`, in any letter case. It is right only in the form `[NEEDS-CLARIFICATION: OQ-001]`. Other text can follow the id. The marker is wrong when the colon and the id do not come directly after the word. It is wrong when the id is not an `OQ-` id. It is wrong when `data/open_questions/` has no such record. It is wrong when the question has a value in `resolution` or `resolved_by`. The empty text counts as a value here. It is wrong when the status of the question is `Superseded`, `Obsolete` or `Rejected`. The gate reports the id, the column and the reason for each wrong marker. A record of `data/omissions.md` has its `entity_type` as its id. A row of `data/trace-edges.md` has its `from_id`. One failure fails the gate. The gate report is ready only when each of the 8 gates passes.",
+      "special_statuses": [
+        {
+          "status": "pass, with a right marker",
+          "condition": "A marker that cites an open question does not fail the gate. The readiness rule `clarifications-open` lists it. A `Deferred` question with no resolution is still open here."
+        },
+        {
+          "status": "a reference that the export left out",
+          "condition": "The cell `resolved_by` can read `RPT-001 (left out)`. It names a standup report, and this folder holds no file for it. The cell is not empty. Read it as a value, the same as a link."
+        },
+        {
+          "status": "waived",
+          "condition": "Never. A gate has two results, `pass` and `fail`, and a waiver changes neither."
+        }
+      ],
+      "constants": [
+        {
+          "name": "the placeholder pattern, in any letter case",
+          "value": "\\bTODO\\b|\\bTBD\\b|\\bFIXME\\b|<placeholder>|\\{\\{[^}]*\\}\\}|lorem ipsum"
+        },
+        {
+          "name": "the marker pattern, in any letter case",
+          "value": "\\[NEEDS-CLARIFICATION(?::\\s*([A-Za-z]+-\\d+))?[^\\]]*\\]"
+        },
+        {
+          "name": "the code fence pattern, over lines",
+          "value": "```.*?```"
+        },
+        {
+          "name": "the code span pattern",
+          "value": "`[^`\\n]*`"
+        },
+        {
+          "name": "statuses that do not count",
+          "value": [
+            "Superseded",
+            "Obsolete"
+          ]
+        },
+        {
+          "name": "statuses that make a cited question wrong",
+          "value": [
+            "Superseded",
+            "Obsolete",
+            "Rejected"
+          ]
+        },
+        {
+          "name": "columns that do not count",
+          "value": [
+            "custom_attributes",
+            "progress_entries.entry",
+            "audit_verdicts.evidence"
+          ]
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "open-question",
+                  "id": "OQ-001",
+                  "title": "Which languages does the inbox hold?"
+                },
+                {
+                  "type": "open-question",
+                  "id": "OQ-002",
+                  "title": "Who owns the inbox?",
+                  "resolution": "The support lead."
+                },
+                {
+                  "type": "requirement",
+                  "id": "FR-003",
+                  "kind": "functional",
+                  "title": "Requirement FR-003",
+                  "source_kind": "brief",
+                  "source_span": "brief L1",
+                  "statement": "The reply is polite. TBD"
+                },
+                {
+                  "type": "requirement",
+                  "id": "FR-004",
+                  "kind": "functional",
+                  "title": "Requirement FR-004",
+                  "source_kind": "brief",
+                  "source_span": "brief L1",
+                  "statement": "The reply is in [NEEDS-CLARIFICATION: OQ-001]. The tool strips `TODO`."
+                },
+                {
+                  "type": "requirement",
+                  "id": "FR-005",
+                  "kind": "functional",
+                  "title": "Requirement FR-005",
+                  "source_kind": "brief",
+                  "source_span": "brief L1",
+                  "statement": "The owner is [NEEDS-CLARIFICATION: OQ-002]."
+                },
+                {
+                  "type": "requirement",
+                  "id": "FR-006",
+                  "kind": "functional",
+                  "title": "Requirement FR-006",
+                  "source_kind": "brief",
+                  "source_span": "brief L1",
+                  "statement": "TODO",
+                  "lifecycle_status": "Superseded"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "gate_run",
+            "args": {}
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ready": false,
+            "gates": {
+              "G-COMPLETE": {
+                "status": "fail",
+                "failures": [
+                  {
+                    "id": "FR-003",
+                    "column": "statement",
+                    "matched": "TBD"
+                  },
+                  {
+                    "id": "FR-005",
+                    "column": "statement",
+                    "marker": "OQ-002 is resolved — remove the marker"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "after": []
+      }
+    },
+    {
+      "id": "gate-g-rel",
+      "engine_source": "gate:G-REL",
+      "page": "guide/gates.md",
+      "helpers": [
+        "gate_run",
+        "_edge_rule_violations",
+        "RELATION_RULES"
+      ],
+      "scope": "package",
+      "severity": "blocking",
+      "population": "Every row of `data/trace-edges.md` whose two ends exist. A missing end is a failure of the gate `G-IDS`. A row with the relation `relates_to` always passes. The status of the two entities has no effect.",
+      "test": "Find the type of each end. The folder of the link gives the table, and `families` in `reference/rules.json` gives the `type` of that table. Then read the relation under `relations` in the same file. The row passes when the type of `from_id` is in the `from` list and the type of `to_id` is in the `to` list. The word `ANY` allows each type. With `SAME_TYPE`, the row passes when the two types are equal. It fails in each other case. A relation that the file does not list also breaks the schema. The gate reports each failed row with its two ids, their types and the relation. The list has the name `mistyped`, and the gate has no `failures` list. To correct a wrong row, remove it and write the row with the right relation. Use `relates_to` only when no typed relation fits. One failure fails the gate. The gate report is ready only when each of the 8 gates passes.",
+      "special_statuses": [
+        {
+          "status": "pass, with no edge",
+          "condition": "With no row in the table, the gate passes and gives no warning."
+        },
+        {
+          "status": "an edge that the export left out",
+          "condition": "The edges of a standup report are not in the table. `left_out` in `reference/manifest.json` names each one. The engine reads them too. Do not count them as failures."
+        },
+        {
+          "status": "the example shows a pass",
+          "condition": "The tool `entity_upsert` refuses a wrong relation, so no such write makes a failure to show. The tool `package_adopt` writes its rows without that check, so a store can still hold one. A failed row reads `TEST-001 (test) —implements→ FR-001 (requirement)` in the report."
+        },
+        {
+          "status": "waived",
+          "condition": "Never. A gate has two results, `pass` and `fail`, and a waiver changes neither."
+        }
+      ],
+      "constants": [
+        {
+          "name": "relation `amends`",
+          "value": {
+            "from": [
+              "scope-change"
+            ],
+            "to": [
+              "adr",
+              "decision"
+            ]
+          }
+        },
+        {
+          "name": "relation `blocked_by`",
+          "value": {
+            "from": [
+              "decision",
+              "defect",
+              "deferred-work",
+              "execution-plan",
+              "open-question",
+              "phase",
+              "requirement",
+              "slice",
+              "wbs-item"
+            ],
+            "to": [
+              "assumption",
+              "decision",
+              "defect",
+              "deferred-work",
+              "dependency",
+              "execution-gate",
+              "execution-plan",
+              "open-question",
+              "phase",
+              "risk",
+              "slice",
+              "wbs-item"
+            ]
+          }
+        },
+        {
+          "name": "relation `carries`",
+          "value": {
+            "from": [
+              "wbs-item"
+            ],
+            "to": [
+              "deferred-work"
+            ]
+          }
+        },
+        {
+          "name": "relation `derives_from`",
+          "value": {
+            "from": [
+              "acceptance-criterion",
+              "assumption",
+              "constraint",
+              "hypothesis",
+              "invariant",
+              "open-question",
+              "requirement"
+            ],
+            "to": [
+              "adr",
+              "assumption",
+              "constraint",
+              "decision",
+              "invariant",
+              "requirement",
+              "stakeholder"
+            ]
+          }
+        },
+        {
+          "name": "relation `discharges`",
+          "value": {
+            "from": [
+              "acceptance-criterion",
+              "test"
+            ],
+            "to": [
+              "assumption",
+              "hypothesis",
+              "open-question",
+              "risk"
+            ]
+          }
+        },
+        {
+          "name": "relation `implements`",
+          "value": {
+            "from": [
+              "defect",
+              "deferred-work",
+              "execution-plan",
+              "phase",
+              "slice",
+              "wbs-item"
+            ],
+            "to": [
+              "acceptance-criterion",
+              "adr",
+              "assumption",
+              "constraint",
+              "decision",
+              "invariant",
+              "requirement"
+            ]
+          }
+        },
+        {
+          "name": "relation `learned_from`",
+          "value": {
+            "from": [
+              "lesson"
+            ],
+            "to": [
+              "decision",
+              "defect",
+              "progress-entry",
+              "risk",
+              "slice",
+              "wbs-item"
+            ]
+          }
+        },
+        {
+          "name": "relation `mitigates`",
+          "value": {
+            "from": [
+              "acceptance-criterion",
+              "adr",
+              "assumption",
+              "constraint",
+              "convention",
+              "decision",
+              "defect",
+              "deferred-work",
+              "execution-plan",
+              "experiment",
+              "invariant",
+              "phase",
+              "poc",
+              "requirement",
+              "slice",
+              "test",
+              "wbs-item"
+            ],
+            "to": [
+              "risk"
+            ]
+          }
+        },
+        {
+          "name": "relation `satisfies`",
+          "value": {
+            "from": [
+              "defect",
+              "deferred-work",
+              "execution-plan",
+              "phase",
+              "poc",
+              "slice",
+              "wbs-item"
+            ],
+            "to": [
+              "acceptance-criterion",
+              "assumption",
+              "constraint",
+              "invariant",
+              "kpi",
+              "requirement"
+            ]
+          }
+        },
+        {
+          "name": "relation `scope_adds`",
+          "value": {
+            "from": [
+              "scope-change"
+            ],
+            "to": [
+              "acceptance-criterion",
+              "assumption",
+              "constraint",
+              "defect",
+              "deferred-work",
+              "execution-plan",
+              "invariant",
+              "kpi",
+              "open-question",
+              "phase",
+              "requirement",
+              "risk",
+              "slice",
+              "wbs-item"
+            ]
+          }
+        },
+        {
+          "name": "relation `scope_modifies`",
+          "value": {
+            "from": [
+              "scope-change"
+            ],
+            "to": [
+              "acceptance-criterion",
+              "assumption",
+              "constraint",
+              "defect",
+              "deferred-work",
+              "execution-plan",
+              "invariant",
+              "kpi",
+              "open-question",
+              "phase",
+              "requirement",
+              "risk",
+              "slice",
+              "wbs-item"
+            ]
+          }
+        },
+        {
+          "name": "relation `scope_removes`",
+          "value": {
+            "from": [
+              "scope-change"
+            ],
+            "to": [
+              "acceptance-criterion",
+              "assumption",
+              "constraint",
+              "defect",
+              "deferred-work",
+              "execution-plan",
+              "invariant",
+              "kpi",
+              "open-question",
+              "phase",
+              "requirement",
+              "risk",
+              "slice",
+              "wbs-item"
+            ]
+          }
+        },
+        {
+          "name": "relation `supersedes`",
+          "value": "SAME_TYPE"
+        },
+        {
+          "name": "relation `tests`",
+          "value": {
+            "from": [
+              "test"
+            ],
+            "to": [
+              "acceptance-criterion",
+              "adr",
+              "assumption",
+              "constraint",
+              "decision",
+              "defect",
+              "invariant",
+              "requirement",
+              "risk",
+              "slice",
+              "wbs-item"
+            ]
+          }
+        },
+        {
+          "name": "relation `verifies`",
+          "value": {
+            "from": [
+              "acceptance-criterion",
+              "experiment",
+              "invariant",
+              "kpi",
+              "poc",
+              "test"
+            ],
+            "to": [
+              "acceptance-criterion",
+              "assumption",
+              "constraint",
+              "hypothesis",
+              "invariant",
+              "requirement",
+              "risk"
+            ]
+          }
+        },
+        {
+          "name": "relation `relates_to`",
+          "value": "ANY"
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "trace-edge",
+                  "from_id": "DEC-001",
+                  "to_id": "TEST-001",
+                  "relation": "relates_to"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "gate_run",
+            "args": {}
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": true,
+          "result": {
+            "gates": {
+              "G-REL": {
+                "status": "pass",
+                "mistyped": []
+              }
+            }
+          }
+        },
+        "after": []
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -55,7 +55,7 @@ def _insert(item):
     conn.execute(f"UPDATE {item['table']} SET x = 1")                     # line 36: sql_write
     conn.execute("SELECT 1")
     note = "Insert the row by hand"
-    return shared(note)
+    return shared(_pair(note))
 
 
 def shared(value) -> list[str]:
@@ -108,6 +108,12 @@ def export_html(path):
     os.replace(path, path)                                    # line 89: file_write
     text = "a.b".replace("a", "b")
     return [p for p in path.glob("*")]                        # line 91: file_read
+
+
+def _pair(value):
+    if not value:
+        return None, "no value to pair"                       # line 96: refusal (text in a tuple)
+    return value, None
 '''
 
 
@@ -146,7 +152,7 @@ class CountTest(unittest.TestCase):
 
     def test_each_function_of_the_write_code_has_one_owner(self):
         t2a, t2b = self.scope["write"]["T2a"], self.scope["write"]["T2b"]
-        self.assertEqual(t2a, ["_err", "_insert", "_shape_error", "entity_upsert", "shared"])
+        self.assertEqual(t2a, ["_err", "_insert", "_pair", "_shape_error", "entity_upsert", "shared"])
         self.assertEqual(t2b, ["_journal_only", "_write_entity_type", "_write_package_header",
                                "audit_record", "progress_update", "work_bind"])
         self.assertFalse(set(t2a) & set(t2b))
@@ -154,9 +160,9 @@ class CountTest(unittest.TestCase):
 
     def test_the_sites_of_the_first_write_task(self):
         sites = ct.scope_sites(self.scope, "T2a", engine=self.engine)
-        self.assertEqual(_lines(sites, "refusal"), [3, 8, 13, 20, 22, 32, 34, 45])
+        self.assertEqual(_lines(sites, "refusal"), [3, 8, 13, 20, 22, 32, 34, 45, 96])
         self.assertEqual(_lines(sites, "sql_write"), [35, 36])
-        self.assertEqual(ct.totals(sites), {"refusal": 8, "sql_write": 2})
+        self.assertEqual(ct.totals(sites), {"refusal": 9, "sql_write": 2})
 
     def test_the_sites_of_the_second_write_task_and_its_named_sites(self):
         sites = ct.scope_sites(self.scope, "T2b", engine=self.engine)

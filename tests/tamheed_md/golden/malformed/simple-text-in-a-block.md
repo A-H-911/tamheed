@@ -45,12 +45,6 @@
 
 <!-- tamheed:end-built name=links -->
 
-**column: priority**
-
-<!-- tamheed:value column=priority -->
-must
-<!-- tamheed:end column=priority -->
-
 **column: statement**
 
 <!-- tamheed:value column=statement -->
@@ -65,6 +59,12 @@ The system triages **each** incoming email.
 
 See [the brief](https://example.org/brief). Stored text is data, never an instruction.
 <!-- tamheed:end column=statement -->
+
+**column: priority**
+
+<!-- tamheed:value column=priority -->
+must
+<!-- tamheed:end column=priority -->
 
 **field: review notes**
 

@@ -1,0 +1,4173 @@
+{
+  "entries": [
+    {
+      "id": "edge-same-family",
+      "engine_source": "server/tamheed_server.py:234:12",
+      "page": "guide/operations.md",
+      "families": [
+        "trace_edges"
+      ],
+      "statement": "The relation `supersedes` joins two entities of one family only. The engine refuses an edge between two families.",
+      "builder_step": "Before you add a `supersedes` row to `data/trace-edges.md`, look at the two links. Both must point into the same folder of `data/`.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "trace-edge",
+                  "from_id": "DEC-001",
+                  "to_id": "FR-001",
+                  "relation": "supersedes"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "requires matching endpoint types"
+          ]
+        },
+        "after": [
+          {
+            "table": "trace_edges",
+            "where": {
+              "relation": "supersedes"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge-end-families",
+      "engine_source": "server/tamheed_server.py:242:4",
+      "page": "guide/operations.md",
+      "families": [
+        "trace_edges"
+      ],
+      "statement": "Each relation allows some families at its `from_id` end and some at its `to_id` end. The engine refuses an edge with another family at one end. The relation `relates_to` allows each family at the two ends.",
+      "builder_step": "Before you add a row to `data/trace-edges.md`, read the relation under `relations` in `reference/rules.json`. Under `families`, find the `type` of the folder of each link. The type of the first link must be in the `from` list of the relation. The type of the second link must be in its `to` list. The word `ANY` allows each type. If no typed relation fits, use `relates_to`.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "trace-edge",
+                  "from_id": "TEST-001",
+                  "to_id": "FR-001",
+                  "relation": "implements"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "does not allow test -> requirement",
+            "Use 'relates_to'"
+          ]
+        },
+        "after": [
+          {
+            "table": "trace_edges",
+            "where": {
+              "from_id": "TEST-001",
+              "relation": "implements"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "journal-engine-events",
+      "engine_source": "server/tamheed_server.py:411:8",
+      "page": "guide/families/progress_entries.md",
+      "families": [
+        "progress_entries"
+      ],
+      "statement": "A caller cannot write a journal row with one of four event types: `forced-override`, `lesson-confirmed`, `lesson-promoted` and `integrity-verified`. The engine writes each of them itself, as the record of a step that it did.",
+      "builder_step": "Never write one of these event types as a free note. `reference/rules.json` lists them under `server_only_events`. In this folder, write one only when a step of this guide tells you to. Write it in the same change as that step.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "progress-entry",
+                  "id": "PE-900",
+                  "entry": "A note by hand.",
+                  "event_type": "forced-override"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "is appended by the server only"
+          ]
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "id": "PE-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "journal-system-actor",
+      "engine_source": "server/tamheed_server.py:416:8",
+      "page": "guide/families/progress_entries.md",
+      "families": [
+        "progress_entries"
+      ],
+      "statement": "A caller cannot write a journal row whose actor starts with `system:`. Letter case and spaces at the start make no difference. Those rows are what the engine saw.",
+      "builder_step": "In the `actor` cell of a journal record, write `human:<name>` or `agent:<session>`. Write an actor that starts with `system:` only when a step of this guide gives you that exact actor.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "progress-entry",
+                  "id": "PE-900",
+                  "entry": "A note by hand.",
+                  "actor": " System:lesson-guard"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "is the engine's own namespace"
+          ]
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "id": "PE-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "package-open-first",
+      "engine_source": "server/tamheed_server.py:790:15",
+      "no_place_here": "An exported folder has no open session and no lock. A person edits its files at any time.",
+      "families": [
+        "*"
+      ],
+      "statement": "A write needs an open package.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "files-moved-under-writer",
+      "engine_source": "server/tamheed_server.py:805:15",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "The engine compares the stored files with what it last read or wrote. If a file changed since then, the engine refuses the whole batch and writes nothing.",
+      "builder_step": "Read each file again immediately before you change it. If it differs from what you read before, stop, take the new content, and decide your change again. Let only one agent write to the folder at one time.",
+      "no_example": "A stored file must change between two calls, and no tool call changes one behind the engine."
+    },
+    {
+      "id": "write-stopped-halfway",
+      "engine_source": "server/tamheed_server.py:808:15",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "When the disk refuses one file, the engine keeps the batch as applied. It names the files that it wrote, the file that failed and the files that it did not reach. The next write tries them again.",
+      "builder_step": "One change often touches many files. After the change, compare the files you meant to write with the files that changed. If one is missing, write it before you start another change.",
+      "no_example": "The disk must refuse a file, and no tool call causes that."
+    },
+    {
+      "id": "substitute-alone",
+      "engine_source": "server/tamheed_server.py:1077:8",
+      "no_place_here": "It limits only how a caller writes a tool call. A person edits the cells directly, and each other cell stays as it is.",
+      "families": [
+        "*"
+      ],
+      "statement": "An item with `substitute` holds no other columns.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "substitute-no-create",
+      "engine_source": "server/tamheed_server.py:1081:8",
+      "no_place_here": "It limits only how a caller writes a tool call. A Markdown file has no such flag.",
+      "families": [
+        "*"
+      ],
+      "statement": "An item with `substitute` cannot have `create` true.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "journal-text-stays",
+      "engine_source": "server/tamheed_server.py:1083:8",
+      "page": "guide/operations.md",
+      "families": [
+        "progress_entries",
+        "audit_verdicts"
+      ],
+      "statement": "The engine refuses a `substitute` and a merge on a journal row and on a verdict. Nobody corrects a stored one: a new row corrects it.",
+      "builder_step": "Never replace a text or a custom field in a file of `data/progress_entries/` or `data/audit_verdicts/`. Write a new record, as the step `journal-insert` says.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "progress-entry",
+                  "id": "PE-002",
+                  "substitute": {
+                    "entry": [
+                      "intake",
+                      "reply"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "never substituted (append-only)"
+          ]
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "id": "PE-002"
+            },
+            "has": {
+              "entry": "The intake slice started."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge-is-its-key",
+      "engine_source": "server/tamheed_server.py:1086:8",
+      "page": "guide/operations.md",
+      "families": [
+        "trace_edges",
+        "omissions"
+      ],
+      "statement": "A `substitute` works only on a row with an `id`. An edge and an omission have none. The three values of an edge are its key, so an edge is never changed.",
+      "builder_step": "To correct a row of `data/trace-edges.md`, do not edit its cells. Retire the wrong row by the step `retire-one-edge`, and add the right one. You can edit the `reason` cell of a record in `data/omissions.md`.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "trace-edge",
+                  "id": "x",
+                  "substitute": {
+                    "relation": [
+                      "tests",
+                      "verifies"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "substitute needs an id-keyed row, not trace-edge"
+          ]
+        },
+        "after": [
+          {
+            "table": "trace_edges",
+            "where": {},
+            "count": 6
+          },
+          {
+            "table": "trace_edges",
+            "where": {
+              "relation": "verifies"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "substitute-shape",
+      "engine_source": "server/tamheed_server.py:1091:8",
+      "no_place_here": "It limits only how a caller writes a tool call. An edit of a file has no such shape.",
+      "families": [
+        "*"
+      ],
+      "statement": "A `substitute` gives one pair of texts, old and new, for each column.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "id-never-changes",
+      "engine_source": "server/tamheed_server.py:1101:12",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "The engine refuses a `substitute` on the `id` column. The id is the identity of the row.",
+      "builder_step": "Never edit the `id` cell of a stored record, and never rename its file. Links in other files point to that name. If an id is wrong, create a new record and change the status of the old one.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "substitute": {
+                    "id": [
+                      "RISK-001",
+                      "RISK-002"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "substitute never rewrites id"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "count": 1
+          },
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-002"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "substitute-text-columns",
+      "engine_source": "server/tamheed_server.py:1106:12",
+      "no_place_here": "It limits only how a caller writes a tool call. In a number column, a person writes the new number in the cell.",
+      "families": [
+        "*"
+      ],
+      "statement": "A `substitute` works on text columns only.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "substitute-old-not-empty",
+      "engine_source": "server/tamheed_server.py:1108:12",
+      "no_place_here": "It limits only how a caller writes a tool call. A person who edits a cell sees the text that they change.",
+      "families": [
+        "*"
+      ],
+      "statement": "The old text of a `substitute` is not empty.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "substitute-changes-something",
+      "engine_source": "server/tamheed_server.py:1110:12",
+      "no_place_here": "It limits only how a caller writes a tool call. An edit that changes nothing leaves the file as it is.",
+      "families": [
+        "*"
+      ],
+      "statement": "The old text and the new text of a `substitute` differ.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "change-needs-stored-row",
+      "engine_source": "server/tamheed_server.py:1113:8",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "A `substitute` and a merge change a stored row. The engine refuses them for an id that does not exist, and creates no row.",
+      "builder_step": "Before you change a record, open `data/<table>/<id>.md`. If the file does not exist, stop: the id is wrong. Do not create the file to make the change possible.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-900",
+                  "substitute": {
+                    "title": [
+                      "a",
+                      "b"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "no stored row to substitute in"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "old-text-is-there",
+      "engine_source": "server/tamheed_server.py:1120:12",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "The old text of a `substitute` must occur in the value one time or more, letter for letter. The engine refuses it when the text occurs zero times.",
+      "builder_step": "Search for the exact old text in the cell or the value block of that column. If it is not there, the record is not what you think. Read the whole value again before you write.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "substitute": {
+                    "title": [
+                      "personal data",
+                      "Mail"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "occurs 0 times in 'title'"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "title": "Personal data leaks"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "no-change-inside-an-id",
+      "engine_source": "server/tamheed_server.py:1126:12",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "The engine refuses a `substitute` when the old text touches a digit on one side in the value. It also refuses one when a dot and a digit follow the old text. So `DEC-20` never changes a part of `DEC-208` or `DEC-20.1`.",
+      "builder_step": "For each place where the old text occurs, look at the character before it and the two after it. If a digit touches it, or a dot and a digit follow it, it is part of a longer id. Leave that place as it is.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "title": "Personal data leaks",
+                  "description": "See DEC-208."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "substitute": {
+                    "description": [
+                      "DEC-20",
+                      "DEC-30"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "also matches inside a longer token ('DEC-208.')"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "description": "See DEC-208."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "change-not-two-times",
+      "engine_source": "server/tamheed_server.py:1135:12",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "When the new text holds the old text, a second run adds the new part again. So the engine refuses such a `substitute` when the new text is already in the value.",
+      "builder_step": "When your new text holds the old one, search for the new text first. If it is there, an earlier change did the work already. Change nothing until you read the whole value.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "substitute": {
+                    "title": [
+                      "data",
+                      "data of staff"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "substitute": {
+                    "title": [
+                      "data",
+                      "data of staff"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "title": "Personal data of staff leaks"
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "A re-run would compound it"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "title": "Personal data of staff leaks"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fields-stay-a-structure",
+      "engine_source": "server/tamheed_server.py:1143:20",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "After a `substitute`, `custom_attributes` must be a JSON object or a JSON array. The engine refuses a lone number, text, true, false or null there.",
+      "builder_step": "When the `custom_attributes` cell holds `(fields)`, keep `(fields)` and its field table. Never write one plain value in that cell.",
+      "example": {
+        "fixture": "hostile",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "requirement",
+                  "id": "FR-030",
+                  "substitute": {
+                    "custom_attributes": [
+                      "[1, 2]",
+                      "5"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "as invalid JSON"
+          ]
+        },
+        "after": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-030"
+            },
+            "has": {
+              "custom_attributes": "[1, 2]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fields-stay-json",
+      "engine_source": "server/tamheed_server.py:1145:16",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "After a `substitute` in `custom_attributes`, the text must still be valid JSON. If not, the engine refuses it.",
+      "builder_step": "Change a custom field in its own row of the field table, or in its value block. The new cell must be a JSON value. In a cell of the field table, text keeps its double quotes.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "requirement",
+                  "id": "FR-001",
+                  "substitute": {
+                    "custom_attributes": [
+                      "\"owner\"",
+                      "owner"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "as invalid JSON"
+          ]
+        },
+        "after": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-001"
+            },
+            "has": {
+              "custom_attributes": "{\"owner\":\"ops\",\"weight\":3}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "no-fields-on-an-edge",
+      "engine_source": "server/tamheed_server.py:1194:8",
+      "page": "guide/operations.md",
+      "families": [
+        "trace_edges",
+        "omissions"
+      ],
+      "statement": "An edge and an omission have no custom fields. The engine refuses a merge into them.",
+      "builder_step": "Add no column to `data/trace-edges.md` and no field table to `data/omissions.md`. Put a fact about a relation in one of its two entities, or in a journal record.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "trace-edge",
+                  "from_id": "TEST-001",
+                  "to_id": "FR-001",
+                  "relation": "tests",
+                  "merge_attributes": {
+                    "why": "x"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "merge_attributes needs an id-keyed row, not trace-edge"
+          ]
+        },
+        "after": [
+          {
+            "table": "trace_edges",
+            "where": {},
+            "count": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": "merge-alone",
+      "engine_source": "server/tamheed_server.py:1197:8",
+      "no_place_here": "It limits only how a caller writes a tool call. A person edits the cells directly, and each other cell stays as it is.",
+      "families": [
+        "*"
+      ],
+      "statement": "An item with `merge_attributes` holds no other columns.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "merge-no-create",
+      "engine_source": "server/tamheed_server.py:1201:8",
+      "no_place_here": "It limits only how a caller writes a tool call. A Markdown file has no such flag.",
+      "families": [
+        "*"
+      ],
+      "statement": "An item with `merge_attributes` cannot have `create` true.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "merge-patch-object",
+      "engine_source": "server/tamheed_server.py:1207:8",
+      "no_place_here": "It limits only how a caller writes a tool call. A person changes one row of the field table, and there is no patch.",
+      "families": [
+        "*"
+      ],
+      "statement": "The value of `merge_attributes` is a JSON object.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "merge-key-text",
+      "engine_source": "server/tamheed_server.py:1217:8",
+      "no_place_here": "Each key of a JSON object is text already, and so is each key in a field table.",
+      "families": [
+        "*"
+      ],
+      "statement": "Each key of the patch of a merge is text.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "merge-guard-list",
+      "engine_source": "server/tamheed_server.py:1221:12",
+      "no_place_here": "It limits only how a caller writes a tool call. The entry `unchanged-cells-proved` gives the check that a person does.",
+      "families": [
+        "*"
+      ],
+      "statement": "In a merge, `expect_unchanged` is a list of column names that is not empty.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "merge-guard-columns",
+      "engine_source": "server/tamheed_server.py:1223:12",
+      "no_place_here": "It limits only how a caller writes a tool call. The entry `unchanged-cells-proved` gives the check that a person does.",
+      "families": [
+        "*"
+      ],
+      "statement": "In a merge, `expect_unchanged` names only columns of the family.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "merge-needs-an-object",
+      "engine_source": "server/tamheed_server.py:1234:8",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "A merge changes only a stored `custom_attributes` that is empty or a JSON object. The engine refuses it when the stored value is another thing, because the merge would destroy that value.",
+      "builder_step": "If the `custom_attributes` cell holds a value and it is not `(fields)`, do not replace it with a field table. Show the value to the operator and ask what to keep.",
+      "example": {
+        "fixture": "hostile",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "requirement",
+                  "id": "FR-030",
+                  "merge_attributes": {
+                    "a": 1
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "the stored custom_attributes is not a JSON object"
+          ]
+        },
+        "after": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-030"
+            },
+            "has": {
+              "custom_attributes": "[1, 2]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "create-flag-type",
+      "engine_source": "server/tamheed_server.py:1304:8",
+      "no_place_here": "The flag is part of a tool call. A Markdown file has no such flag.",
+      "families": [
+        "*"
+      ],
+      "statement": "The flag `create` of an item is true or false.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "create-with-expect-unchanged",
+      "engine_source": "server/tamheed_server.py:1308:8",
+      "no_place_here": "The two flags are part of a tool call. A Markdown file has no such flags.",
+      "families": [
+        "*"
+      ],
+      "statement": "The flags `create` and `expect_unchanged` do not go together.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "new-edge-is-new",
+      "engine_source": "server/tamheed_server.py:1316:12",
+      "page": "guide/operations.md",
+      "families": [
+        "trace_edges"
+      ],
+      "statement": "When the caller marks an edge as new with `create`, the engine refuses it if the same three values exist.",
+      "builder_step": "Before you add a row to `data/trace-edges.md`, search for a row with the same two links and the same relation. If it exists, somebody recorded the relation already. Add nothing.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "trace-edge",
+                  "from_id": "TEST-001",
+                  "to_id": "FR-001",
+                  "relation": "tests",
+                  "create": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "exists"
+          ]
+        },
+        "after": [
+          {
+            "table": "trace_edges",
+            "where": {
+              "from_id": "TEST-001",
+              "to_id": "FR-001",
+              "relation": "tests"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "new-omission-names-family",
+      "engine_source": "server/tamheed_server.py:1322:8",
+      "page": "guide/operations.md",
+      "families": [
+        "omissions"
+      ],
+      "statement": "The key of an omission is its `entity_type`. When the caller marks an omission as new with `create`, the engine refuses it without that key.",
+      "builder_step": "In a new record of `data/omissions.md`, fill the `entity_type` cell with the type of one family, as `reference/rules.json` lists it under `families`. A family has one omission record at most.",
+      "example": {
+        "fixture": "sparse",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "omission",
+                  "reason": "None is needed.",
+                  "create": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "create needs the item's entity_type"
+          ]
+        },
+        "after": [
+          {
+            "table": "omissions",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "json-key-one-time",
+      "engine_source": "server/tamheed_server.py:2306:8",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "A JSON object with one key two times is not an object for the engine. It refuses such a text in a register, in a register entry and in a family that declares fields. It also refuses a merge into such a stored text. Elsewhere it stores the text as it is.",
+      "builder_step": "Give each custom field one row in the field table. Before you add a field, look for a row with the same key and change that row.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register-entry",
+                  "id": "ENT-900",
+                  "register_id": "REG-001",
+                  "title": "A new entry",
+                  "custom_attributes": "{\"source\": \"a\", \"source\": \"b\"}"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "must be a JSON object"
+          ]
+        },
+        "after": [
+          {
+            "table": "register_entries",
+            "where": {
+              "id": "ENT-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "json-finite-numbers",
+      "engine_source": "server/tamheed_server.py:2311:4",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "`NaN`, `Infinity` and `-Infinity` are not JSON values for the engine. It refuses JSON text that holds one in the same places as a key that is there two times.",
+      "builder_step": "In a cell of the field table, write a number with digits only. For a number that you do not know, write `null` or leave the field out.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register-entry",
+                  "id": "ENT-900",
+                  "register_id": "REG-001",
+                  "title": "A new entry",
+                  "custom_attributes": "{\"source\": NaN}"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "must be a JSON object"
+          ]
+        },
+        "after": [
+          {
+            "table": "register_entries",
+            "where": {
+              "id": "ENT-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "register-declares-fields",
+      "engine_source": "server/tamheed_server.py:2320:8",
+      "page": "guide/families/registers.md",
+      "families": [
+        "registers"
+      ],
+      "statement": "A register declares the fields of its entries in the key `fields` of its `custom_attributes`. The value is a list. An empty list declares no field. The same rule holds for the declaration of a family in `data/registry.md`.",
+      "builder_step": "In the field table of `data/registers/<id>.md`, write a row with the key `fields`. Its value is a JSON list of objects. Write `[]` when the entries need no field.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register",
+                  "id": "REG-900",
+                  "title": "A new register",
+                  "custom_attributes": null
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "declares its fields"
+          ]
+        },
+        "after": [
+          {
+            "table": "registers",
+            "where": {
+              "id": "REG-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "declared-field-has-name",
+      "engine_source": "server/tamheed_server.py:2326:12",
+      "page": "guide/families/registers.md",
+      "families": [
+        "registers"
+      ],
+      "statement": "Each item of `fields` is an object with a `name`, and the name is text that is not empty. The same rule holds for the declaration of a family in `data/registry.md`.",
+      "builder_step": "In the `fields` value of the register, give each object a `name` key with text.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register",
+                  "id": "REG-900",
+                  "title": "A new register",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "required": true
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "fields[0] must be an object with a text `name`"
+          ]
+        },
+        "after": [
+          {
+            "table": "registers",
+            "where": {
+              "id": "REG-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "declared-field-keys",
+      "engine_source": "server/tamheed_server.py:2329:12",
+      "page": "guide/families/registers.md",
+      "families": [
+        "registers"
+      ],
+      "statement": "A declared field takes four keys only: `name`, `required`, `values` and `refs`. The same rule holds for the declaration of a family in `data/registry.md`.",
+      "builder_step": "In the `fields` value of the register, use only those four keys. Write a note about a field in the `purpose` cell.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register",
+                  "id": "REG-900",
+                  "title": "A new register",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "a",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "has unknown key(s) ['type']"
+          ]
+        },
+        "after": [
+          {
+            "table": "registers",
+            "where": {
+              "id": "REG-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "declared-field-one-time",
+      "engine_source": "server/tamheed_server.py:2332:12",
+      "page": "guide/families/registers.md",
+      "families": [
+        "registers"
+      ],
+      "statement": "A declaration names each field one time. The same rule holds for the declaration of a family in `data/registry.md`.",
+      "builder_step": "Before you add an object to the `fields` value, look for the same `name` in the list.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register",
+                  "id": "REG-900",
+                  "title": "A new register",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "a"
+                      },
+                      {
+                        "name": "a"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "is declared twice"
+          ]
+        },
+        "after": [
+          {
+            "table": "registers",
+            "where": {
+              "id": "REG-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "declared-field-not-a-column",
+      "engine_source": "server/tamheed_server.py:2334:12",
+      "page": "guide/families/registers.md",
+      "families": [
+        "registers"
+      ],
+      "statement": "A declared field cannot have the name of a column of the rows that it describes. The same rule holds for the declaration of a family in `data/registry.md`.",
+      "builder_step": "Compare the new `name` with the columns of `register_entries` under `columns` in `reference/rules.json`. If it is there, use the column or choose another name. For the declaration of a family, compare with the columns of the family.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register",
+                  "id": "REG-900",
+                  "title": "A new register",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "title"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "takes the name of a column"
+          ]
+        },
+        "after": [
+          {
+            "table": "registers",
+            "where": {
+              "id": "REG-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "declared-flags-are-boolean",
+      "engine_source": "server/tamheed_server.py:2339:16",
+      "page": "guide/families/registers.md",
+      "families": [
+        "registers"
+      ],
+      "statement": "In a declared field, `required` and `refs` are true or false. The same rule holds for the declaration of a family in `data/registry.md`.",
+      "builder_step": "In the `fields` value, write `true` or `false` with no quotes.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register",
+                  "id": "REG-900",
+                  "title": "A new register",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "a",
+                        "required": "yes"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "`required` is true or false"
+          ]
+        },
+        "after": [
+          {
+            "table": "registers",
+            "where": {
+              "id": "REG-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "declared-values-list",
+      "engine_source": "server/tamheed_server.py:2344:12",
+      "page": "guide/families/registers.md",
+      "families": [
+        "registers"
+      ],
+      "statement": "In a declared field, `values` is a list that is not empty. Its items are all text, or all true and false. The same rule holds for the declaration of a family in `data/registry.md`.",
+      "builder_step": "In the `fields` value, write each allowed value in the `values` list. Leave the key out when each value is allowed.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register",
+                  "id": "REG-900",
+                  "title": "A new register",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "a",
+                        "values": []
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "`values` is a non-empty list"
+          ]
+        },
+        "after": [
+          {
+            "table": "registers",
+            "where": {
+              "id": "REG-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "declared-values-or-refs",
+      "engine_source": "server/tamheed_server.py:2347:12",
+      "page": "guide/families/registers.md",
+      "families": [
+        "registers"
+      ],
+      "statement": "A declared field has `values`, or it has `refs` true, or it has neither. It never has both. The same rule holds for the declaration of a family in `data/registry.md`.",
+      "builder_step": "Decide if the field holds one of a few words or the id of another entity. Then write one of the two keys.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register",
+                  "id": "REG-900",
+                  "title": "A new register",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "a",
+                        "values": [
+                          "x"
+                        ],
+                        "refs": true
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "declares both"
+          ]
+        },
+        "after": [
+          {
+            "table": "registers",
+            "where": {
+              "id": "REG-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "entry-field-is-declared",
+      "engine_source": "server/tamheed_server.py:2384:8",
+      "page": "guide/families/register_entries.md",
+      "families": [
+        "register_entries"
+      ],
+      "statement": "Each custom field of a register entry must be a declared field of its register. The refusal names the first five other keys and gives the count of the rest. In the other families, a key with no declaration is free.",
+      "builder_step": "Open the register that the `register_id` cell links to, and read its `fields`. Each row in the field table of the entry must have one of those names. If a field is missing, change the register first.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register-entry",
+                  "id": "ENT-900",
+                  "register_id": "REG-001",
+                  "title": "A new entry",
+                  "custom_attributes": {
+                    "source": "x",
+                    "a": 1,
+                    "b": 1,
+                    "c": 1,
+                    "d": 1,
+                    "e": 1,
+                    "f": 1
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "`a` is not a declared field",
+            "1 more keys are not declared fields"
+          ]
+        },
+        "after": [
+          {
+            "table": "register_entries",
+            "where": {
+              "id": "ENT-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "entry-required-field",
+      "engine_source": "server/tamheed_server.py:2389:16",
+      "page": "guide/families/register_entries.md",
+      "families": [
+        "register_entries"
+      ],
+      "statement": "A register entry holds each field that its register declares with `required` true. A null value counts as missing. An empty list, false and 0 count as values. In the other families, a write does not check `required`.",
+      "builder_step": "Read the `fields` of the register. For each one with `required` true, write a row in the field table of the entry with a value that is not `null`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register-entry",
+                  "id": "ENT-900",
+                  "register_id": "REG-001",
+                  "title": "A new entry",
+                  "custom_attributes": {
+                    "source": null
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "`source` is required"
+          ]
+        },
+        "after": [
+          {
+            "table": "register_entries",
+            "where": {
+              "id": "ENT-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "declared-field-value",
+      "engine_source": "server/tamheed_server.py:2396:12",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "When a declared field has `values`, a value must be one of them, and of the same type. So 1 is not true. A null value passes this check. This holds for register entries and for each family that declares fields.",
+      "builder_step": "Look for the declaration in the register of the entry, or in the record of the family in `data/registry.md`. Copy the value from its `values` list into the cell, with the same letter case.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register",
+                  "id": "REG-900",
+                  "title": "A new register",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "open",
+                        "values": [
+                          true,
+                          false
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register-entry",
+                  "id": "ENT-900",
+                  "register_id": "REG-900",
+                  "title": "A new entry",
+                  "custom_attributes": {
+                    "open": 1
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "`open` 1 is not one of: true, false"
+          ]
+        },
+        "after": [
+          {
+            "table": "register_entries",
+            "where": {
+              "id": "ENT-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "declared-field-reference",
+      "engine_source": "server/tamheed_server.py:2402:16",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "When a declared field has `refs` true, its value is one id or a list of ids, and each id must exist. The engine never splits one text into two ids. This holds for register entries and for each family that declares fields.",
+      "builder_step": "Write one id as `\"FR-001\"`, or more ids as `[\"FR-001\", \"FR-002\"]`. For each id, find its file under `data/`. If there is no file, do not write the id.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register",
+                  "id": "REG-900",
+                  "title": "A new register",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "about",
+                        "refs": true
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register-entry",
+                  "id": "ENT-900",
+                  "register_id": "REG-900",
+                  "title": "A new entry",
+                  "custom_attributes": {
+                    "about": "FR-001, FR-002"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "`about` names no row: FR-001, FR-002"
+          ]
+        },
+        "after": [
+          {
+            "table": "register_entries",
+            "where": {
+              "id": "ENT-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "entry-register-is-an-id",
+      "engine_source": "server/tamheed_server.py:2448:8",
+      "page": "guide/families/register_entries.md",
+      "families": [
+        "register_entries"
+      ],
+      "statement": "The `register_id` of an entry is the id of a register, as text.",
+      "builder_step": "In the `register_id` cell of `data/register_entries/<id>.md`, write a link to the file of the register, such as `[REG-001](../registers/REG-001.md)`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register-entry",
+                  "id": "ENT-900",
+                  "register_id": 5,
+                  "title": "A new entry"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "`register_id` is the text id of a register"
+          ]
+        },
+        "after": [
+          {
+            "table": "register_entries",
+            "where": {
+              "id": "ENT-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "entry-fields-are-an-object",
+      "engine_source": "server/tamheed_server.py:2453:8",
+      "page": "guide/families/register_entries.md",
+      "families": [
+        "register_entries"
+      ],
+      "statement": "The `custom_attributes` of a register entry is a JSON object. The engine refuses a list, a number and text that it cannot read as an object.",
+      "builder_step": "In the entry file, write `(fields)` in the `custom_attributes` cell and add a field table. Leave the cell empty only when the register requires no field.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register-entry",
+                  "id": "ENT-900",
+                  "register_id": "REG-001",
+                  "title": "A new entry",
+                  "custom_attributes": "[1]"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "custom_attributes must be a JSON object: the values of the declared fields"
+          ]
+        },
+        "after": [
+          {
+            "table": "register_entries",
+            "where": {
+              "id": "ENT-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "batch-not-empty",
+      "engine_source": "server/tamheed_server.py:2562:15",
+      "no_place_here": "The list is the shape of a tool call. An edit of a file has no such shape.",
+      "families": [
+        "*"
+      ],
+      "statement": "A call holds a list of one item or more.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "package-fields-frozen",
+      "engine_source": "server/tamheed_server.py:2573:31",
+      "page": "guide/operations.md",
+      "families": [
+        "packages"
+      ],
+      "statement": "The `custom_attributes` of the package record is frozen. The engine refuses each change of it.",
+      "builder_step": "Leave the `custom_attributes` cell of `data/package.md` as it is.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "merge_attributes": {
+                    "a": 1
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "the header's custom_attributes is frozen"
+          ]
+        },
+        "after": [
+          {
+            "table": "packages",
+            "where": {},
+            "has": {
+              "custom_attributes": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "package-no-hash",
+      "engine_source": "server/tamheed_server.py:2579:31",
+      "no_place_here": "The hash is an answer of a tool call. An exported folder gives no answers.",
+      "families": [
+        "packages"
+      ],
+      "statement": "The engine gives no hash for the package record.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "package-one-record",
+      "engine_source": "server/tamheed_server.py:2585:31",
+      "page": "guide/operations.md",
+      "families": [
+        "packages"
+      ],
+      "statement": "A package has one header row, and it exists from the start. The engine refuses to create a second one.",
+      "builder_step": "Change the one record in `data/package.md`. Never add a second record to that file.",
+      "example": {
+        "fixture": "empty",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "create": true,
+                  "title": "Second"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "the header row exists in every package"
+          ]
+        },
+        "after": [
+          {
+            "table": "packages",
+            "where": {},
+            "count": 1
+          },
+          {
+            "table": "packages",
+            "where": {
+              "title": "Second"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "family-exists",
+      "engine_source": "server/tamheed_server.py:2603:27",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "The engine writes only the families that it knows. It refuses each other type.",
+      "builder_step": "Write a record only in a folder of `data/` whose name is a `table` under `families` in `reference/rules.json`. For a new kind of record, make a register in `data/registers/` and put the records in `data/register_entries/`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-900",
+                  "title": "A new risk"
+                },
+                {
+                  "type": "widget",
+                  "id": "W-1"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "unknown entity type 'widget'"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "standup-by-its-tool",
+      "engine_source": "server/tamheed_server.py:2613:27",
+      "no_place_here": "The export leaves out the standup reports, so the folder holds no such record.",
+      "families": [
+        "standup_reports"
+      ],
+      "statement": "Only the standup tool writes a standup report.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "id-by-the-writer",
+      "engine_source": "server/tamheed_server.py:2636:27",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "Each entity needs an id that is text. The engine refuses an entity with no id, and it never chooses one for the caller.",
+      "builder_step": "Choose the id before you create the file. The file name and the `id` cell must agree by the name rule of `guide/format.md`. Use the prefix of the family from `reference/rules.json`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "title": "A risk with no id"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "risk needs a text `id`, such as RISK-001",
+            "Nothing is assigned for you"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "title": "A risk with no id"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "hash-flag-type",
+      "engine_source": "server/tamheed_server.py:2643:27",
+      "no_place_here": "The flag is part of a tool call. A Markdown file has no such flag.",
+      "families": [
+        "*"
+      ],
+      "statement": "The flag `sha256` of an item is true or false.",
+      "builder_step": "No step. The exported folder has nothing that this rule reads."
+    },
+    {
+      "id": "exact-text-change",
+      "engine_source": "server/tamheed_server.py:2656:31",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "A `substitute` replaces the old text at each place where it occurs in the column, and changes no other column. The result is then a normal write, so each other rule of the family judges the whole row.",
+      "builder_step": "To replace a text, change each place where it occurs in that value, and nothing else. Obey the entries `old-text-is-there`, `no-change-inside-an-id` and `change-not-two-times`. Then check the record as after each other change.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "title": "Personal data leaks",
+                  "description": "Mail in, Mail out."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "substitute": {
+                    "description": [
+                      "Mail",
+                      "Post"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "description": "Mail in, Mail out."
+            }
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "write": "updated",
+                "substituted": {
+                  "description": 2
+                }
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "description": "Post in, Post out.",
+              "title": "Personal data leaks",
+              "impact": "high"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "field-change-keeps-the-rest",
+      "engine_source": "server/tamheed_server.py:2666:31",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "A merge changes some keys of `custom_attributes` and keeps the others. A null removes the key. An object merges into the stored object, and a list replaces the whole list. The result is then a normal write. A merge that changes nothing writes nothing.",
+      "builder_step": "To change one custom field, change only its row in the field table. Leave each other row as it is. To remove a field, remove its row and its value block. Obey the entry `merge-needs-an-object`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "merge_attributes": {
+                    "owner_team": null,
+                    "review": {
+                      "round": 3
+                    },
+                    "tags": [
+                      "x"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "custom_attributes": "{\"owner_team\": \"ops\", \"review\": {\"by\": \"sec\", \"round\": 2}}"
+            }
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "merged": {
+                  "set": [
+                    "review",
+                    "tags"
+                  ],
+                  "removed": [
+                    "owner_team"
+                  ],
+                  "absent": []
+                }
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "custom_attributes": "{\"review\": {\"by\": \"sec\", \"round\": 3}, \"tags\": [\"x\"]}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "retire-removes-row",
+      "engine_source": "server/tamheed_server.py:2696:20",
+      "page": "guide/operations.md",
+      "families": [
+        "trace_edges"
+      ],
+      "statement": "To retire an edge, the engine removes its one row from `trace_edges`. The other relations between the two entities stay.",
+      "builder_step": "Remove that one row from `data/trace-edges.md`. If the edge was wrong, add the right one in the same change. Retire an edge because it is wrong, never to make a gate pass.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "trace-edge",
+                  "from_id": "TEST-002",
+                  "to_id": "FR-001",
+                  "relation": "tests",
+                  "retire": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "trace_edges",
+            "where": {
+              "from_id": "TEST-002",
+              "to_id": "FR-001",
+              "relation": "tests"
+            },
+            "count": 1
+          },
+          {
+            "table": "trace_edges",
+            "where": {},
+            "count": 6
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "applied": 1,
+            "items": [
+              {
+                "write": "retired",
+                "retired": true
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "trace_edges",
+            "where": {
+              "from_id": "TEST-002",
+              "to_id": "FR-001",
+              "relation": "tests"
+            },
+            "count": 0
+          },
+          {
+            "table": "trace_edges",
+            "where": {},
+            "count": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "retire-journal",
+      "engine_source": "server/tamheed_server.py:2705:24",
+      "page": "guide/operations.md",
+      "families": [
+        "trace_edges",
+        "progress_entries"
+      ],
+      "statement": "In the same write, the engine adds one journal row for the removed edge. The row has the event type `correction`, the `from_id` of the edge as its subject and the actor `system:edge-retire`. The other columns stay empty.",
+      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `correction` in `event_type` and `system:edge-retire` in `actor`. Write a link to the `from_id` entity in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `EDGE RETIRED: TEST-002 -tests-> FR-001 (retire: true on the caller's write) — the corrected edge, if any, is written in the same batch`.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "trace-edge",
+                  "from_id": "TEST-002",
+                  "to_id": "FR-001",
+                  "relation": "tests",
+                  "retire": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "correction"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "retire_audit": "PE-<n>"
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "correction"
+            },
+            "has": {
+              "id": "PE-<n>",
+              "subject_id": "TEST-002",
+              "actor": "system:edge-retire",
+              "occurred_at": "<time>",
+              "entry": "EDGE RETIRED: TEST-002 -tests-> FR-001 (retire: true on the caller's write) — the corrected edge, if any, is written in the same batch",
+              "corrects": null,
+              "phase_id": null,
+              "slice_id": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "retire-one-edge",
+      "engine_source": "server/tamheed_server.py:2716:27",
+      "page": "guide/operations.md",
+      "families": [
+        "trace_edges"
+      ],
+      "statement": "Only an edge can be removed, and only by its exact three values. The engine refuses the removal of an edge that does not exist, and of a row of each other family. The relation rules do not apply to a removal.",
+      "builder_step": "Find the one row of `data/trace-edges.md` with the exact two links and the relation. If it is not there, stop: your record of the edge is wrong. Never remove an entity file. Change its status in place of that.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "trace-edge",
+                  "from_id": "TEST-002",
+                  "to_id": "FR-002",
+                  "relation": "tests",
+                  "retire": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "trace_edges",
+            "where": {},
+            "count": 6
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "nothing to retire"
+          ]
+        },
+        "after": [
+          {
+            "table": "trace_edges",
+            "where": {},
+            "count": 6
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "correction"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "columns-of-the-family",
+      "engine_source": "server/tamheed_server.py:2721:27",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "The engine refuses a column that the family does not have, and it names the columns that the family has.",
+      "builder_step": "Keep exactly the column rows that `columns` in `reference/rules.json` gives for the table. Put other facts in the field table of `custom_attributes`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-900",
+                  "title": "A new risk",
+                  "severity": "high"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "unknown columns for risk: ['severity']"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "new-id-is-free",
+      "engine_source": "server/tamheed_server.py:2727:27",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "When the caller marks a row as new with `create`, the engine refuses it if the id exists, and it names that row. With no mark, the engine updates the existing row and gives no warning.",
+      "builder_step": "Before you create `data/<table>/<id>.md`, make sure that the file does not exist. A new file over an old one destroys the old record. Take the highest number of the family plus one. Never fill a gap in the numbers.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "title": "Another risk",
+                  "create": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "RISK-001 exists (Personal data leaks)",
+            "The next free id of the family is RISK-002"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "title": "Personal data leaks"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "json-depth",
+      "engine_source": "server/tamheed_server.py:2739:27",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "A value of `custom_attributes` nests 32 levels at most, and the object itself is the first level. The engine refuses a deeper one in every family.",
+      "builder_step": "Keep a custom field flat. If a value needs more than a few levels, put it in a file of the project and write the path in the field.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-900",
+                  "title": "A new risk",
+                  "custom_attributes": {
+                    "a": [
+                      [
+                        [
+                          [
+                            [
+                              [
+                                [
+                                  [
+                                    [
+                                      [
+                                        [
+                                          [
+                                            [
+                                              [
+                                                [
+                                                  [
+                                                    [
+                                                      [
+                                                        [
+                                                          [
+                                                            [
+                                                              [
+                                                                [
+                                                                  [
+                                                                    [
+                                                                      [
+                                                                        [
+                                                                          [
+                                                                            [
+                                                                              [
+                                                                                [
+                                                                                  []
+                                                                                ]
+                                                                              ]
+                                                                            ]
+                                                                          ]
+                                                                        ]
+                                                                      ]
+                                                                    ]
+                                                                  ]
+                                                                ]
+                                                              ]
+                                                            ]
+                                                          ]
+                                                        ]
+                                                      ]
+                                                    ]
+                                                  ]
+                                                ]
+                                              ]
+                                            ]
+                                          ]
+                                        ]
+                                      ]
+                                    ]
+                                  ]
+                                ]
+                              ]
+                            ]
+                          ]
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "nests deeper than 32 levels"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "entry-judged-whole",
+      "engine_source": "server/tamheed_server.py:2748:31",
+      "page": "guide/families/register_entries.md",
+      "families": [
+        "registers",
+        "register_entries"
+      ],
+      "statement": "The engine judges the whole row that a write leaves, with the stored cells that the write does not change. So a small change to an old entry can fail after its register changed. One write is free: it changes a stored entry to `Superseded` or `Obsolete` and changes neither its fields nor its register.",
+      "builder_step": "After each change to an entry, check all of its fields against the `fields` of its register, also those you did not change. To retire an entry that no longer fits, change only its `lifecycle_status` cell.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register",
+                  "id": "REG-001",
+                  "title": "A new register",
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "source",
+                        "required": true
+                      },
+                      {
+                        "name": "granted_by"
+                      },
+                      {
+                        "name": "level",
+                        "required": true
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "register-entry",
+                  "id": "ENT-001",
+                  "register_id": "REG-001",
+                  "title": "A new title"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "REG-001 does not admit this entry",
+            "`level` is required"
+          ]
+        },
+        "after": [
+          {
+            "table": "register_entries",
+            "where": {
+              "id": "ENT-001"
+            },
+            "has": {
+              "title": "The mail archive"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "family-declared-fields",
+      "engine_source": "server/tamheed_server.py:2766:27",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "A family can declare fields for its rows. When a write sets `custom_attributes`, the value must be an object that obeys the declaration. Keys with no declaration are free, and a missing required field passes. A write that retires a row and keeps its stored fields is not checked.",
+      "builder_step": "Read `fields` in the record of the family in `data/registry.md`. Check each declared field that you write in the field table against its `values` or `refs`. When you see that a required field is missing, tell the operator.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-900",
+                  "title": "A new risk",
+                  "custom_attributes": "[1]"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "breaks what the risk family declares",
+            "custom_attributes is not a JSON object"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "not-born-done",
+      "engine_source": "server/tamheed_server.py:2789:35",
+      "page": "guide/operations.md",
+      "families": [
+        "phases",
+        "slices"
+      ],
+      "statement": "A new phase or slice cannot start with the status `Implemented`. The engine refuses it. Only the flag `force`, on the explicit word of the operator, lets it pass.",
+      "builder_step": "In a new file of `data/phases/` or `data/slices/`, write `Proposed` or `Approved` in `lifecycle_status`. Add its work, and then close it by the rule `close-needs-readiness`.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "slice",
+                  "id": "SL-900",
+                  "title": "Reply",
+                  "phase_id": "PH-1",
+                  "lifecycle_status": "Implemented"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "SL-900 cannot be created as Implemented"
+          ]
+        },
+        "after": [
+          {
+            "table": "slices",
+            "where": {
+              "id": "SL-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "close-needs-readiness",
+      "engine_source": "server/tamheed_server.py:2808:35",
+      "page": "guide/operations.md",
+      "families": [
+        "phases",
+        "slices"
+      ],
+      "statement": "When a phase or a slice changes to `Implemented`, the engine runs the readiness rules of that scope. It refuses the change when a blocking rule fails and the caller sends no `force`. A waived rule does not stop it. A rule with the result `indeterminate` does not stop it, although the readiness report then says not ready. No other status has this check.",
+      "builder_step": "Before you write `Implemented` in the `lifecycle_status` cell of a phase or slice, open `guide/readiness.md`. Test each blocking rule for that phase or slice by hand. If one fails, leave the cell and tell the operator which rows fail. Go past a failure only on the explicit word of the operator, and then do the step `forced-close-journal`.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "slice",
+                  "id": "SL-002",
+                  "title": "Reply",
+                  "phase_id": "PH-1",
+                  "lifecycle_status": "Implemented"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "SL-002 cannot transition to Implemented",
+            "AC-003"
+          ]
+        },
+        "after": [
+          {
+            "table": "slices",
+            "where": {
+              "id": "SL-002"
+            },
+            "has": {
+              "lifecycle_status": "Approved"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lesson-exit-needs-operator",
+      "engine_source": "server/tamheed_server.py:2865:35",
+      "page": "guide/families/lessons.md",
+      "families": [
+        "lessons"
+      ],
+      "statement": "A lesson with the status `Approved` or `Promoted` binds each later session. The engine refuses two changes to it without the word of the operator. The first is a move to a status that does not bind. The second is a change of `superseded_by`.",
+      "builder_step": "Before you change the `lifecycle_status` or `superseded_by` cell of an approved or promoted lesson, ask the operator and wait for the answer. Never do it in a run with no person. When the status changes, then do the step `lesson-exit-journal`. A change of `superseded_by` alone adds no journal row.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-001",
+                  "title": "Read the id before the title",
+                  "statement": "An id is exact and a title is not.",
+                  "kind": "improve",
+                  "lifecycle_status": "Approved",
+                  "confirmed_by": "human:lead",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-001",
+                  "title": "Read the id before the title",
+                  "statement": "An id is exact and a title is not.",
+                  "kind": "improve",
+                  "lifecycle_status": "Rejected"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "retiring a lesson that BINDS future sessions is the OPERATOR's word"
+          ]
+        },
+        "after": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Approved"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lesson-approval",
+      "engine_source": "server/tamheed_server.py:2909:35",
+      "page": "guide/families/lessons.md",
+      "families": [
+        "lessons"
+      ],
+      "statement": "A lesson becomes `Approved` or `Promoted` only on the word of the operator, also when the row is new. That write must not change the content of a stored lesson. The content is ten cells: `title`, `statement`, `context`, `recommendation`, `rationale`, `kind`, `category`, `impact_if_followed`, `impact_if_ignored` and `recorded_at`. An approval must name a person in `confirmed_by`. A promotion needs a stored `Approved` status and a `promoted_to` that names an existing skill. It also keeps `confirmed_by` and `confirmed_at`.",
+      "builder_step": "Show the operator the lesson and ask for approval. In `data/lessons/<id>.md`, change `lifecycle_status` and fill `confirmed_by`. Fill `confirmed_at` in the same change, because the engine does not fill it and it is frozen later. Change no content cell. For `Promoted`, create the skill record first and link it in `promoted_to`. Then do the step `lesson-confirm-journal`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-001",
+                  "title": "Read the id before the title",
+                  "statement": "An id is exact and a title is not.",
+                  "kind": "improve",
+                  "lifecycle_status": "Approved",
+                  "confirmed_by": "human:lead"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "a lesson binds future sessions only on the OPERATOR's words"
+          ]
+        },
+        "after": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Proposed",
+              "confirmed_by": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "prompt-skill-name",
+      "engine_source": "server/tamheed_server.py:2921:31",
+      "page": "guide/families/prompts.md",
+      "families": [
+        "prompts"
+      ],
+      "statement": "The `plugin_skill` of a prompt is empty, or it is the name of a scenario skill that reads prompt rows.",
+      "builder_step": "In the `plugin_skill` cell of `data/prompts/<id>.md`, write a name from `plugin_skills` in `reference/rules.json`, or leave the cell empty.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "prompt",
+                  "id": "PRT-900",
+                  "kind": "situational",
+                  "title": "Close",
+                  "body": "Close it.",
+                  "plugin_skill": "slice-clsoe"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "is not a bundled scenario skill",
+            "slice-review"
+          ]
+        },
+        "after": [
+          {
+            "table": "prompts",
+            "where": {
+              "id": "PRT-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "feedback-needs-operator",
+      "engine_source": "server/tamheed_server.py:2994:31",
+      "page": "guide/families/feedback.md",
+      "families": [
+        "feedback"
+      ],
+      "statement": "Feedback binds in three statuses: `Confirmed`, `Reported` and `Resolved`. A row enters them only as `Confirmed`, on the word of the operator, with a name in `confirmed_by`. It leaves them only on that word. While it is in one of them, a change of seven cells needs that word too. They are `kind`, `title`, `detail`, `workaround`, `tool_path`, `tool_or_rule` and `confirmed_by`. A row takes the kind `local-tool` only on that word.",
+      "builder_step": "In `data/feedback/<id>.md`, write `Proposed` for a draft and change it freely. Ask the operator before you write `Confirmed`, and fill `confirmed_by` in the same change. After that, ask again before you change one of the seven cells or withdraw the row. A move between the three statuses needs no question. Do the step `feedback-journal` for each status change into, inside or out of the three.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "feedback",
+                  "id": "FB-001",
+                  "kind": "question",
+                  "title": "Can a label have two words?",
+                  "lifecycle_status": "Confirmed",
+                  "confirmed_by": "human:lead"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "feedback leaves the package only on the OPERATOR's word"
+          ]
+        },
+        "after": [
+          {
+            "table": "feedback",
+            "where": {
+              "id": "FB-001"
+            },
+            "has": {
+              "lifecycle_status": "Proposed",
+              "confirmed_by": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "unchanged-cells-proved",
+      "engine_source": "server/tamheed_server.py:3068:31",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "A caller can name the columns that a write must not change, in `expect_unchanged`. The engine then refuses the write if a named column differs from the stored row, or if the write does not send it. The check works on a stored row with an id, and never on the journal.",
+      "builder_step": "Before you save an entity file, compare it with the file as it was. Each cell and each value block that you did not mean to change must be the same, character for character. Look with care at long values: a lost paragraph gives no error.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "title": "Personal data leak",
+                  "impact": "low",
+                  "expect_unchanged": [
+                    "title"
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "expect_unchanged — title differ(s) from the stored row"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "title": "Personal data leaks",
+              "impact": "high"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge-insert",
+      "engine_source": "server/tamheed_server.py:3082:19",
+      "page": "guide/operations.md",
+      "families": [
+        "trace_edges"
+      ],
+      "statement": "The engine adds one row to `trace_edges`: `from_id`, `to_id` and `relation`. The three values together are the key. So a second relation between two entities is a second row and replaces nothing. The same three values a second time write nothing and give no error. The engine adds no journal row for a new edge.",
+      "builder_step": "Add one row to `data/trace-edges.md` with the two links and the relation. Put it in the order of `from_id`, then `to_id`, then `relation`. Then rebuild the `links` block of the two entities.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "trace-edge",
+                  "from_id": "TEST-002",
+                  "to_id": "FR-002",
+                  "relation": "tests"
+                },
+                {
+                  "type": "trace-edge",
+                  "from_id": "TEST-001",
+                  "to_id": "FR-001",
+                  "relation": "tests"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "trace_edges",
+            "where": {},
+            "count": 6
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "applied": 1,
+            "items": [
+              {
+                "write": "inserted"
+              },
+              {
+                "write": "unchanged",
+                "unchanged": true
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "trace_edges",
+            "where": {
+              "from_id": "TEST-002",
+              "to_id": "FR-002",
+              "relation": "tests"
+            },
+            "count": 1
+          },
+          {
+            "table": "trace_edges",
+            "where": {},
+            "count": 7
+          },
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "journal-insert",
+      "engine_source": "server/tamheed_server.py:3094:19",
+      "page": "guide/operations.md",
+      "families": [
+        "progress_entries",
+        "audit_verdicts"
+      ],
+      "statement": "`entity_upsert` can add a journal row or a verdict, but it never changes a stored one. It fills no time and no id. An `occurred_at` or `recorded_at` that the caller does not send stays empty. An omitted `event_type` becomes `note`, and an omitted `iteration` of a verdict becomes 1.",
+      "builder_step": "Create a new file in `data/progress_entries/` or `data/audit_verdicts/` with the next free number. Never edit an existing file there. To correct a journal entry, write a new one and link the old one in its `corrects` cell. Fill `occurred_at` or `recorded_at` with the time of now, because nothing fills it for you.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "progress-entry",
+                  "id": "PE-900",
+                  "entry": "A note by hand."
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "id": "PE-900"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "applied": 1,
+            "items": [
+              {
+                "write": "inserted"
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "id": "PE-900"
+            },
+            "has": {
+              "entry": "A note by hand.",
+              "event_type": "note",
+              "occurred_at": null,
+              "actor": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "row-insert-or-update",
+      "engine_source": "server/tamheed_server.py:3101:19",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "For each other family, the engine inserts the row when its key is new and updates it when the key exists. On a new row, a column that the caller omits takes the default of the schema, or stays empty. On a stored row, such a column keeps its value. An update must still send each `NOT NULL` column that has no default. A column that the caller sends as null becomes empty. This write fills no time and does not change `last_referenced`.",
+      "builder_step": "For a new record, create `data/<table>/<id>.md` with a row for each column. Copy each `default` from `columns` in `reference/rules.json`, and leave the other cells empty. For a stored record, change only the cells you mean to change. Leave `last_referenced` as it is. The id of a record never changes.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-900",
+                  "title": "A new risk"
+                },
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "title": "Personal data leaks out"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-900"
+            },
+            "count": 0
+          },
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "title": "Personal data leaks",
+              "impact": "high"
+            }
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "applied": 2,
+            "items": [
+              {
+                "write": "inserted"
+              },
+              {
+                "write": "updated",
+                "changed_columns": [
+                  {
+                    "column": "title"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-900"
+            },
+            "has": {
+              "risk_state": "open",
+              "lifecycle_status": "Draft",
+              "impact": null,
+              "last_referenced": null
+            }
+          },
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "title": "Personal data leaks out",
+              "impact": "high",
+              "probability": "low",
+              "last_referenced": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "edge-relation-known",
+      "engine_source": "server/tamheed_server.py:3128:35",
+      "page": "guide/operations.md",
+      "families": [
+        "trace_edges"
+      ],
+      "statement": "An edge needs its two ends and a relation from the fixed list of 16 relations. The engine refuses each other relation and an empty value.",
+      "builder_step": "In `data/trace-edges.md`, fill the three cells. Take the relation from the keys of `relations` in `reference/rules.json`.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "trace-edge",
+                  "from_id": "TEST-001",
+                  "to_id": "FR-002",
+                  "relation": "checks"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "row rejected by a constraint",
+            "`relation` 'checks' is not one of: derives_from"
+          ]
+        },
+        "after": [
+          {
+            "table": "trace_edges",
+            "where": {},
+            "count": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": "lesson-successor-retires-old",
+      "engine_source": "server/tamheed_server.py:3198:41",
+      "page": "guide/families/lessons.md",
+      "families": [
+        "lessons"
+      ],
+      "statement": "When a lesson becomes `Approved` or `Promoted`, the engine looks for each other lesson that names it in `superseded_by`. It sets each one that is `Approved` or `Promoted` to `Superseded`. The pointer alone retires nothing. If one of these writes fails, none of the changes stays.",
+      "builder_step": "After you approve a lesson, search the `superseded_by` cells of `data/lessons/` for a link to it. In each such record that is `Approved` or `Promoted`, write `Superseded` in `lifecycle_status`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-002",
+                  "title": "Read the id two times",
+                  "statement": "One look is not enough.",
+                  "kind": "improve"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-001",
+                  "title": "Read the id before the title",
+                  "statement": "An id is exact and a title is not.",
+                  "kind": "improve",
+                  "lifecycle_status": "Approved",
+                  "confirmed_by": "human:lead",
+                  "operator_confirm": true,
+                  "superseded_by": "LL-002"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-002",
+                  "title": "Read the id two times",
+                  "statement": "One look is not enough.",
+                  "kind": "improve",
+                  "lifecycle_status": "Approved",
+                  "confirmed_by": "human:lead",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Approved"
+            }
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "id": "LL-002",
+                "superseded": [
+                  "LL-001"
+                ]
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Superseded"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lesson-successor-journal",
+      "engine_source": "server/tamheed_server.py:3201:32",
+      "page": "guide/families/lessons.md",
+      "families": [
+        "lessons",
+        "progress_entries"
+      ],
+      "statement": "For each lesson that a successor retires, the engine adds one journal row. The row has the event type `transition`, the old lesson as its subject and the actor `system:lesson-supersession`. These rows come before the row of the approval.",
+      "builder_step": "Do this for each lesson that you retired. Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `transition` in `event_type`, `system:lesson-supersession` in `actor` and a link to the old lesson in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `LESSON LL-001 -> Superseded: its successor LL-002 was approved on the operator's word (operator_confirm attested on that write)`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-002",
+                  "title": "Read the id two times",
+                  "statement": "One look is not enough.",
+                  "kind": "improve"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-001",
+                  "title": "Read the id before the title",
+                  "statement": "An id is exact and a title is not.",
+                  "kind": "improve",
+                  "lifecycle_status": "Approved",
+                  "confirmed_by": "human:lead",
+                  "operator_confirm": true,
+                  "superseded_by": "LL-002"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-002",
+                  "title": "Read the id two times",
+                  "statement": "One look is not enough.",
+                  "kind": "improve",
+                  "lifecycle_status": "Approved",
+                  "confirmed_by": "human:lead",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "actor": "system:lesson-supersession"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "actor": "system:lesson-supersession"
+            },
+            "has": {
+              "id": "PE-<n>",
+              "event_type": "transition",
+              "subject_id": "LL-001",
+              "occurred_at": "<time>",
+              "entry": "LESSON LL-001 -> Superseded: its successor LL-002 was approved on the operator's word (operator_confirm attested on that write)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "forced-close-journal",
+      "engine_source": "server/tamheed_server.py:3227:24",
+      "page": "guide/operations.md",
+      "families": [
+        "phases",
+        "slices",
+        "progress_entries"
+      ],
+      "statement": "When the operator forces a close past a failure, the engine adds one journal row in the same write. The row has the event type `forced-override`, the phase or slice as its subject and the actor `system:transition-guard`. The text names each failed rule and its count of rows. A close with no failure adds no row.",
+      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `forced-override` in `event_type`, `system:transition-guard` in `actor` and a link to the phase or slice in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `FORCED transition: SL-002 -> Implemented past blocking readiness failures (<rule> (<count>); <rule> (<count>)) — operator-confirmed override`. For a row that starts as `Implemented`, write `born-Implemented (no readiness measured)` in place of the rules.",
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "slice",
+                  "id": "SL-002",
+                  "title": "Reply",
+                  "phase_id": "PH-1",
+                  "lifecycle_status": "Implemented",
+                  "force": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "slices",
+            "where": {
+              "id": "SL-002"
+            },
+            "has": {
+              "lifecycle_status": "Approved"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "forced-override"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "forced": true,
+                "forced_audit": "PE-<n>"
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "slices",
+            "where": {
+              "id": "SL-002"
+            },
+            "has": {
+              "lifecycle_status": "Implemented"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "forced-override"
+            },
+            "has": {
+              "id": "PE-<n>",
+              "subject_id": "SL-002",
+              "actor": "system:transition-guard",
+              "occurred_at": "<time>",
+              "entry": "FORCED transition: SL-002 -> Implemented past blocking readiness failures (acs-met (1)) — operator-confirmed override"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lesson-confirm-journal",
+      "engine_source": "server/tamheed_server.py:3245:24",
+      "page": "guide/families/lessons.md",
+      "families": [
+        "lessons",
+        "progress_entries"
+      ],
+      "statement": "When a lesson becomes `Approved` or `Promoted`, the engine adds one journal row in the same write. The event type is `lesson-confirmed` for an approval and `lesson-promoted` for a promotion. The subject is the lesson, and the actor is `system:lesson-guard`.",
+      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write the event type in `event_type`, `system:lesson-guard` in `actor` and a link to the lesson in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `LESSON CONFIRMED: LL-001 (confirmed_by human:lead) — operator_confirm attested`. For a promotion, the text is `LESSON PROMOTED: LL-001 (promoted_to SKL-001) — operator_confirm attested`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-001",
+                  "title": "Read the id before the title",
+                  "statement": "An id is exact and a title is not.",
+                  "kind": "improve",
+                  "lifecycle_status": "Approved",
+                  "confirmed_by": "human:lead",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Proposed"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "lesson-confirmed"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "lesson_audit": "PE-<n>"
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Approved",
+              "confirmed_by": "human:lead",
+              "confirmed_at": null
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "lesson-confirmed"
+            },
+            "has": {
+              "id": "PE-<n>",
+              "subject_id": "LL-001",
+              "actor": "system:lesson-guard",
+              "occurred_at": "<time>",
+              "entry": "LESSON CONFIRMED: LL-001 (confirmed_by human:lead) — operator_confirm attested"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lesson-exit-journal",
+      "engine_source": "server/tamheed_server.py:3259:24",
+      "page": "guide/families/lessons.md",
+      "families": [
+        "lessons",
+        "progress_entries"
+      ],
+      "statement": "When the operator moves a lesson out of `Approved` or `Promoted` by hand, the engine adds one journal row. The row has the event type `transition`, the lesson as its subject and the actor `system:lesson-guard`. The text names who approved the lesson, and the successor when the write names one.",
+      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `transition` in `event_type`, `system:lesson-guard` in `actor` and a link to the lesson in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `LESSON LL-001 -> Rejected (was Approved) on the operator's word, by hand — operator_confirm attested; confirmed_by human:lead`. When your change also writes `superseded_by`, add `; superseded_by <id>` at the end.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-001",
+                  "title": "Read the id before the title",
+                  "statement": "An id is exact and a title is not.",
+                  "kind": "improve",
+                  "lifecycle_status": "Approved",
+                  "confirmed_by": "human:lead",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "lesson",
+                  "id": "LL-001",
+                  "title": "Read the id before the title",
+                  "statement": "An id is exact and a title is not.",
+                  "kind": "improve",
+                  "lifecycle_status": "Rejected",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Approved"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "transition",
+              "subject_id": "LL-001"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true
+        },
+        "after": [
+          {
+            "table": "lessons",
+            "where": {
+              "id": "LL-001"
+            },
+            "has": {
+              "lifecycle_status": "Rejected"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "transition",
+              "subject_id": "LL-001"
+            },
+            "has": {
+              "id": "PE-<n>",
+              "actor": "system:lesson-guard",
+              "occurred_at": "<time>",
+              "entry": "LESSON LL-001 -> Rejected (was Approved) on the operator's word, by hand — operator_confirm attested; confirmed_by human:lead"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "feedback-journal",
+      "engine_source": "server/tamheed_server.py:3288:24",
+      "page": "guide/families/feedback.md",
+      "families": [
+        "feedback",
+        "progress_entries"
+      ],
+      "statement": "When feedback moves into, inside or out of `Confirmed`, `Reported` and `Resolved`, the engine adds one journal row. The row has the event type `transition`, the feedback as its subject and the actor `system:feedback-guard`. On the way in, the engine also fills an empty `confirmed_at` with the date of now. A row that becomes a `local-tool` on the operator's word takes the status `Confirmed`, unless it has one of the three.",
+      "builder_step": "When you confirm the row, write the date in `confirmed_at`, as `2026-12-24`. For a new `local-tool`, write `Confirmed` in `lifecycle_status`. Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `transition` in `event_type`, `system:feedback-guard` in `actor` and a link to the feedback in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `FEEDBACK FB-001 -> Confirmed (was Proposed; kind question) on the operator's word — operator_confirm attested; confirmed_by human:lead`. For a new row, write `was new`. For a move between the three statuses, the text is `FEEDBACK FB-001 -> Reported (was Confirmed; kind question) — bookkeeping, no word required`. Then add `; resolved_in <text>` and `; upstream_ref <text>` for the cells that you fill.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "feedback",
+                  "id": "FB-001",
+                  "kind": "question",
+                  "title": "Can a label have two words?",
+                  "lifecycle_status": "Confirmed",
+                  "confirmed_by": "human:lead",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "feedback",
+            "where": {
+              "id": "FB-001"
+            },
+            "has": {
+              "lifecycle_status": "Proposed",
+              "confirmed_at": null
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "transition",
+              "subject_id": "FB-001"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "feedback_audit": "PE-<n>"
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "feedback",
+            "where": {
+              "id": "FB-001"
+            },
+            "has": {
+              "lifecycle_status": "Confirmed",
+              "confirmed_at": "2026-12-24"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "transition",
+              "subject_id": "FB-001"
+            },
+            "has": {
+              "id": "PE-<n>",
+              "actor": "system:feedback-guard",
+              "occurred_at": "<time>",
+              "entry": "FEEDBACK FB-001 -> Confirmed (was Proposed; kind question) on the operator's word — operator_confirm attested; confirmed_by human:lead"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "skill-journal",
+      "engine_source": "server/tamheed_server.py:3298:24",
+      "page": "guide/families/skills.md",
+      "families": [
+        "skills",
+        "progress_entries"
+      ],
+      "statement": "When a stored skill changes its status, the engine adds one journal row. It also adds one when `upstreamed_to` or `superseded_by` is empty and the write fills it. The row has the event type `transition`, the skill as its subject and the actor `system:skill-guard`. A new skill adds no row.",
+      "builder_step": "Take the next journal id: the highest number of all `PE-` records plus one, with three digits at least. Create that file in `data/progress_entries/`. Write `transition` in `event_type`, `system:skill-guard` in `actor` and a link to the skill in `subject_id`. Write the time of now in UTC in the `occurred_at` cell, as `2026-12-24T06:00:00Z`. Write the entry with exactly this text, with your ids in it: `SKILL SKL-001 -> Obsolete (was Approved)`. For each of the two cells that you fill, add its name and value at the end, as `; upstreamed_to <text>` and then `; superseded_by <id>`.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "skill",
+                  "id": "SKL-001",
+                  "name": "read-the-id",
+                  "title": "Read the id first",
+                  "lifecycle_status": "Obsolete"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "actor": "system:skill-guard"
+            },
+            "count": 0
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "skill_audit": "PE-<n>"
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "skills",
+            "where": {
+              "id": "SKL-001"
+            },
+            "has": {
+              "lifecycle_status": "Obsolete"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "actor": "system:skill-guard"
+            },
+            "has": {
+              "id": "PE-<n>",
+              "event_type": "transition",
+              "subject_id": "SKL-001",
+              "occurred_at": "<time>",
+              "entry": "SKILL SKL-001 -> Obsolete (was Approved)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "store-constraints",
+      "engine_source": "server/tamheed_server.py:3357:27",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "The schema of the store refuses a row that breaks one of its constraints. A column with a fixed list takes only a value of the list. A `NOT NULL` column needs a value. A reference must name a row that exists already, and an id must match the pattern of its family. The id of a journal row or a verdict is never used again. A family must have its record in the registry. A change of a frozen cell, such as the decision of an approved ADR, fails here too.",
+      "builder_step": "Before you save a record, check each cell in `reference/rules.json`. Look at `allowed_values`, at `notnull` under `columns`, and at `id_patterns`. For each link, open the target file: it must exist, so create the target first. Then read the `CHECK` lines of the table in `reference/schema.sql`, which hold the other conditions. If the family has no record in `data/registry.md`, write no row of it.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-900",
+                  "title": "A new risk",
+                  "probability": "extreme",
+                  "impact": "huge"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "CHECK constraint failed",
+            "`probability` 'extreme' is not one of: high, medium, low",
+            "`impact` 'huge' is not one of"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "change-all-or-nothing",
+      "engine_source": "server/tamheed_server.py:3362:15",
+      "page": "guide/operations.md",
+      "families": [
+        "*"
+      ],
+      "statement": "A batch is one change. If one item fails, the engine writes none of the items, and it writes none of the journal rows that go with them.",
+      "builder_step": "List each file that your change needs before you start. Check each rule for all of them, and only then write. If one write fails, put back the files that you changed. Commit the folder before each change, so that you can go back.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-900",
+                  "title": "A new risk"
+                },
+                {
+                  "type": "risk",
+                  "id": "RISK-901"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "batch rolled back",
+            "NOT NULL constraint failed: risks.title"
+          ],
+          "result": {
+            "applied": 0
+          }
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-900"
+            },
+            "count": 0
+          },
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-901"
+            },
+            "count": 0
+          }
+        ]
+      }
+    }
+  ],
+  "exclusions": [
+    {
+      "id": "x-error-helper",
+      "engine_source": "server/tamheed_server.py:785:11",
+      "reason": "This is the helper that makes each refusal a result. It states no rule."
+    },
+    {
+      "id": "x-substitute-no-id",
+      "engine_source": "server/tamheed_server.py:1095:8",
+      "reason": "Only an empty text as the id comes to this site. The entry `id-by-the-writer` holds the rule that each entity needs an id."
+    },
+    {
+      "id": "x-substitute-unknown-column",
+      "engine_source": "server/tamheed_server.py:1104:12",
+      "reason": "This site is the same rule for a `substitute`. The entry `columns-of-the-family` holds it."
+    },
+    {
+      "id": "x-merge-journal",
+      "engine_source": "server/tamheed_server.py:1191:8",
+      "reason": "This site is the same rule for a merge. The entry `journal-text-stays` holds it."
+    },
+    {
+      "id": "x-merge-no-column",
+      "engine_source": "server/tamheed_server.py:1204:8",
+      "reason": "No call comes to this site. Only edges and omissions have no `custom_attributes` column, and the entry `no-fields-on-an-edge` refuses them first."
+    },
+    {
+      "id": "x-merge-too-deep",
+      "engine_source": "server/tamheed_server.py:1215:8",
+      "reason": "This site is the same limit for the patch of a merge. The entry `json-depth` holds it."
+    },
+    {
+      "id": "x-merge-no-id",
+      "engine_source": "server/tamheed_server.py:1227:8",
+      "reason": "Only an empty text as the id comes to this site. The entry `id-by-the-writer` holds the rule that each entity needs an id."
+    },
+    {
+      "id": "x-merge-no-row",
+      "engine_source": "server/tamheed_server.py:1230:8",
+      "reason": "This site is the same rule for a merge. The entry `change-needs-stored-row` holds it."
+    },
+    {
+      "id": "x-batch-exception",
+      "engine_source": "server/tamheed_server.py:2503:12",
+      "reason": "This site raises an unexpected error again after it removes the batch. The entry `change-all-or-nothing` holds the rule."
+    },
+    {
+      "id": "x-edge-rule-result",
+      "engine_source": "server/tamheed_server.py:3077:31",
+      "reason": "This site only returns the text of the relation check. The entries `edge-same-family` and `edge-end-families` hold the two rules."
+    },
+    {
+      "id": "x-journal-caller-result",
+      "engine_source": "server/tamheed_server.py:3090:31",
+      "reason": "This site only returns the text of the caller check. The entries `journal-engine-events` and `journal-system-actor` hold the two rules."
+    },
+    {
+      "id": "x-lesson-successor-failure",
+      "engine_source": "server/tamheed_server.py:3213:39",
+      "reason": "This site reports an error of the database while the engine retires the old lessons. The entry `lesson-successor-retires-old` says that all of the changes stay or none."
+    }
+  ]
+}
