@@ -26,6 +26,7 @@ _FIELD_HEADER = ["custom field", "value"]
 _LEFT_OUT = " (left out)"  # the end of a reference to a row that the export leaves out
 _BLOCK_FORMS = {"(long)": "marked", "(fenced)": "fenced"}
 
+_TABLE_NAME = re.compile("[a-z_]+")
 _RECORD = re.compile(f"{MARK}record table=(.*) -->")
 _VALUE = re.compile(f"{MARK}value ((?:column|field)=.*) -->")
 _BUILT = re.compile(f"{MARK}built name=(.*) -->")
@@ -170,12 +171,40 @@ def _read_rules(root: Path) -> _Rules:
         rules = json.loads(file.text)
     except json.JSONDecodeError as error:
         raise Malformed(_RULES, error.lineno, "form: the file is not JSON") from error
+    except (RecursionError, ValueError) as error:  # too many levels, or an integer with too many digits
+        raise Malformed(_RULES, 1, "form: the JSON reader cannot read the file") from error
+    if not isinstance(rules, dict) or not _has_the_shape(rules["columns"], rules["families"], rules["references"]):
+        raise Malformed(_RULES, 1, "form: the file has not the shape of the format")
     families = [family["table"] for family in rules["families"]]
+    ends = [item[key] for item in rules["references"] for key in ("table", "target")]
+    # The file is part of the folder, and a path comes from a name. So this check comes before each path.
+    for name in [*families, *rules["columns"], *ends]:
+        if not _TABLE_NAME.fullmatch(name):
+            raise Malformed(_RULES, 1, "form: a table name can hold only the letters a to z and _")
     any_family = {(item["table"], item["column"]) for item in rules["references"] if item["target"] == "entity_index"}
     targets = {(item["table"], item["column"]): [item["target"]] for item in rules["references"]}
     targets.update(dict.fromkeys(any_family, families))
     names = {table: _entity_names(root / "data" / table) for table in families}
     return _Rules(rules["columns"], families, targets, any_family, names)
+
+
+def _has_the_shape(columns: object, families: object, references: object) -> bool:
+    """Tell if the three parts of `rules.json` hold all that the reader uses."""
+    def items(value: object, **types: type) -> bool:
+        return isinstance(value, list) and all(
+            isinstance(item, dict) and all(type(item.get(key)) is kind for key, kind in types.items())
+            for item in value)
+
+    if not (isinstance(columns, dict)
+            and all(items(table, name=str, type=str, pk=bool) for table in columns.values())
+            and all(column["type"] in ("TEXT", "INTEGER") for table in columns.values() for column in table)
+            and items(families, table=str)
+            and items(references, table=str, column=str, target=str, in_links=bool)):
+        return False
+    return (all(any(column["name"] == "id" for column in columns.get(family["table"], [])) for family in families)
+            and all(any(column["pk"] for column in columns.get(table, []))
+                    for table, _, _ in (_PACKAGE, _REGISTRY, _OMISSIONS))
+            and len(columns.get(_EDGES[0], [])) == 3)
 
 
 def _entity_names(folder: Path) -> list[str]:

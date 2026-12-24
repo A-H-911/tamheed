@@ -322,6 +322,8 @@ does not apply the two bounds of `fields_of`: `mdparse` applies them to the whol
 | A reference or an edge end that is not the link of section 4 | The row of the cell | `link` |
 | A left-out reference whose id is an entity of the folder, or whose name `file_name` does not write | The row of the cell | `link` |
 | A left-out reference in a column that has one family as its `target` | The row of the cell | `link` |
+| A table name in `reference/rules.json` with a character outside `a` to `z` and `_` | Line 1 of that file | `form` |
+| `reference/rules.json` with another shape than section 10 gives, or nested too deep | Line 1 of that file | `form` |
 | A cell that the codec refuses | The row of the cell | `form` |
 | A `(long)` or `(fenced)` cell with no block | The row of the cell | `block` |
 | A `(fields)` cell with no field table | The row of the cell | `field` |
@@ -370,6 +372,8 @@ codec.
 - **Files.** `parse` reads the files that section 6 names. It does not refuse a file that
   is absent or one that it does not know: `validate` compares the set of files. Only
   `render` refuses a path that is too long and a clash of letter case.
+- **The last newline.** A reader accepts a file under `data/` that does not end with a
+  newline. The writer always ends a file with one.
 
 ## 6. The files under `data/`
 
@@ -681,8 +685,20 @@ More rules for the table above:
 - `mdparse.Malformed` names the file by its path and the line by its number, from 1. When
   the codec raises its own `Malformed`, `mdparse` raises its own. The line is then the row
   of the cell, or the opening marker of the block (section 5.6).
+- `mdparse` builds a path from a table name of `reference/rules.json`, and that file is
+  part of the folder. So it refuses a table name that is not made of the letters `a` to `z`
+  and `_` only. The refusal is `Malformed` for `reference/rules.json`, line 1, with the word
+  `form`. So a name cannot lead outside the folder.
+- `mdparse` follows a symbolic link and a junction inside the folder. `validate` follows a
+  junction and a link to a file. It does not enter a symbolic link to a folder, and it
+  reports the files there as absent. This build has no guard for a link. Do not run the
+  tool on a folder that you do not trust.
 - `mdparse.parse` raises `FileNotFoundError` when `reference/rules.json` is absent, and
   `KeyError` when it lacks one of the three keys. `validate` gives the code 2 for each.
+- A `reference/rules.json` that is JSON and has another shape than section 10 gives is not
+  in the format. The same holds for one that is nested too deep for the JSON reader. Each
+  is `Malformed` for that file, line 1, with the word `form`. `mdparse` raises no other
+  exception for the content of that file.
 - `mdparse.built` reads an entity file through the record reader, because a fenced value can
   hold a line that looks like a marker. So it raises `Malformed` for a broken record. It
   gives the text after the carriage returns are removed.
@@ -702,7 +718,13 @@ More rules for the table above:
   folder with other padding or more empty lines is clean. It compares each other file with a
   fresh export, after it removes the carriage returns.
 - A finding of `validate` is one line of printable ASCII. It names the file, the table, the
-  id and the column. It never holds the value of a column.
+  key of the row and the column. It holds no value of a column outside the key. The key of
+  an edge is its two ids and its relation, as the folder gives them.
+- `validate` compares built text exactly, after it removes the carriage returns. Other
+  padding or one more empty line inside a built block makes the block stale.
+- `validate` ignores a folder whose name starts with a dot, as the reader does. A viewer can
+  keep its settings there. A file whose name starts with a dot is an extra file, and
+  `.gitattributes` is the one such file of the export. An empty folder is no finding.
 - The code is 1 for a file that is not in the format. The finding then gives the file, the
   line and the reason word. The code is 2 when the check cannot run. The causes are a store
   that `source` refuses, a folder with no `reference/rules.json`, other versions in that

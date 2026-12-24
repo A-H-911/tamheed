@@ -285,6 +285,21 @@ class FaultTest(FolderCase):
         (self.out / "reference/rules.json").write_bytes(b"{")
         self.findings("reference/rules.json: the file differs", "reference/rules.json, line 1: the file is not in")
 
+    def test_a_rules_file_that_is_nested_too_deep(self) -> None:
+        deep = "[" * 50_000 + "]" * 50_000
+        text = (self.out / "reference/rules.json").read_text(encoding="utf-8")
+        for content in (deep, text.replace("{", f'{{"deep": {deep},', 1)):
+            (self.out / "reference/rules.json").write_bytes(content.encode("utf-8"))
+            self.findings("reference/rules.json: the file differs",
+                          "reference/rules.json, line 1: the file is not in the format (form)")
+
+    def test_a_rules_file_of_another_shape(self) -> None:
+        rules = facts.rules()
+        for value in ([], 7, {**rules, "columns": []}, {**rules, "families": [7]}, {**rules, "references": {"x": 1}}):
+            (self.out / "reference/rules.json").write_text(json.dumps(value), encoding="utf-8")
+            self.findings("reference/rules.json: the file differs",
+                          "reference/rules.json, line 1: the file is not in the format (form)")
+
 
 class SameContentTest(FolderCase):
     """A folder that a person wrote in another way, with the same content, is clean."""
@@ -379,7 +394,7 @@ class StoppedTest(FolderCase):
 
     def test_other_versions(self) -> None:
         rules = facts.rules()
-        for value in ({**rules, "versions": {**rules["versions"], "engine": "x"}}, [], {}):
+        for value in ({**rules, "versions": {**rules["versions"], "engine": "x"}}, {**rules, "versions": None}, {}):
             self.rules.write_text(json.dumps(value), encoding="utf-8")
             self.stopped(self.check(), "versions")
 

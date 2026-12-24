@@ -67,12 +67,15 @@ def _one_line(text: str) -> str:
 
 
 def _check_versions(root: Path, rules: dict) -> None:
-    """Stop when another build wrote the folder. The reader refuses a file that is not JSON."""
+    """Stop when another build wrote the folder.
+
+    The reader refuses a file that is not JSON, that is nested too deep, or that is not an object.
+    """
     try:
         found = json.loads((root / _RULES).read_bytes())
-    except ValueError:
+    except (ValueError, RecursionError):
         return
-    if not isinstance(found, dict) or found.get("versions") != rules["versions"]:
+    if isinstance(found, dict) and found.get("versions") != rules["versions"]:
         raise _Stopped(f"the versions in {_RULES} are not the versions of this build")
 
 

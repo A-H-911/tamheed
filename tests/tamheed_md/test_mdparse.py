@@ -9,7 +9,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
@@ -321,6 +322,106 @@ class RefusalTest(FolderTest):
     def test_rules_that_are_not_json(self):
         self.write("reference/rules.json", '{\n"columns": }')
         self.refuses("reference/rules.json", 2, "form")
+
+    def test_rules_that_are_nested_too_deep(self):
+        deep = "[" * 50_000 + "]" * 50_000
+        good = json.dumps(RULES)
+        for text in ("[" * 2000 + "]" * 2000, deep, good[:-1] + f', "more": {deep}}}',
+                     good[:-1] + ', "more": ' + "9" * 5000 + "}"):  # Python refuses so long an integer
+            self.write("reference/rules.json", text)
+            for call in (mdparse.parse, mdparse.built):
+                self.refuses("reference/rules.json", 1, "form", call)
+
+    def test_each_part_of_the_rules_in_another_shape(self):
+        """Put a value of each JSON type in the place of each part that the reader uses."""
+        places = [(), ("columns",), ("families",), ("references",), ("columns", "requirements"),
+                  ("columns", "trace_edges"), ("columns", "requirements", 0), ("families", 0), ("references", 0),
+                  ("families", 0, "table"), *(("columns", "requirements", 0, key) for key in ("name", "type", "pk")),
+                  *(("references", 0, key) for key in ("table", "column", "target", "in_links"))]
+        for place in places:
+            for value in (None, 5, "a text", [], {}):
+                rules = json.loads(json.dumps(RULES))
+                part = rules
+                for key in place[:-1]:
+                    part = part[key]
+                if place:
+                    part[place[-1]] = value
+                else:
+                    rules = value
+                self.write("reference/rules.json", json.dumps(rules))
+                same_shape = value == [] and place in (("families",), ("references",)) or (
+                    value == "a text" and place[-1:] in (("name",), ("column",)))
+                for call in (mdparse.parse, mdparse.built):
+                    with self.subTest(place=place, value=value, call=call.__name__):
+                        if place == () and value == {}:  # an object that lacks the three keys
+                            with self.assertRaises(KeyError):
+                                call(self.out)
+                        elif same_shape:
+                            self.gives_rows_or_malformed(call)
+                        else:
+                            self.refuses("reference/rules.json", 1, "form", call)
+
+    def gives_rows_or_malformed(self, call: Callable) -> None:
+        """No other exception leaves the call. A test that raises one reads as an error."""
+        try:
+            self.assertIsInstance(call(self.out), dict)
+        except mdparse.Malformed:
+            pass
+
+    def test_an_absent_key_inside_the_rules(self):
+        for place in (("columns", "requirements", 0, "name"), ("columns", "requirements", 0, "type"),
+                      ("columns", "packages", 0, "pk"), ("families", 0, "table"), ("references", 0, "table"),
+                      ("references", 0, "column"), ("references", 0, "target"), ("references", 0, "in_links"),
+                      # a table that the reader needs, and a column that each entity needs
+                      *(("columns", name) for name in ("packages", "entity_types", "omissions", "trace_edges",
+                                                       "requirements")),
+                      ("columns", "requirements", 0), ("columns", "omissions", 0), ("columns", "trace_edges", 0)):
+            rules = json.loads(json.dumps(RULES))
+            part = rules
+            for key in place[:-1]:
+                part = part[key]
+            del part[place[-1]]
+            with self.subTest(place):
+                self.refuses_the_rules(rules)
+
+    def refuses_the_rules(self, rules: dict) -> None:
+        self.write("reference/rules.json", json.dumps(rules))
+        for call in (mdparse.parse, mdparse.built):
+            self.refuses("reference/rules.json", 1, "form", call)
+
+    def test_a_table_name_that_can_leave_the_folder(self):
+        first_family, *families = RULES["families"]
+        first_reference, *references = RULES["references"]
+        for name in ("../x", "..", ".", "/etc", "C:/x", "C:\\x", "C:", "a/b", "a\\b", "Requirements", "a.b", "a1",
+                     "", "a b", "requirements\n", "\u0430", None, 5, True, ["requirements"], {"a": 1}):
+            with self.subTest(ascii(name)):
+                self.refuses_the_rules({**RULES, "families": [*families, {**first_family, "table": name}]})
+                for key in ("table", "target"):
+                    self.refuses_the_rules({**RULES, "references": [*references, {**first_reference, key: name}]})
+                if isinstance(name, str):  # a key of a JSON object is always text
+                    self.refuses_the_rules({**RULES, "columns": {**RULES["columns"], name: []}})
+
+    def test_a_family_outside_the_folder_is_not_read(self):
+        outside = self.out.parent / "outside"
+        shutil.copytree(EXPORT / "data" / "requirements", outside)
+        shutil.copyfile(EXPORT / "data" / "requirements.md", self.out.parent / "outside.md")
+        self.assertTrue((self.out / "data" / "../../outside").is_dir())
+        opened = []
+        real_read, real_list = Path.read_bytes, Path.iterdir
+
+        def read(path: Path) -> bytes:
+            opened.append(path)
+            return real_read(path)
+
+        def listed(path: Path) -> Iterator[Path]:
+            opened.append(path)
+            return real_list(path)
+
+        family = {**RULES["families"][0], "table": "../../outside"}
+        columns = {**RULES["columns"], "../../outside": RULES["columns"]["requirements"]}
+        with mock.patch.object(Path, "read_bytes", read), mock.patch.object(Path, "iterdir", listed):
+            self.refuses_the_rules({**RULES, "families": [family], "columns": columns})
+        self.assertEqual(set(opened), {self.out / "reference/rules.json"})
 
     def test_rules_that_are_absent_or_lack_a_key(self):
         for key in ("columns", "families", "references"):

@@ -961,3 +961,25 @@ line (T13b). The field export of this milestone holds `data/` and `reference/` o
 **The probes of the census agents** are in `plans/evidence/scripts-264/census-probes/`, one
 folder for each of T2a to T2e. They are the scripts that proved the entries. They hold the
 path of this machine's checkout, as the other evidence folders do.
+
+**Security, found after the M1 commit** (the commit's own review, then T6):
+
+| Finding | State |
+|---|---|
+| `mdparse` made a path from a table name of the folder's own `reference/rules.json`. A name such as `../../x` left the folder. | **Fixed.** A name outside `[a-z_]+` is refused: `form`, line 1 of that file. A test puts a real folder at the outside place and records each file that the reader opens. |
+| A symbolic link or a junction inside the folder is followed, by `mdparse` and by `validate`. Measured by T6 on this machine for a folder and for a file. | **Open, for T14** (the security review of this plan). `FORMAT.md` section 12 states the limit. The fix is one shared check that the resolved place of a path is inside the resolved folder, used by both modules. |
+| The findings of `validate` | They hold no value of a row, so a file read from outside does not reach the console through them. A `Malformed` reason of the reader can hold text of a file: the command line (T13b) must print the file, the line and the word only. |
+
+**`validate` tested as a black box, before the push** (a side note to the operator was right:
+T7 wrote 53 of its 54 tests after its code, and I had accepted that):
+
+| Check | Result |
+|---|---|
+| An independent agent that read the contract and no code or test of `validate` and of the reader. It seeded about 58,900 changes on `full`, `hostile` and `behind`: a hand catalogue of 745, and a sweep of each line, cell and link of 208 files. | **0 escapes, 0 false alarms, 0 wrong places.** Each fault gave code 1 and named a changed file. No finding held a value outside a key. |
+| The same agent, one crash | A `reference/rules.json` nested 3,000 levels or more made `validate` raise `RecursionError`. My probe then found that a file of another JSON shape left the reader as `TypeError`. **Fixed** in both modules: each is `Malformed`, `form`, line 1. |
+| My own run: 5,121 one-line changes of 40 files through `validate` | No exception. 4,563 gave code 1. The 558 clean ones are legal by section 5.7 (an empty line, padding, the delimiter row) or change nothing. |
+| Its unclear points | Settled in `FORMAT.md` sections 5.7 and 12: the last newline, a dot folder, an empty folder, built text compared exactly, the key of an edge in a finding. |
+
+The scripts are in `plans/evidence/scripts-264/seed-validate/`, `fuzz_validate.py` and
+`deep_rules.py`. Not covered by that agent: symbolic links, a file system that knows letter
+case, two faults at one time, a store of field size.
