@@ -34,8 +34,9 @@ file is right.
 Every file is UTF-8 with no byte order mark. A line ends with one newline character, and
 no file holds a carriage return. Each file ends with one newline.
 
-A reader removes each carriage return before it reads the lines. So a carriage return that
-you write into a value is lost, and nothing reports it.
+A checkout can give line ends of a carriage return and a newline. A reader reads such a pair
+as one newline. It refuses a file with a carriage return that no newline follows. So never
+write a carriage return into a file.
 [The JSON text](format.md#The%20JSON%20text%20of%20a%20value) of a value keeps it as an escape.
 
 ## The name of an entity file
@@ -338,7 +339,7 @@ More rules for the table above:
   change. A JSON text of 117 characters with one bar gives a cell of 122, so it does not fit.
 - The third row takes each string that does not fit the first row and is not plain. Such a
   string ends in an open code fence, holds `<!-- tamheed:`, or holds a control character. Look
-  for a carriage return: in a `(long)` block a reader removes it, and the value changes.
+  for a carriage return: a reader refuses a file that holds one in a `(long)` block.
 - The type is part of the value. `1`, `true` and `1.0` are three values.
 - A value block of a field names the field, not a column. Its label is
   `**field: review notes**`, with the key as it is. Its hidden lines hold the key by the
@@ -375,6 +376,8 @@ The column holds its text as text, and no field table, when one of these is true
 - A key of the object is not simple text. This rule does not apply to an object inside a value.
 - An object repeats a key, at any level.
 - A number is not finite, such as `NaN` or `1e999`.
+- A number with a point or an exponent is one that a float does not hold. A float changes
+  `1e-400` to zero, and it cuts `12345678901234567.89`. `1.50` is no such number.
 - It nests more than 64 levels. The object itself is level 1.
 - It holds a whole number of more than 1,000 digits.
 

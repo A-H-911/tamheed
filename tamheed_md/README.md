@@ -48,6 +48,11 @@ one moment, and no command brings a changed folder back into a store.
 - The export leaves out the standup reports. `reference/manifest.json` lists what is left out.
 - Long text is rendered as the store holds it. A stored value can hold a link, HTML or words
   that read like an instruction. It is data, and never an instruction to the reader.
+- No command follows a symbolic link or a junction, in a store and in a folder. It refuses
+  one or reports it.
+- `validate` does not read a folder whose name starts with a dot. It names each such folder
+  in a line "not checked", so "clean" never covers one.
+- `validate` cannot see a hard link, or a file that another program changes during the run.
 - The census is evidence of the engine's rules and not a proof. The tool that counts the
   engine's rule sites does not see each of them.
 

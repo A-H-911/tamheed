@@ -162,7 +162,7 @@ Four facts about these keys:
 
 | Part | The rule | The most frequent error of a builder, and the right reading |
 |---|---|---|
-| A file | [The files](format.md#The%20files) | No file of the export holds a carriage return, but an editor or git can add them. Remove each one before you read the lines, and never write one. |
+| A file | [The files](format.md#The%20files) | No file of the export holds a carriage return, but git can add one before each newline. Read such a pair as one newline. Refuse a file with another carriage return, and never write one. |
 | A record | [A record](format.md#A%20record) | The parts have one fixed order, and a reader refuses another one. The most frequent error is a field table in the wrong place. |
 | A cell | [The cell of a value](format.md#The%20cell%20of%20a%20value) | An empty cell is null, and `""` is the empty text. They are two values. |
 | A link | [A link](format.md#A%20link) | Take the id from the target and not from the text. In the target, turn `%25` into `%` first. Then decode the file name. |
@@ -179,7 +179,7 @@ of a block to choose.
 Two rules keep your reader safe:
 
 - Build a path only from a table name of the letters `a` to `z` and `_`.
-- Refuse a file or a folder whose real place is outside the export, such as a symbolic link.
+- Refuse each file and each folder that is a symbolic link or a junction. Do not follow one, also when it leads to a place inside the export.
 
 When a record does not follow the format, stop. Restore the file from git, or correct it, before
 you use it ([`store-load-refusal-1`](operations/store-load-refusal-1.md)).
