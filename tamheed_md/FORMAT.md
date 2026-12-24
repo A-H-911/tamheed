@@ -564,9 +564,16 @@ implementation, so the reader and the writer stay two separate works.
 | `export/` | The export of `snapshot.json`: `data/` and `reference/rules.json`. That `rules.json` holds the three keys that the reader and the writer use, for 15 tables. | `mdrender` gives these bytes. `mdparse` reads them back. |
 | `malformed/cases.json` | `{"file", "as", "line", "reason"}`: a file that replaces the file `as` of `export/`. `parse` refuses it at `line`, and the reason holds the word `reason`. | `mdparse` |
 
-## 14. Two points that wait for the operator
+## 14. What Obsidian does with this format
 
-| Point | State |
+Measured on Obsidian 1.16.2, on the export of the golden store (plan 264, section 11.5).
+
+| Point | Result |
 |---|---|
-| The target of a link to a file name that holds `%` | This file writes `%25`. The operator opens both forms in Obsidian (check 5 of the T0 stop). |
-| The limit of 120 characters | The plan fixes it. In one field store, 59 of 100 titles are longer, so their cell in the family table is `[(long)](...)`. The operator rules at the T0 stop. |
+| Links | Obsidian resolves each link of the format. It counts each one for the backlinks and for the graph. |
+| The target of a link to a file name that holds `%` | The form of section 4 (`%25`) opens the file for each character. The file name as it is opens the file for `%2F` and not for `%7C`. So `link_target` is right. |
+| Marker lines | Reading view hides each one. Live Preview shows each one as a grey comment line. |
+| Long text | Both views format the text between two marker lines. |
+| The graph | Each relation of the store is a line between two entity files. The family tables, `trace-edges.md` and `index.md` add 71 of 100 lines, and the `links` block draws 10 of 14 relations in both directions. The operator rules on two fixes at the T0 stop. |
+| A value with a code fence that never closes | The rest of the page shows as code, the marker lines show, and Obsidian does not count the links of the `links` block. The operator rules on this at the T0 stop. |
+| The limit of 120 characters | The plan fixes it. In one field store, 59 of 100 titles are longer. The operator rules at the T0 stop. |

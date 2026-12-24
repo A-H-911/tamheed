@@ -682,3 +682,65 @@ T2e is large for one sub-agent. I decide at wave 2 whether to split it by module
 The five checks of the Obsidian sample, and four decisions that the sample shows:
 the link form to an encoded file name, a value with a fence that never closes, the limit of
 120 characters, and the text in `AC-153`.
+
+### 11.5 The Obsidian check, measured by the main agent (operator's order, 2026-12-24)
+
+The operator declined to open the sample and ordered a check by tool. No desktop tool was
+connected. I started a second Obsidian 1.16.2 with its own profile folder
+(`--user-data-dir`, so the operator's settings were not read or changed) and a debug port,
+on a copy of the sample. A Node script read Obsidian's own link index and the rendered
+pages over the DevTools protocol (`plans/evidence/scripts-264/cdp.mjs`, `ob_*.js`).
+
+| Check | Result | Measured by |
+|---|---|---|
+| 1. Links are followed | **Pass.** 37 files indexed, 115 links resolved, 0 unresolved. 36 rendered links were clicked on 6 pages (a record, the edge table, a family table with its `(long)` cells, both encoded files): each opened its file. | `metadataCache.resolvedLinks`, `unresolvedLinks`; a click on each `a.internal-link` |
+| 2. Backlinks and the graph | **Pass.** The backlinks of `FR-001` hold `AC-001`, `SL-001`, `DEC-001`, `PE-002`, `trace-edges`, `requirements` (and `acceptance_criteria`, `progress_entries`, `checks`). The local graph draws each line. | `getBacklinksForFile`; a screenshot of the local graph |
+| 3. Long text is formatted | **Pass.** The statement shows a heading, bold text, its own table and a link. The field `review notes` shows a heading and a list. | the page's DOM in both views; two screenshots |
+| 4. No marker text shows | **Reading view: pass** (0 marker lines). **Live Preview: each marker line shows as a grey comment line** (9 on `FR-001`). That is how Obsidian shows a comment in its editing view. | the text of the page in each view |
+| 5. An encoded file name opens | **Pass, and the form is settled.** The `%25` form resolves for `FR-9%2Fx.md` and for `FR-10%7Cx.md`. The file name as it is resolves for `%2F` only: Obsidian reads `%7C` as `\|` and finds no file. `FORMAT.md` keeps `link_target`. | a probe note with four links, in the copy |
+
+What the pages also showed:
+
+| Observation | Consequence |
+|---|---|
+| A value with a fence that never closes (`FR-003`): the rest of the page is one code block, three marker lines show, and the links of the `Links` list are not indexed. | A loss in the viewer, and a loss of links. The operator rules. |
+| A value block has no visible name in Reading view. The reader sees `statement \| (long)` in the table and then text with no label. | A proposal for the operator: one visible label line before each block. |
+| The family table of `requirements` has 17 columns. At Obsidian's default line width the `title` column is about 70 pixels wide, so a short title wraps over six lines. | A longer inline limit makes this worse. The table needs fewer columns or the limit stays. The operator rules. |
+| Obsidian shows the file name as a title above the page, so the `# <name>` line reads as a second title. | Kept: the line names the file in every other viewer. |
+
+### 11.6 How the golden export was made, and the two guards
+
+The 152 codec pairs are hand-written, and they agreed with `ref.py` at the first
+comparison. The 33 files of `export/` and the 24 malformed files came from `ref.py` and a
+read by eye. If `ref.py` reads `FORMAT.md` wrongly, the reader and the writer could copy
+the fault. Two guards:
+
+1. Each brief for T5 and T6 says: where a golden file differs from `FORMAT.md`, stop and
+   report it. Never make the code match the golden file.
+2. Before T6 starts, a new agent that reads only `FORMAT.md`, `snapshot.json` and `export/`
+   writes a set of the files by hand and reports each difference. It never reads
+   `plans/evidence/scripts-264/`.
+
+### 11.7 The graph (the operator's finding, 2026-12-24)
+
+The operator opened the sample and reported that the graph view does not show the relations
+of the files rightly. Measured on the same second Obsidian, against the rows of the store:
+
+| Measure | Result |
+|---|---|
+| The default global graph | 37 nodes and 87 lines. 19 nodes are entities. 25 lines join two entity files. **62 lines (71%) are not relations of the store**: they come from the family tables, `trace-edges.md`, `index.md` and `checks.md`. |
+| The lines between entity files, against the store | The store holds 14 relations between two entities (edges and reference columns) and 1 edge of an entity to itself. Each one is drawn. None is missing and none is made up. As lines with no arrow, drawn equals true. |
+| Direction | 10 of the 14 relations are drawn in both directions, because the `Links` list of the target links back. Only the 4 relations of the journal keep one direction. |
+| The local graph of `FR-001` | 10 nodes. 5 are not entities: `requirements`, `acceptance_criteria`, `progress_entries`, `trace-edges`, `checks`. |
+| The kind of a relation | Obsidian's graph has no label on a line. No format can show it there. |
+
+Two fixes, each measured in the copy:
+
+| Fix | Result |
+|---|---|
+| **Excluded files.** One file, `.obsidian/app.json`, with `userIgnoreFilters` that names the family tables, `trace-edges.md` and `index.md`. | The global graph and the local graph hold entities only: 19 nodes and 25 lines, and 5 nodes and 7 lines for `FR-001`. Each link in a page still works. `FR-001` keeps its 9 backlinks. Side effect: Obsidian's search leaves those files out. |
+| A filter in `.obsidian/graph.json` (`path:/^data\/[a-z_]+\//`) | The global graph holds entities only. Obsidian keeps the filter. The local graph is not changed. |
+| **Incoming entries as text.** In the `Links` list, an entry of the form `from` is text with the path as code, not a link. | With the first fix: 19 nodes and 15 lines, and the set of drawn arrows **equals** the set of the store's relations, each in its true direction. The backlinks pane still lists each source, because Obsidian builds it from the link of the source. |
+
+Both fixes change the product: the first adds a viewer file to the export, the second
+changes section 7.1 of `FORMAT.md`. The operator rules.
