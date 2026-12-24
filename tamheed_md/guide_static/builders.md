@@ -423,7 +423,8 @@ record only when its status is `Superseded` or `Obsolete`.
    ([`verdict-values`](operations/verdict-values.md)).
 5. Copy the `iteration` of `data/package.md` ([`verdict-iteration`](operations/verdict-iteration.md)).
 6. Write the time of the clock in `recorded_at`, in UTC, as `YYYY-MM-DDTHH:MM:SSZ`. Never guess a
-   time ([`verdict-time`](operations/verdict-time.md)).
+   time. When you cannot read the clock, ask the operator for the time before the write
+   ([`verdict-time`](operations/verdict-time.md)).
 7. Leave `custom_attributes` and `last_referenced` empty ([`journal-item-keys`](operations/journal-item-keys.md)).
 8. Never change an older verdict. The verdict with the highest number is the current one. Write no
    journal entry for a verdict ([`verdict-append`](operations/verdict-append.md)).
@@ -452,7 +453,8 @@ record only when its status is `Superseded` or `Obsolete`.
 6. Write `human:<name>` or `agent:<session>` in `actor`. An actor that starts with `system:` is for
    a step of this guide that gives you that exact actor ([`journal-system-actor`](families/progress_entries/journal-system-actor.md)).
 7. Write the time of the clock in `occurred_at`, in UTC. When the event was earlier, say so in
-   `entry` ([`journal-time`](operations/journal-time.md)).
+   `entry`. When you cannot read the clock, ask the operator for the time before the write
+   ([`journal-time`](operations/journal-time.md)).
 8. Link `subject_id`, `phase_id` and `slice_id` only to files that exist ([`journal-values`](operations/journal-values.md)).
 9. To correct an entry, write a new one with `correction` in `event_type`. Link the old one in
    `corrects` ([`journal-append`](operations/journal-append.md)).

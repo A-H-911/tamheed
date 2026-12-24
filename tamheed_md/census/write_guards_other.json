@@ -2549,7 +2549,7 @@
         "audit_verdicts"
       ],
       "statement": "`audit_record` writes the time of the write in `recorded_at`, in UTC, with the form `YYYY-MM-DDTHH:MM:SSZ`. A caller of the tool cannot choose it.",
-      "builder_step": "Read the clock of the computer. Write that time in the cell `recorded_at` of the new verdict file, in UTC, with the form `YYYY-MM-DDTHH:MM:SSZ`. Never guess a time.",
+      "builder_step": "Read the clock of the computer. Write that time in the cell `recorded_at` of the new verdict file, in UTC, with the form `YYYY-MM-DDTHH:MM:SSZ`. Never guess a time. When you cannot read the clock, ask the operator for the time before the write. Do not write the record without it.",
       "example": {
         "fixture": "trial",
         "steps": [
@@ -3034,7 +3034,7 @@
         "progress_entries"
       ],
       "statement": "The engine writes the time of the write in `occurred_at` of each row that a tool appends, in UTC, with the form `YYYY-MM-DDTHH:MM:SSZ`. It is not the time of the event that the text tells.",
-      "builder_step": "Read the clock of the computer. Write that time in the cell `occurred_at` of the new row, in UTC, with the form `YYYY-MM-DDTHH:MM:SSZ`. When the event was earlier, say so in `entry`.",
+      "builder_step": "Read the clock of the computer. Write that time in the cell `occurred_at` of the new row, in UTC, with the form `YYYY-MM-DDTHH:MM:SSZ`. When the event was earlier, say so in `entry`. Never guess a time. When you cannot read the clock, ask the operator for the time before the write. Do not write the record without it.",
       "example": {
         "fixture": "empty",
         "steps": [

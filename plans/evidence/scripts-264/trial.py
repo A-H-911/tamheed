@@ -1,6 +1,7 @@
 """Plan 264, T15: the harness of the trial. It builds each job, and it judges each result.
 
     python trial.py prepare <repo-root> <trial-root> [<field-package-copy>]
+                                    with TRIAL_TIME set, each task also gives that time (the second run)
     python trial.py judge <repo-root> <trial-root> <job>          J2 to J6: rows and built text
     python trial.py selftest <repo-root> <trial-root>             the judge on a perfect and on an idle agent
 
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import collections
 import json
+import os
 import re
 import shutil
 import sys
@@ -117,7 +119,8 @@ def prepare(field: Path | None) -> None:
         export.export_data(store, work, product.pages_for)
         shutil.copytree(store, home / "twin" / store.name)
         _engine(home / "twin" / store.name, steps_of, ids)
-        (home / "task.txt").write_text(task.format(**ids) + "\n\n" + GUIDE + "\n", encoding="utf-8")
+        clock = f" The time now is {os.environ['TRIAL_TIME']} (UTC)." if os.environ.get("TRIAL_TIME") else ""
+        (home / "task.txt").write_text(task.format(**ids) + clock + "\n\n" + GUIDE + "\n", encoding="utf-8")
         print(job, "prepared:", sum(1 for p in work.rglob("*") if p.is_file()), "files")
     _fresh("J0")[1].mkdir()
     if field:

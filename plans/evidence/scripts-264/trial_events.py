@@ -11,6 +11,7 @@ The boundary is checked after the run. Nothing enforces it during the run.
 """
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -30,9 +31,12 @@ KNOWN = {
 
 
 def outside(value: str) -> bool:
+    # `~`, `$NAME` and `%NAME%` mean a place that only the session knows: such a value is outside
+    if value.lstrip().startswith("~") or "$" in value or "%" in value:
+        return True
     if ".." in value.replace("\\", "/").split("/"):
         return True
-    place = os.path.normcase(os.path.realpath(os.path.join(work, value.split("*")[0])))
+    place = os.path.normcase(os.path.realpath(os.path.join(work, re.split(r"[*?\[{]", value)[0])))
     return place[:1] != work[:1] or os.path.commonpath([work, place]) != work
 
 
