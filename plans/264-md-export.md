@@ -1270,3 +1270,25 @@ tool, it says when it compared no row, and it names each folder that it did not 
 **The owners:** the store reader (T4), the reader (T6) and export with validate (T7) each
 got one batch from the three reviews. The main agent fixed the shared code, the command
 line, the fixtures and the tests at the exact bounds.
+
+### 11.22 M4: the trial and the final record (T15, T16, 2026-12-25)
+
+**The cost, asked before a run.** The operator chose a pilot first (J0 and J3, 3 USD for each
+job), the model Opus, and J1 on the field copy. After the pilot (1.26 USD) the operator
+approved the other five jobs under 5 USD for each. The whole trial cost 5.63 USD.
+
+**Before the question, the advisor found three gaps, all closed with no agent run.** Three
+guide texts still gave the rules from before M3 (commit `c95b3ff`). The answer of each job
+lay beside the folder of its agent: each agent now holds a folder with nothing beside it,
+and a run with a call outside it is void. J1 took its expected links from this tool: they
+now come from the engine's `trace_query`.
+
+**The result:** J0 clean. J1, J2, J3 and J6 pass. J4 passes with a made-up time. J5 is no
+full pass: its verdict has no time. The cause of both is the harness: it forbade each
+program, and the guide says to read the clock. Also the harness did not forbid the shell,
+and one job ran two plain `cat` calls on its own folder. The record is
+`plans/evidence/264-trial.md`, and the final record is `plans/evidence/264-final.md`.
+
+**The acceptance of T15 says "each job's rows equal the engine's, ids and times aside".** J5
+differs only in a time, and that time is empty. The record calls it no full pass, and the
+operator decides if a second run of J4 and J5 is worth about 2 USD.
