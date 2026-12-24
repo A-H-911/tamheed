@@ -13,6 +13,8 @@ in an exported folder. This file adds the types, the function signatures and the
 <out>/index.md
 <out>/guide/      format.md  families/<table>.md  operations.md  gates.md  readiness.md
                   builders.md  workflows.md  method.md  not-in-this-export.md  coverage.md
+                  operations/<id>.md  gates/<id>.md  readiness/<id>.md  families/<table>/<id>.md
+                                        one page for each rule of the census
 <out>/data/       package.md  registry.md  omissions.md  trace-edges.md
                   <table>/<name>.md     the record of one entity
                   <table>.md            the family table, built text
@@ -21,6 +23,16 @@ in an exported folder. This file adds the types, the function signatures and the
 ```
 
 A path in this file is relative to `<out>` and uses `/`.
+
+**One page for each rule** (the operator's ruling of 2026-12-24). A census entry names a
+page: `guide/operations.md`, `guide/gates.md`, `guide/readiness.md` or the page of a family.
+The entry has a page of its own in the folder of that name: `guide/readiness/<id>.md` for an
+entry of `guide/readiness.md`. The file name is the id of the entry. The named page is then
+an index with one row for each entry. A row has a link to the page of the entry, and one
+sentence that says what the rule is. A reader opens the index, and then only the rules that its work needs. An
+entry that names a page that a person wrote (`guide/format.md`, `guide/builders.md`) has no
+page of its own: that page carries it. An entry with no place in the export is a row of
+`guide/not-in-this-export.md`.
 
 ## 2. Bytes and lines
 
@@ -241,10 +253,12 @@ value.
 `fields_of(text)` of `tamheed_md/__init__.py` decides. It gives the fields when the text
 obeys all of these rules:
 
-1. It is a JSON object by the engine's rule: each key one time, each number finite.
-2. It nests 64 levels at most.
-3. It holds no integer of more than 1000 digits.
-4. Each key of the object is simple text.
+1. It is a JSON object by the engine's rule: each key one time, each number finite. The
+   rule for a key holds at each level: an object inside a value cannot repeat a key.
+2. It nests 64 levels at most. The object itself is level 1.
+3. It holds no integer of more than 1000 digits, at any level.
+4. Each key of the object itself is simple text. A key of an object inside a value can be
+   any text.
 
 For each other text it gives `None`. Then the text is plain text of the column, and rows 6
 to 9 of section 5.2 apply.
@@ -555,7 +569,11 @@ The id order sorts by three keys:
 
 1. The text up to the first `-`, with that `-`. An id with no `-` has the empty text here.
 2. The digits that follow that `-` directly, as a number. No digit there gives 0. So `FR-x9`
-   has the number 0.
+   has the number 0. The number is what SQLite's `CAST(... AS INTEGER)` reads from the text
+   after that `-`. It skips spaces there, and it reads one sign: `FR--9` has the number -9.
+   A number past 9223372036854775807 is read as that number. An id with no `-` gives its
+   own digits from the start. The id patterns of the schema admit none of these but a long
+   number.
 3. The whole id, as text.
 
 SQLite does the sort, with the expression `ID_ORDER_SQL`. A test holds that expression

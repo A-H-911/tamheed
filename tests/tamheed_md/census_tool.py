@@ -32,6 +32,11 @@ The kinds of a place in the code, each found by the syntax tree:
 A census file passes `count` when each site of its scope is the `engine_source` of exactly one
 entry or one exclusion, and no entry names a site outside the scope.
 
+An entry can also describe a rule that this tool cannot see: a list that a report adds, a
+condition in a CHECK line of the schema, a warning. Its `engine_source` is `unseen:` and then
+the place, for example `unseen:server/tamheed_server.py:4547`. `count` accepts it, one time for
+one place, and prints how many a file has. The factual review of plan 264 found such rules.
+
 `run` builds the fixture of each example in a temporary folder, freezes the clock, calls the
 steps and compares. The result of a step is normalized first: the frozen time reads `<time>`,
 and an id that the engine gave to a journal row or a verdict reads `PE-<n>` or `AV-<n>`.
@@ -315,13 +320,29 @@ def totals(sites: list[Site]) -> dict[str, int]:
     return dict(sorted(out.items()))
 
 
+UNSEEN = "unseen:"
+
+
+def _is_unseen(key: object) -> bool:
+    """Tell if an entry names a rule that this tool cannot see: `unseen:` and then its place."""
+    return isinstance(key, str) and key.startswith(UNSEEN) and len(key) > len(UNSEEN)
+
+
+def unseen(census: dict) -> int:
+    """Count the entries of a census file for a rule that this tool cannot see."""
+    return sum(1 for item in census.get("entries", []) if _is_unseen(item.get("engine_source")))
+
+
 def check_census(census: dict, sites: list[Site]) -> list[str]:
     """Give one line for each fault of a census file against the sites of its scope."""
     named = [item.get("engine_source") for item in census.get("entries", []) + census.get("exclusions", [])]
     wanted = {s.key for s in sites}
+    more = {key for key in named if _is_unseen(key)}
     faults = [f"missing: {key}" for key in sorted(wanted - set(named), key=str)]
-    faults += [f"not a site of this scope: {key}" for key in sorted({str(k) for k in named} - wanted)]
-    faults += [f"named {named.count(key)} times: {key}" for key in sorted(wanted) if named.count(key) > 1]
+    faults += [f"not a site of this scope: {key}" for key in sorted({str(k) for k in named} - wanted - more)]
+    faults += [f"named {named.count(key)} times: {key}" for key in sorted(wanted | more) if named.count(key) > 1]
+    faults += [f"an exclusion cannot name a rule that the tool cannot see: {item.get('id')!r}"
+               for item in census.get("exclusions", []) if _is_unseen(item.get("engine_source"))]
     for item in census.get("entries", []):
         if not item.get("id") or bool(item.get("page")) == bool(item.get("no_place_here")):
             faults.append(f"an entry needs an id and one of page, no_place_here: {item.get('id')!r}")
@@ -465,7 +486,9 @@ def main(argv: list[str]) -> int:
         out.write(f"{argv[1]}: {len(sites)} sites {json.dumps(totals(sites))}\n")
         if len(argv) == 2:
             return 0
-        faults = check_census(json.loads(Path(argv[2]).read_text(encoding="utf-8")), sites)
+        census = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
+        faults = check_census(census, sites)
+        out.write(f"entries for a rule that this tool cannot see: {unseen(census)}\n")
         out.write("".join(f"FAULT {fault}\n" for fault in faults) or "the census file covers each site one time\n")
         return 1 if faults else 0
     if argv[:1] == ["run"] and len(argv) == 2:

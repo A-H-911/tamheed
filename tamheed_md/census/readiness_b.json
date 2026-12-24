@@ -2,6 +2,7 @@
   "entries": [
     {
       "id": "package-acs-slice-bound",
+      "summary": "A criterion with an empty `retired_in` fails when its `slice_id` is empty.",
       "engine_source": "readiness:package:acs-slice-bound",
       "page": "guide/readiness.md",
       "helpers": [
@@ -113,6 +114,7 @@
     },
     {
       "id": "package-clarifications-open",
+      "summary": "The rule fails when a text of a live record holds a right `[NEEDS-CLARIFICATION]` marker for an open question, with the exceptions on its page.",
       "engine_source": "readiness:package:clarifications-open",
       "page": "guide/readiness.md",
       "helpers": [
@@ -244,6 +246,7 @@
     },
     {
       "id": "package-prose-ids-resolve",
+      "summary": "A text of a live record fails when it names, outside code, an id that no record has, with the exceptions on its page.",
       "engine_source": "readiness:package:prose-ids-resolve",
       "page": "guide/readiness.md",
       "helpers": [
@@ -371,6 +374,7 @@
     },
     {
       "id": "package-prompt-ids-resolve",
+      "summary": "The title or body of a live prompt fails when it names, outside code, an id that no record has, with exceptions on its page.",
       "engine_source": "readiness:package:prompt-ids-resolve",
       "page": "guide/readiness.md",
       "helpers": [
@@ -502,6 +506,7 @@
     },
     {
       "id": "package-prose-plain-english",
+      "summary": "A live text in the columns that the page lists, or the latest handoff, fails when it breaks a hard plain-English rule.",
       "engine_source": "readiness:package:prose-plain-english",
       "page": "guide/readiness.md",
       "helpers": [
@@ -516,7 +521,7 @@
       "scope": "package",
       "severity": "advisory",
       "population": "Each cell of eleven tables that holds more than white space, in the columns that `constants` lists. Only live rows are read. A row is retired when its `lifecycle_status` is `Superseded` or `Obsolete`. An empty `lifecycle_status`, and a table with no such column, count as live. Then one more text: the `entry` of the latest handoff. That is the row of `data/progress_entries/` with the event type `handoff` and the highest number in its id. The reported population is the count of texts, with `unit: texts`.",
-      "test": "A text passes when the linter gives no hard finding for it, in strict mode and in English. A text fails with one hard finding or more. The item is `<row id>.<column>: <rule> x<count>`, with a comma between two rules, for example `FR-001.statement: semicolon x1`. `counts` gives the total for each rule over all texts. The linter reads the text as Markdown. It drops code blocks, quoted lines, HTML comments and horizontal lines. When the text starts with a line of `---`, it reads only the `description` of that first part. It reads a code span as one word. It joins the lines of a paragraph. Each paragraph, list item, heading and table cell is one block. `constants` gives each hard rule. An exact twin of this rule needs the source of the linter, the engine file `server/ste_lint.py`. A builder who has only this page can apply the rules by hand, and can differ on a few texts.",
+      "test": "A text passes when the linter gives no hard finding for it, in strict mode and in English. A text fails with one hard finding or more. The item is `<row id>.<column>: <rule> x<count>`, with a comma between two rules, for example `FR-001.statement: semicolon x1`. `counts` gives the total for each rule over all texts. The linter reads the text as Markdown. It drops fenced code blocks, lines that start with `>` and horizontal lines. It does not drop an indented code block. It drops an HTML comment that starts its line, up to the end of the line where the comment ends. It reads a comment that follows other words on its line. Of a link or an image, it reads the text and drops the target. So the words of a target give no finding, and they do not count for the length of a sentence. It reads a bare URL. When the text starts with a line of `---`, it reads only the `description` of that first part. It reads a code span as one word. It joins the lines of a paragraph. Each paragraph, list item, heading and table cell is one block. `constants` gives each hard rule. An exact twin of this rule needs the source of the linter, the engine file `server/ste_lint.py`. A builder who has only this page can apply the rules by hand, and can differ on a few texts.",
       "special_statuses": [
         {
           "status": "indeterminate",
@@ -732,6 +737,7 @@
     },
     {
       "id": "package-lessons-confirmed",
+      "summary": "A lesson fails while its status is `Proposed`, because it waits for the word of the operator.",
       "engine_source": "readiness:package:lessons-confirmed",
       "page": "guide/readiness.md",
       "helpers": [
@@ -879,6 +885,7 @@
     },
     {
       "id": "package-lessons-superseded-binding",
+      "summary": "An `Approved` or `Promoted` lesson fails when the lesson that its `superseded_by` names is also `Approved` or `Promoted`.",
       "engine_source": "readiness:package:lessons-superseded-binding",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1062,6 +1069,7 @@
     },
     {
       "id": "package-waivers-open-ended",
+      "summary": "A waiver fails when its `applies_to` and its `expires` are both empty.",
       "engine_source": "readiness:package:waivers-open-ended",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1184,6 +1192,7 @@
     },
     {
       "id": "package-feedback-unanswered",
+      "summary": "A feedback record with the status `Reported` fails when its `resolved_in` is empty, unless its `kind` is `local-tool`.",
       "engine_source": "readiness:package:feedback-unanswered",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1328,6 +1337,7 @@
     },
     {
       "id": "package-register-entries-conform",
+      "summary": "A live register entry fails when its custom fields break the declaration of its register, and a field that is not declared breaks it too.",
       "engine_source": "readiness:package:register-entries-conform",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1342,7 +1352,7 @@
       "scope": "package",
       "severity": "advisory",
       "population": "The live rows of `data/register_entries/`. A row is retired when its `lifecycle_status` is `Superseded` or `Obsolete`. An empty `lifecycle_status`, and a table with no such column, count as live. Each entry is read against the present declaration of the register that its `register_id` names. The declaration is the list in the custom field `fields` of that row in `data/registers/`. The status of the register is not read. The reported population is the count of every row of `data/register_entries/`, the retired ones included, with `scoped: false`.",
-      "test": "An entry passes when its custom fields obey the declaration. Each custom field must be a declared one. A field that is `null` or absent has no value. A field with no value breaks the declaration only when the declaration says `required: true`. An empty list, `false` and `0` are values. When the field declares `values`, the value must be one of them, with the same type: `1` is not `true`. When it declares `refs: true`, the value is one id or a list of ids, and each one is a known id. The known ids are the ids of all entity files under `data/`, in each family folder. Add the key of each standup report that `reference/manifest.json` lists under `left_out` with the table `standup_reports`. The engine knows those rows, and the export leaves them out. The whole value must be null or one JSON object with no key two times. An object stands as `(fields)`, or as its JSON text when `guide/format.md` says so. Another value gives the one problem `custom_attributes is not a JSON object`. The rule lists the id of each entry that fails, in the id order of `guide/format.md`. `problems` gives the texts of the causes for each entry.",
+      "test": "An entry passes when its custom fields obey the declaration. Each custom field must be a declared one. A field that is `null` or absent has no value. A field with no value breaks the declaration only when the declaration says `required: true`. An empty list, `false` and `0` are values. When the field declares `values`, the value must be one of them, with the same type: `1` is not `true`. When it declares `refs: true`, the value is one id or a list of ids, and each one is a known id. The known ids are the ids of all entity files under `data/`, in each family folder. Add the key of each standup report that `reference/manifest.json` lists under `left_out` with the table `standup_reports`. The engine knows those rows, and the export leaves them out. The whole value must be null or one JSON object. No object in it holds one key two times, at any level. `NaN`, `Infinity` and `-Infinity` are not JSON values, so a text that holds one as a value is no object here. A text that nests too deep for the JSON reader of the engine is no object too. The engine states no number for that depth. Many JSON readers accept a repeated key and `NaN`, so look for them yourself. An object stands as `(fields)`, or as its JSON text when `guide/format.md` says so. Another value gives the one problem `custom_attributes is not a JSON object`. The rule lists the id of each entry that fails, in the id order of `guide/format.md`. `problems` gives the texts of the causes for each entry.",
       "special_statuses": [
         {
           "status": "not applicable",
@@ -1518,6 +1528,7 @@
     },
     {
       "id": "package-declared-attributes",
+      "summary": "A live record of a family with declared fields fails when its custom fields break that declaration, and a field not declared is free.",
       "engine_source": "readiness:package:declared-attributes",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1531,7 +1542,7 @@
       "scope": "package",
       "severity": "advisory",
       "population": "The live rows of each family that declares fields. A family declares them in the custom field `fields` of its record in `data/registry.md`. An empty list declares nothing, and that family is not read. A row is retired when its `lifecycle_status` is `Superseded` or `Obsolete`. An empty `lifecycle_status`, and a table with no such column, count as live. The reported population is the count of the rows that were read. Its `table` names the tables that were read, with a comma between two of them.",
-      "test": "A row passes when its custom fields obey the declaration of its family. A custom field that the family does not declare is free here. A field that is `null` or absent has no value. A field with no value breaks the declaration only when the declaration says `required: true`. An empty list, `false` and `0` are values. When the field declares `values`, the value must be one of them, with the same type: `1` is not `true`. When it declares `refs: true`, the value is one id or a list of ids, and each one is a known id. The known ids are the ids of all entity files under `data/`, in each family folder. Add the key of each standup report that `reference/manifest.json` lists under `left_out` with the table `standup_reports`. The engine knows those rows, and the export leaves them out. The whole value must be null or one JSON object with no key two times. An object stands as `(fields)`, or as its JSON text when `guide/format.md` says so. Another value gives the one problem `custom_attributes is not a JSON object`. The rule lists the id of each row that fails, by family name and then in the id order of `guide/format.md`. `problems` gives the texts of the causes. `counts` gives the number of failed rows for each family.",
+      "test": "A row passes when its custom fields obey the declaration of its family. A custom field that the family does not declare is free here. A field that is `null` or absent has no value. A field with no value breaks the declaration only when the declaration says `required: true`. An empty list, `false` and `0` are values. When the field declares `values`, the value must be one of them, with the same type: `1` is not `true`. When it declares `refs: true`, the value is one id or a list of ids, and each one is a known id. The known ids are the ids of all entity files under `data/`, in each family folder. Add the key of each standup report that `reference/manifest.json` lists under `left_out` with the table `standup_reports`. The engine knows those rows, and the export leaves them out. The whole value must be null or one JSON object. No object in it holds one key two times, at any level. `NaN`, `Infinity` and `-Infinity` are not JSON values, so a text that holds one as a value is no object here. A text that nests too deep for the JSON reader of the engine is no object too. The engine states no number for that depth. Many JSON readers accept a repeated key and `NaN`, so look for them yourself. An object stands as `(fields)`, or as its JSON text when `guide/format.md` says so. Another value gives the one problem `custom_attributes is not a JSON object`. The rule lists the id of each row that fails, by family name and then in the id order of `guide/format.md`. `problems` gives the texts of the causes. `counts` gives the number of failed rows for each family.",
       "special_statuses": [
         {
           "status": "not applicable",
@@ -1690,6 +1701,7 @@
     },
     {
       "id": "package-blocks-lifted",
+      "summary": "A record that waits by `blocked_by` edges is listed as a failure when it is not settled and each of its blockers is settled.",
       "engine_source": "readiness:package:blocks-lifted",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1899,6 +1911,7 @@
     },
     {
       "id": "package-lessons-note-budget",
+      "summary": "An `Approved` lesson fails after place 20 of a list that holds each pinned lesson first and then 10 others at most.",
       "engine_source": "readiness:package:lessons-note-budget",
       "page": "guide/readiness.md",
       "helpers": [
@@ -2407,6 +2420,7 @@
     },
     {
       "id": "package-handoff-current",
+      "summary": "A `work-done` or `transition` journal entry fails when it comes after the latest handoff, or when no handoff exists.",
       "engine_source": "readiness:package:handoff-current",
       "page": "guide/readiness.md",
       "helpers": [
@@ -2533,6 +2547,7 @@
     },
     {
       "id": "package-handoff-repeated",
+      "summary": "The rule fails when a line stands word for word in the latest three handoffs, with the lines that do not count on its page.",
       "engine_source": "readiness:package:handoff-repeated",
       "page": "guide/readiness.md",
       "helpers": [
@@ -2678,6 +2693,7 @@
     },
     {
       "id": "package-lessons-stranded",
+      "summary": "A `Promoted` lesson fails when its skill is `Obsolete` or `Superseded` and has an empty `superseded_by` and an empty `upstreamed_to`.",
       "engine_source": "readiness:package:lessons-stranded",
       "page": "guide/readiness.md",
       "helpers": [
@@ -2877,6 +2893,7 @@
     },
     {
       "id": "phase-acs-met",
+      "summary": "Each criterion of the slices of the phase, with an empty `retired_in`, fails when its latest verdict is not `Met` or it has none.",
       "engine_source": "readiness:phase:acs-met",
       "page": "guide/readiness.md",
       "helpers": [
@@ -2999,6 +3016,7 @@
     },
     {
       "id": "phase-slices-closed",
+      "summary": "Each slice of the phase with an empty `retired_in` fails unless its status is `Implemented`, `Superseded`, `Obsolete` or `Rejected`.",
       "engine_source": "readiness:phase:slices-closed",
       "page": "guide/readiness.md",
       "helpers": [
@@ -3132,6 +3150,7 @@
     },
     {
       "id": "phase-wbs-done",
+      "summary": "Each work item of the phase or of its slices fails unless its status is `Implemented`, `Superseded`, `Obsolete` or `Rejected`.",
       "engine_source": "readiness:phase:wbs-done",
       "page": "guide/readiness.md",
       "helpers": [
@@ -3265,6 +3284,7 @@
     },
     {
       "id": "phase-defects-closed",
+      "summary": "Each `critical` or `high` defect found in the phase or in its slices fails while its status is `Open` or `In-progress`.",
       "engine_source": "readiness:phase:defects-closed",
       "page": "guide/readiness.md",
       "helpers": [
@@ -3413,6 +3433,7 @@
     },
     {
       "id": "phase-defects-minor",
+      "summary": "Each `medium` or `low` defect found in the phase or its slices fails while it is `Open` or `In-progress`, and this never blocks.",
       "engine_source": "readiness:phase:defects-minor",
       "page": "guide/readiness.md",
       "helpers": [
@@ -3549,7 +3570,113 @@
       }
     },
     {
+      "id": "phase-human-required",
+      "summary": "This list names each execution gate whose `applies_to` is exactly the phase, for a person to answer, and it is never a failure.",
+      "engine_source": "unseen:server/tamheed_server.py:4508",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report",
+        "human_required"
+      ],
+      "scope": "phase",
+      "severity": "advisory",
+      "population": "The records of `data/execution_gates/` whose `applies_to` names the phase.",
+      "test": "The report of a phase lists each execution gate whose `applies_to` is exactly that phase, and a person answers it. The list has the name `human_required`. For each gate it gives the id, the `gate_kind`, the `definition` and the `outcome`, in the text order of the ids. The engine does not judge a gate, so this list has no `pass` and no `fail`. The list never changes `ready`, and it never stops a close. Before you close the phase, read each gate of the list. Ask the operator about each one with an empty `outcome`.",
+      "special_statuses": [
+        {
+          "status": "no gate for this scope",
+          "condition": "The list is empty. The report says nothing more about it."
+        },
+        {
+          "status": "a gate with the outcome `Hold`",
+          "condition": "The report lists it as each other gate. `ready` can still be true. The close of the phase does not need a `force` because of the gate."
+        },
+        {
+          "status": "a gate of another record",
+          "condition": "The list leaves out the gates of the slices of the phase. Read them with `slice-human-required`. It leaves out a gate with an empty `applies_to` too."
+        },
+        {
+          "status": "waived",
+          "condition": "Never. A waiver names a readiness rule, and this list is not one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "kinds of a gate that the list holds",
+          "value": [
+            "ready",
+            "done",
+            "checkpoint",
+            "approval"
+          ]
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "execution-gate",
+                  "id": "GATE-001",
+                  "gate_kind": "approval",
+                  "definition": "The operator approves the work.",
+                  "applies_to": "SL-001",
+                  "outcome": "Hold"
+                },
+                {
+                  "type": "execution-gate",
+                  "id": "GATE-002",
+                  "gate_kind": "approval",
+                  "definition": "The operator approves the work.",
+                  "applies_to": "PH-1"
+                },
+                {
+                  "type": "execution-gate",
+                  "id": "GATE-003",
+                  "gate_kind": "approval",
+                  "definition": "The operator approves the work."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "phase",
+              "id": "PH-1"
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "execution_gates",
+            "where": {},
+            "count": 3
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "scope": "phase",
+            "human_required": [
+              {
+                "gate": "GATE-002",
+                "gate_kind": "approval",
+                "definition": "The operator approves the work.",
+                "outcome": null
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
       "id": "slice-acs-met",
+      "summary": "Each criterion of the slice with an empty `retired_in` fails when its latest verdict is not `Met`, or when it has no verdict.",
       "engine_source": "readiness:slice:acs-met",
       "page": "guide/readiness.md",
       "helpers": [
@@ -3676,6 +3803,7 @@
     },
     {
       "id": "slice-wbs-done",
+      "summary": "Each work item of the slice fails unless its status is `Implemented`, `Superseded`, `Obsolete` or `Rejected`.",
       "engine_source": "readiness:slice:wbs-done",
       "page": "guide/readiness.md",
       "helpers": [
@@ -3816,6 +3944,7 @@
     },
     {
       "id": "slice-defects-closed",
+      "summary": "Each `critical` or `high` defect found in the slice fails while its status is `Open` or `In-progress`.",
       "engine_source": "readiness:slice:defects-closed",
       "page": "guide/readiness.md",
       "helpers": [
@@ -3960,6 +4089,7 @@
     },
     {
       "id": "slice-defects-minor",
+      "summary": "Each `medium` or `low` defect found in the slice fails while its status is `Open` or `In-progress`, and this never blocks.",
       "engine_source": "readiness:slice:defects-minor",
       "page": "guide/readiness.md",
       "helpers": [
@@ -4094,6 +4224,7 @@
     },
     {
       "id": "slice-execution-plan-approved",
+      "summary": "Each execution plan of the slice fails unless its status is `Approved`, `Implemented`, `Superseded` or `Obsolete`.",
       "engine_source": "readiness:slice:execution-plan-approved",
       "page": "guide/readiness.md",
       "helpers": [
@@ -4213,7 +4344,114 @@
       }
     },
     {
+      "id": "slice-human-required",
+      "summary": "This list names each execution gate whose `applies_to` is exactly the slice, for a person to answer, and it is never a failure.",
+      "engine_source": "unseen:server/tamheed_server.py:4543",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report",
+        "human_required"
+      ],
+      "scope": "slice",
+      "severity": "advisory",
+      "population": "The records of `data/execution_gates/` whose `applies_to` names the slice.",
+      "test": "The report of a slice lists each execution gate whose `applies_to` is exactly that slice, and a person answers it. The list has the name `human_required`. For each gate it gives the id, the `gate_kind`, the `definition` and the `outcome`, in the text order of the ids. The engine does not judge a gate, so this list has no `pass` and no `fail`. The list never changes `ready`, and it never stops a close. Before you close the slice, read each gate of the list. Ask the operator about each one with an empty `outcome`.",
+      "special_statuses": [
+        {
+          "status": "no gate for this scope",
+          "condition": "The list is empty. The report says nothing more about it."
+        },
+        {
+          "status": "a gate with the outcome `Hold`",
+          "condition": "The report lists it as each other gate. `ready` can still be true. The close of the slice does not need a `force` because of the gate."
+        },
+        {
+          "status": "a gate of another record",
+          "condition": "The list leaves out a gate of the phase and a gate of a work item of the slice. It leaves out a gate with an empty `applies_to` too."
+        },
+        {
+          "status": "waived",
+          "condition": "Never. A waiver names a readiness rule, and this list is not one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "kinds of a gate that the list holds",
+          "value": [
+            "ready",
+            "done",
+            "checkpoint",
+            "approval"
+          ]
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "execution-gate",
+                  "id": "GATE-001",
+                  "gate_kind": "approval",
+                  "definition": "The operator approves the work.",
+                  "applies_to": "SL-001",
+                  "outcome": "Hold"
+                },
+                {
+                  "type": "execution-gate",
+                  "id": "GATE-002",
+                  "gate_kind": "approval",
+                  "definition": "The operator approves the work.",
+                  "applies_to": "PH-1"
+                },
+                {
+                  "type": "execution-gate",
+                  "id": "GATE-003",
+                  "gate_kind": "approval",
+                  "definition": "The operator approves the work."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "slice",
+              "id": "SL-001"
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "execution_gates",
+            "where": {},
+            "count": 3
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "scope": "slice",
+            "ready": true,
+            "human_required": [
+              {
+                "gate": "GATE-001",
+                "gate_kind": "approval",
+                "definition": "The operator approves the work.",
+                "outcome": "Hold"
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
       "id": "g-conflict",
+      "summary": "After stage 8, a person decides if two live requirements, constraints or invariants contradict each other with no recorded answer.",
       "engine_source": "gate:G-CONFLICT",
       "page": "guide/gates.md",
       "helpers": [
@@ -4256,6 +4494,7 @@
     },
     {
       "id": "g-exec",
+      "summary": "A person decides if each phase has a slice and an end condition, and if each lowest work item is ready to start and testable.",
       "engine_source": "gate:G-EXEC",
       "page": "guide/gates.md",
       "helpers": [
@@ -4295,6 +4534,7 @@
     },
     {
       "id": "g-handoff",
+      "summary": "A person decides if an agent can start from the `Approved` prompts, with right ids, right instructions and no missing context.",
       "engine_source": "gate:G-HANDOFF",
       "page": "guide/gates.md",
       "helpers": [
@@ -4345,6 +4585,7 @@
     },
     {
       "id": "g-inject",
+      "summary": "A person decides if a text for the agent holds a foreign order, and the engine refuses a handoff that matches one of five patterns.",
       "engine_source": "gate:G-INJECT",
       "page": "guide/gates.md",
       "helpers": [
@@ -4358,7 +4599,7 @@
       "scope": "package",
       "severity": "blocking",
       "population": "The text that becomes an instruction for an agent. In the store, that is the `title` and the `body` of each `Approved` row of `data/prompts/`. It is the `statement` of the `Approved` lessons that the engine's note shows: each pinned one, and the 10 others with the highest numbers. It is the `name` and the `level` of each `Approved` row of `data/skills/`.",
-      "test": "The engine runs a part of this gate when `handoff_emit` writes the handoff. It fails when one text matches a pattern under `constants`, and then nothing is written. It names the prompt, the lesson or the skill. A pattern finds only known wording. So a person also answers these questions. Does a text of the brief or of a source stand in a prompt as an order? Is each quoted text fenced, with a label that names its source? A builder with no engine runs the patterns on each text that their agent loads. Correct a finding with a fence and a label, and do not remove the text without a word. The person writes the answer as a row of `data/progress_entries/` with the event type `note`. The row holds the evidence.",
+      "test": "The engine runs a part of this gate when `handoff_emit` writes the handoff. It fails when one text matches a pattern under `constants`. The engine then writes no note and no `.mcp.json`. It handles the stock files of the package before this screen. So a missing `README.md` of the package is there after the refusal. With `refresh_stock`, the engine also replaces or removes old stock files before the screen. It names the prompt, the lesson or the skill. A pattern finds only known wording. So a person also answers these questions. Does a text of the brief or of a source stand in a prompt as an order? Is each quoted text fenced, with a label that names its source? A builder with no engine runs the patterns on each text that their agent loads. Correct a finding with a fence and a label, and do not remove the text without a word. The person writes the answer as a row of `data/progress_entries/` with the event type `note`. The row holds the evidence.",
       "special_statuses": [
         {
           "status": "a waiver",
@@ -4370,7 +4611,7 @@
         },
         {
           "status": "the weight of the gate",
-          "condition": "This gate is critical when a handoff is written. A handoff with a finding is not written."
+          "condition": "This gate is critical when a handoff is written. With a finding, the engine writes no note."
         },
         {
           "status": "a text that the engine does not screen",
@@ -4391,6 +4632,7 @@
     },
     {
       "id": "g-oq",
+      "summary": "A person decides if each open question that the plan rests on is answered or listed as accepted-open.",
       "engine_source": "gate:G-OQ",
       "page": "guide/gates.md",
       "helpers": [
@@ -4435,6 +4677,7 @@
     },
     {
       "id": "g-asm-visible",
+      "summary": "A person decides if each belief that the plan uses has an assumption record that says in `risk_if_wrong` what happens when it is false.",
       "engine_source": "gate:G-ASM-VISIBLE",
       "page": "guide/gates.md",
       "helpers": [
@@ -4473,6 +4716,7 @@
     },
     {
       "id": "g-bloat",
+      "summary": "A person decides if a family only repeats another one, or if a record is there only because a template has a place for it.",
       "engine_source": "gate:G-BLOAT",
       "page": "guide/gates.md",
       "helpers": [
@@ -4511,6 +4755,7 @@
     },
     {
       "id": "g-claim",
+      "summary": "A person decides if each `Approved` claim about a tool, a library or a service cites its evidence or has the tag `unverified`.",
       "engine_source": "gate:G-CLAIM",
       "page": "guide/gates.md",
       "helpers": [
@@ -4550,6 +4795,7 @@
     },
     {
       "id": "g-cmd-thin",
+      "summary": "A person decides if a command, script or prompt that starts the method holds a rule that belongs in the instructions.",
       "engine_source": "gate:G-CMD-THIN",
       "page": "guide/gates.md",
       "helpers": [
@@ -4597,6 +4843,7 @@
     },
     {
       "id": "g-coupling",
+      "summary": "A person decides if each vendor, product or stack that the plan names has a recorded reason.",
       "engine_source": "gate:G-COUPLING",
       "page": "guide/gates.md",
       "helpers": [
@@ -4635,6 +4882,7 @@
     },
     {
       "id": "g-risk",
+      "summary": "A person decides if each high-impact requirement or decision has a risk or a recorded reason, and if each open risk has a current mitigation.",
       "engine_source": "gate:G-RISK",
       "page": "guide/gates.md",
       "helpers": [

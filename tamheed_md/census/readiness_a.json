@@ -2,6 +2,7 @@
   "entries": [
     {
       "id": "rule-decisions-approved",
+      "summary": "A decision fails while its status is `Proposed`.",
       "engine_source": "readiness:package:decisions-approved",
       "page": "guide/readiness.md",
       "helpers": [
@@ -98,6 +99,7 @@
     },
     {
       "id": "rule-adrs-approved",
+      "summary": "An ADR fails while its status is `Draft` or `Proposed`.",
       "engine_source": "readiness:package:adrs-approved",
       "page": "guide/readiness.md",
       "helpers": [
@@ -202,6 +204,7 @@
     },
     {
       "id": "rule-acs-met",
+      "summary": "Each criterion of the package with an empty `retired_in` fails when its latest verdict is not `Met`, or when it has no verdict.",
       "engine_source": "readiness:package:acs-met",
       "page": "guide/readiness.md",
       "helpers": [
@@ -329,6 +332,7 @@
     },
     {
       "id": "rule-defects-closed",
+      "summary": "Each `critical` or `high` defect of the package fails while its status is `Open` or `In-progress`.",
       "engine_source": "readiness:package:defects-closed",
       "page": "guide/readiness.md",
       "helpers": [
@@ -460,6 +464,7 @@
     },
     {
       "id": "rule-defects-minor",
+      "summary": "Each `medium` or `low` defect of the package fails while its status is `Open` or `In-progress`, and this never blocks.",
       "engine_source": "readiness:package:defects-minor",
       "page": "guide/readiness.md",
       "helpers": [
@@ -571,6 +576,7 @@
     },
     {
       "id": "rule-risks-discharged",
+      "summary": "A risk with the `risk_state` `open` or `materialized` fails when its `discharged_by` is empty.",
       "engine_source": "readiness:package:risks-discharged",
       "page": "guide/readiness.md",
       "helpers": [
@@ -697,6 +703,7 @@
     },
     {
       "id": "rule-deferred-work-reviewed",
+      "summary": "A deferred work record fails while its status is `Open` or `Scheduled`, because a person must judge if its time came.",
       "engine_source": "readiness:package:deferred-work-reviewed",
       "page": "guide/readiness.md",
       "helpers": [
@@ -808,6 +815,7 @@
     },
     {
       "id": "rule-deferred-work-carried",
+      "summary": "A deferred work record with the status `Activated` fails when no open work item has a `carries` edge to it.",
       "engine_source": "readiness:package:deferred-work-carried",
       "page": "guide/readiness.md",
       "helpers": [
@@ -935,6 +943,7 @@
     },
     {
       "id": "rule-open-questions-resolved",
+      "summary": "A question with no text in `resolution` and no `resolved_by` fails, unless its status is `Deferred`, `Rejected`, `Superseded` or `Obsolete`.",
       "engine_source": "readiness:package:open-questions-resolved",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1054,6 +1063,7 @@
     },
     {
       "id": "rule-execution-plans-approved",
+      "summary": "Each execution plan fails unless its status is `Approved`, `Implemented`, `Superseded` or `Obsolete`.",
       "engine_source": "readiness:package:execution-plans-approved",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1160,6 +1170,7 @@
     },
     {
       "id": "rule-requirements-wired",
+      "summary": "A requirement with an empty `retired_in` fails with no decision (or ADR), work or test edge, and an `Implemented` one needs all three kinds.",
       "engine_source": "readiness:package:requirements-wired",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1338,6 +1349,7 @@
     },
     {
       "id": "rule-decisions-look-architectural",
+      "summary": "An `Approved` or `Implemented` decision with no `promoted_to` fails when an edge implements or satisfies it, or joins it to a constraint or invariant.",
       "engine_source": "readiness:package:decisions-look-architectural",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1466,6 +1478,7 @@
     },
     {
       "id": "rule-scope-changes-merged",
+      "summary": "A scope change fails while its status is `Approved`, because it is not yet `Merged`.",
       "engine_source": "readiness:package:scope-changes-merged",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1563,6 +1576,7 @@
     },
     {
       "id": "rule-open-questions-overdue",
+      "summary": "A question with an empty `resolution` and an empty `resolved_by` fails when its `due_by` date is before today.",
       "engine_source": "readiness:package:open-questions-overdue",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1668,6 +1682,7 @@
     },
     {
       "id": "rule-risk-liveness",
+      "summary": "An `open` or `materialized` risk with `high` probability or impact fails when its `owner` or its `response_strategy` is empty.",
       "engine_source": "readiness:package:risk-liveness",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1793,6 +1808,7 @@
     },
     {
       "id": "rule-assumptions-current",
+      "summary": "An assumption fails when its `validation_date` is before today, unless its status is `Rejected`, `Superseded` or `Obsolete`.",
       "engine_source": "readiness:package:assumptions-current",
       "page": "guide/readiness.md",
       "helpers": [
@@ -1902,6 +1918,7 @@
     },
     {
       "id": "rule-hypotheses-measurable",
+      "summary": "A hypothesis with no `metric` or no `threshold` fails, unless its status is `Draft`, `Rejected`, `Superseded` or `Obsolete`.",
       "engine_source": "readiness:package:hypotheses-measurable",
       "page": "guide/readiness.md",
       "helpers": [
@@ -2005,7 +2022,112 @@
       }
     },
     {
+      "id": "rule-human-required",
+      "summary": "This list names each execution gate with an empty `applies_to`, for a person to answer, and it is never a failure.",
+      "engine_source": "unseen:server/tamheed_server.py:4456",
+      "page": "guide/readiness.md",
+      "helpers": [
+        "_readiness_report",
+        "human_required"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "The records of `data/execution_gates/` with an empty `applies_to`.",
+      "test": "The report of the package lists each execution gate with an empty `applies_to`, and a person answers it. The list has the name `human_required`. For each gate it gives the id, the `gate_kind`, the `definition` and the `outcome`, in the text order of the ids. The engine does not judge a gate, so this list has no `pass` and no `fail`. The list never changes `ready`, and it never stops a close. Before you declare the package or a release done, read each gate of the list. Ask the operator about each one with an empty `outcome`.",
+      "special_statuses": [
+        {
+          "status": "no gate for this scope",
+          "condition": "The list is empty. The report says nothing more about it."
+        },
+        {
+          "status": "a gate with the outcome `Hold`",
+          "condition": "The report lists it as each other gate. `ready` can still be true. The engine refuses nothing for it."
+        },
+        {
+          "status": "a gate of another record",
+          "condition": "A gate that names a slice or a phase is in the report of that slice or phase, and not in this one. A gate that names another record is in no report."
+        },
+        {
+          "status": "waived",
+          "condition": "Never. A waiver names a readiness rule, and this list is not one."
+        }
+      ],
+      "constants": [
+        {
+          "name": "kinds of a gate that the list holds",
+          "value": [
+            "ready",
+            "done",
+            "checkpoint",
+            "approval"
+          ]
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "execution-gate",
+                  "id": "GATE-001",
+                  "gate_kind": "approval",
+                  "definition": "The operator approves the work.",
+                  "applies_to": "SL-001",
+                  "outcome": "Hold"
+                },
+                {
+                  "type": "execution-gate",
+                  "id": "GATE-002",
+                  "gate_kind": "approval",
+                  "definition": "The operator approves the work.",
+                  "applies_to": "PH-1"
+                },
+                {
+                  "type": "execution-gate",
+                  "id": "GATE-003",
+                  "gate_kind": "approval",
+                  "definition": "The operator approves the work."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "execution_gates",
+            "where": {},
+            "count": 3
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "scope": "package",
+            "human_required": [
+              {
+                "gate": "GATE-003",
+                "gate_kind": "approval",
+                "definition": "The operator approves the work.",
+                "outcome": null
+              }
+            ]
+          }
+        },
+        "after": []
+      }
+    },
+    {
       "id": "gate-g-ids",
+      "summary": "The gate fails when a reference or an edge names a record that does not exist, and its page has more checks on the ids.",
       "engine_source": "gate:G-IDS",
       "page": "guide/gates.md",
       "helpers": [
@@ -2016,7 +2138,7 @@
       "scope": "package",
       "severity": "blocking",
       "population": "Every reference that the folder holds, and every id. The references are the columns under `references` in `reference/rules.json` and the two ends of each row of `data/trace-edges.md`. The `entity_type` of each record in `data/omissions.md` is one too. A record counts with any status. A retired one counts too. An empty reference cell is not a reference. A cell such as `RPT-001 (left out)` is a reference to a record that this folder leaves out.",
-      "test": "Do these checks, because nothing in the folder does them for you:\n\n1. Each reference cell links to a file that exists, or it holds an id with the words `(left out)`. Never look for the file of such an id. Look for the id as a `key` under `left_out` in `reference/manifest.json`, with the table `standup_reports`.\n2. For a cell with a link, read `target` in `reference/rules.json`. When it is a table, the file is in the folder of that table. When it is `entity_index`, any family is right.\n3. Each end of each edge links to a file that exists.\n4. Each `entity_type` in `data/omissions.md` has a record in `data/registry.md`.\n5. Each family with a record has a record of its own in `data/registry.md`.\n6. No id occurs two times, in one family or in two families.\n7. The `id` cell of each record agrees with its file name.\n\nThe gate of the engine does checks 1 to 5 with a foreign key check. It also compares an index of all ids with each table, in both directions. The engine refuses a repeated id at the write, so check 6 replaces that refusal. Check 7 is for this folder only. For a broken reference it reports the table, a row number and the target table. It does not report the id, so report the id yourself. For the index it reports the id and the table. One failure fails the gate. The gate report is ready only when each of the 8 gates passes.",
+      "test": "Do these checks, because nothing in the folder does them for you:\n\n1. Each reference cell links to a file that exists, or it holds an id with the words `(left out)`. Never look for the file of such an id. Look for the id as a `key` under `left_out` in `reference/manifest.json`, with the table `standup_reports`.\n2. For a cell with a link, read `target` in `reference/rules.json`. When it is a table, the file is in the folder of that table. When it is `entity_index`, any family is right.\n3. Each end of each edge links to a file that exists.\n4. Each `entity_type` in `data/omissions.md` has a record in `data/registry.md`.\n5. Each family with a record has a record of its own in `data/registry.md`.\n6. No id occurs two times, in one family or in two families.\n7. The `id` cell of each record agrees with its file name.\n\nThe gate of the engine does checks 1 to 5 with a foreign key check. It also compares an index of all ids with each table, in both directions. The store of the engine cannot hold two rows with one id. A write with an id that exists updates that row. The engine refuses such a write only with `create: true`, and for a journal entry or a verdict. It also refuses to load a file with two rows of one id. This folder has no such guard, so check 6 takes its place. Check 7 is for this folder only. For a broken reference it reports the table, a row number and the target table. It does not report the id, so report the id yourself. For the index it reports the id and the table. One failure fails the gate. The gate report is ready only when each of the 8 gates passes.",
       "special_statuses": [
         {
           "status": "the index of ids",
@@ -2075,6 +2197,7 @@
     },
     {
       "id": "gate-g-dec-status",
+      "summary": "A decision fails when its status is not `Proposed`, `Approved`, `Rejected`, `Superseded`, `Deferred` or `Implemented`.",
       "engine_source": "gate:G-DEC-STATUS",
       "page": "guide/gates.md",
       "helpers": [
@@ -2149,6 +2272,7 @@
     },
     {
       "id": "gate-g-req-src",
+      "summary": "Each requirement, a retired one included, fails when its `source_kind` is empty, or its `source_span` is empty or only spaces.",
       "engine_source": "gate:G-REQ-SRC",
       "page": "guide/gates.md",
       "helpers": [
@@ -2222,6 +2346,7 @@
     },
     {
       "id": "gate-g-trace",
+      "summary": "A requirement with `mvp` 1 and an empty `retired_in` fails unless it has edges to a decision or ADR, to work and to a test.",
       "engine_source": "gate:G-TRACE",
       "page": "guide/gates.md",
       "helpers": [
@@ -2334,6 +2459,7 @@
     },
     {
       "id": "gate-g-set",
+      "summary": "A family with the class `Always` in the registry fails when it has no record and no omission.",
       "engine_source": "gate:G-SET",
       "page": "guide/gates.md",
       "helpers": [
@@ -2433,6 +2559,7 @@
     },
     {
       "id": "gate-g-progress",
+      "summary": "When the package has a verdict, each criterion with an empty `retired_in` fails if it has no verdict of any value.",
       "engine_source": "gate:G-PROGRESS",
       "page": "guide/gates.md",
       "helpers": [
@@ -2527,6 +2654,7 @@
     },
     {
       "id": "gate-g-complete",
+      "summary": "A text of a live record fails with a placeholder such as `TODO` or a wrong `[NEEDS-CLARIFICATION]` marker, with the exceptions on its page.",
       "engine_source": "gate:G-COMPLETE",
       "page": "guide/gates.md",
       "helpers": [
@@ -2689,7 +2817,104 @@
       }
     },
     {
+      "id": "gate-audit-evidence",
+      "summary": "This report counts the latest verdict of each criterion with an empty `retired_in` as evidenced, narrated or ungraded, and it is never a failure.",
+      "engine_source": "unseen:server/tamheed_server.py:3818",
+      "page": "guide/gates.md",
+      "helpers": [
+        "gate_run",
+        "audit_evidence"
+      ],
+      "scope": "package",
+      "severity": "advisory",
+      "population": "The latest verdict of each criterion in `data/acceptance_criteria/` with an empty `retired_in` cell. The latest verdict is the record of `data/audit_verdicts/` with that criterion in `ac_id` and the highest number in its id. A criterion with no verdict is in none of the counts.",
+      "test": "Put each of these verdicts in one of three groups, and report the groups beside the gates. A `Pending` verdict is ungraded. Another verdict with an empty `evidence` cell, or with the empty text `\"\"` there, is narrated. Each other verdict is evidenced. The report has the name `audit_evidence`. It gives the count of each group, and the ids of the narrated and the ungraded verdicts in number order. This is a report and not a gate. It never fails, and it never changes the result of the gate report.",
+      "special_statuses": [
+        {
+          "status": "evidence of only spaces",
+          "condition": "The verdict counts as evidenced. The engine looks for no value and for the empty text only."
+        },
+        {
+          "status": "a `Pending` verdict with evidence",
+          "condition": "It counts as ungraded. The engine reads the verdict first."
+        },
+        {
+          "status": "an older verdict",
+          "condition": "It is in no group. Only the latest verdict of a criterion counts."
+        },
+        {
+          "status": "waived",
+          "condition": "Never. A waiver changes nothing here."
+        }
+      ],
+      "constants": [
+        {
+          "name": "the verdict that is ungraded",
+          "value": [
+            "Pending"
+          ]
+        }
+      ],
+      "example": {
+        "fixture": "trial",
+        "steps": [
+          {
+            "tool": "audit_record",
+            "args": {
+              "verdicts": [
+                {
+                  "ac_id": "AC-001",
+                  "verdict": "Met",
+                  "evidence": "   "
+                },
+                {
+                  "ac_id": "AC-002",
+                  "verdict": "Met"
+                },
+                {
+                  "ac_id": "AC-003",
+                  "verdict": "Pending",
+                  "evidence": "The run is planned."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "gate_run",
+            "args": {}
+          }
+        ],
+        "before": [
+          {
+            "table": "audit_verdicts",
+            "where": {},
+            "count": 5
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "gates": {
+              "audit_evidence": {
+                "evidenced": 1,
+                "narrated": 1,
+                "ungraded": 1,
+                "narrated_ids": [
+                  "AV-<n>"
+                ],
+                "ungraded_ids": [
+                  "AV-<n>"
+                ]
+              }
+            }
+          }
+        },
+        "after": []
+      }
+    },
+    {
       "id": "gate-g-rel",
+      "summary": "An edge fails when its relation does not admit the types of its two ends, and `relates_to` admits all types.",
       "engine_source": "gate:G-REL",
       "page": "guide/gates.md",
       "helpers": [

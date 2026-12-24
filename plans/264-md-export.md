@@ -1131,3 +1131,110 @@ trial say if it must be split.
 | The note for a project says that `Implemented` is readiness-guarded for a slice and for a work item. The census entry `close-needs-readiness` finds the guard for phases and slices only. | T9 |
 | The census has no entry for a guard on the write of a waiver, for the value of `retired_in`, or for a stale omission record. | T9 |
 | Unclear rules in the skills, quoted with their headings in the reports of T10a and T10b: "terminal status" and "active" phase in `slice-kickoff`, "phase gate" in `slice-review`, the order of "Write it LAST" and the bind in `session-handoff`. | T10a, T10b |
+
+### 11.18 Ruling 11: one page for each rule (2026-12-24)
+
+Measured on the export of the fixture `full`: the guide is 984 KB, about 250 thousand
+tokens. `guide/readiness.md` is 202 KB with 47 rules (median 4.4 KB for one rule),
+`guide/operations.md` 165 KB with 201 entries, `guide/coverage.md` 146 KB. The run examples
+are 20 to 27 of 100 of the two large pages, so the rule text itself is the size. An agent
+that does one write needs two or three rules and had to read each one.
+
+| # | Question | Ruling (the operator's) | What it changes |
+|---|---|---|---|
+| 11 | The layout of the generated guide | **One page for each rule.** `readiness.md`, `gates.md`, `operations.md` and the family pages become indexes: one row for each entry, a link to its own page and one sentence. | `FORMAT.md` section 1; `guide.py` and its tests (T8); a test of `test_product.py`; the check of the links in Obsidian. The content of a rule does not change, so the five reviewers of T12 go on. |
+
+All 760 census ids are safe as a file name (letters, digits, `.`, `_`, `-`), none clash
+without letter case, and the longest has 51 characters.
+
+### 11.19 T12, the factual review (2026-12-24)
+
+Five reviewers who wrote none of it, in parallel. Each owns one file,
+`plans/evidence/264-review-<a to e>.md`, with three lists: wrong, unsupported, missing. Each
+item has the line of the page or the id of the entry, the code line that decides it, and how
+the reviewer knows (a read, or a run on the real engine).
+
+| Part | What it reviewed | Wrong | Unsupported | Missing | How it checked |
+|---|---|---|---|---|---|
+| A | `guide_static/format.md`, `builders.md` | 12 | 0 | 9 | It followed the pages as a builder and ran the reader and the engine. |
+| B | The workflows page, 23 skills | 9 | 0 | 22 | All 208 citations against the cited heading and step. Each one exists, and none is invented. |
+| C | `guide_static/method.md` | 8 | 3 | 9 | Each write and relation against the schema and by runs. |
+| D | The two write-guard census files | 10 | 0 | 4 | All 138 entries and 19 exclusions read against the code. 113 examples replayed. All 88 triggers tied to an entry. |
+| E | The readiness and use-case census files | 7 | 1 | 7 | 62 of 62 rule and gate entries. 50 of them by a differential run: each rule coded again from the words of its entry and compared with the engine on 4,060 random stores, with no difference. No rule and no gate is absent. |
+
+**What held:** no rule or gate is absent, the words of the readiness rules match the engine,
+each citation of a skill exists, and each trigger has its entry. **What was wrong:** rules
+stated narrower than the engine's, recipes that write a file that the reader or the engine
+refuses, and rules dropped in silence. No finding changes the result of a blocking rule or
+of a gate.
+
+**The fixes.** Each owner answered each item: fixed, or not changed with the code line. No
+reviewer finding was shown wrong.
+
+| File | Fixed by | Proof |
+|---|---|---|
+| `method.md` | its author | 20 of 20 items. The recipe of a scope change was run on the engine: each write accepted, `acs-met` and G-PROGRESS pass at the end. |
+| `workflows-a.md`, `workflows-b.md` | their authors | Each item of its half. The rules that the reviewer ranked as harmful to lose are back. |
+| `builders.md` | its author | 10 items and the `retired_in` point, each backed by a run. 109 census ids are links to the page of their rule. |
+| `format.md` | a new owner | 11 items, and 14 more from its own read of the whole page. Its rules were coded as a program with no use of the tool: over 60,000 random texts and 60,000 random field values, it and the codec give the same form and bytes. |
+| The five census files | two new owners | 28 changed entries and 16 new ones, each new one with a passing example where its shape has one. |
+
+**A fault of my own tool, found by the fixers.** `census_tool.py count` refused an entry with
+no counted site. So the rules that the reviewers found, which are exactly the rules that the
+tool cannot see, had to be folded into other entries and had no page. The tool now accepts an
+entry whose `engine_source` is `unseen:` and its place, and `count` prints how many a file
+has. The census has 779 entries, 16 of them of that kind: the guard on a waiver, five
+conditions of CHECK lines, the execution gates that a report lists for each scope, the
+evidence split of the gate report, three warnings of `handoff_emit`, two refusals of the
+standup report.
+
+**One engine fact that three reviewers found alone, now the same on each page:** the engine
+reads `retired_in`, and not the status. A criterion that is `Superseded` or `void` with an
+empty `retired_in` still fails `acs-met` and G-PROGRESS. The rule for the values is in
+`plugins/tamheed/references/modes.md`, "3. Agile scope change". The skills tell an agent to
+supersede a criterion and never name that cell.
+
+**Three unclear points of `FORMAT.md`, settled:** in section 5.5, the object itself is level
+1, a key cannot repeat at any level, and only the keys of the object itself must be simple
+text. In section 8, the number of an id is what SQLite's `CAST` reads (checked on six ids).
+
+**For the operator, outside plan 264** (with section 11.17 and
+`plans/evidence/264-method-sources.md`, which now lists 22 differences):
+
+| Finding | By |
+|---|---|
+| Two skills disagree on the order of a supersession of a lesson: `ste-rewrite` step 6 sets the old row to `Superseded` first, and `register-liveness` step 14 says that the engine sets it when the operator approves the successor. | B and its fixers |
+| `modes.md` "3. Agile scope change" changes the plan rows in step 4 and names the approval in step 6. | C, T9 |
+| The engine accepts an unknown rule name in a waiver, and an agent as its approver. | D |
+| An execution gate on `Hold` never stops a close and never changes `ready`. | D, E |
+| An omission's `reason` of one space passes the write and the gate G-SET. | D's fixer |
+| The engine accepts the ids `AV-3` and `PE-7`, and one short id changes what `prose-ids-resolve` reports. | A |
+
+### 11.20 T12, the sign-off (2026-12-25)
+
+Each reviewer read its own items against the fixed files, and the new and changed text for
+a fault that a fix brought. That second pass found 11 more faults, and one more at a last
+look. Each is fixed. The five files `plans/evidence/264-review-<a to e>.md` each end with
+"Signed off: all items closed". `plans/evidence/264-review.md` is the summary.
+
+| What the sign-off round changed | Why |
+|---|---|
+| The index row of a readiness rule or a gate is a written field `summary` of its census entry (66 of them), and no longer a sentence cut out of its `test`. | Reviewer E found about 30 rows that read false or said nothing: a cut sentence does not say which records a rule reads. It then coded 40 summaries alone as rules: 0 differences from the engine on 3,000 random stores. |
+| "What ends a record" is one rule, the same in the entry `one-id-one-entity`, the method page and the builder's page. | Three reviewers found parts of it. Its owner read each blocking rule of the three scopes: a closed status is enough for a decision, an ADR, a defect, a work item and a slice. A criterion and a requirement also need `retired_in`. A risk needs a settled `risk_state` or a link in `discharged_by`. |
+| A new criterion is said to fail at once: G-PROGRESS until its first verdict, `acs-met` until a `Met`. | A builder saw a failure after a correct change. |
+
+**The final state:** 779 census entries (763 for a place that the tool counts, 16 for a rule
+that it cannot see), 175 examples with 0 failed. 379 tests, each line of `tamheed_md/*.py`,
+on Python 3.10 to 3.13. `python check.py` passes. Export then validate is clean on the five
+fixtures and on the field copy (6,980 files with the guide, export 5.0 s, validate 8.2 s).
+The reference and the writer agree byte for byte on the field copy. In Obsidian: 364 pages
+of the guide, 2,471 links, each with its file, 405 anchors, each on its heading.
+
+**One more finding for the operator** (the plugin, outside plan 264): the skill
+`slice-review` has no step for the execution gates of a slice, and the engine does not stop
+the close. A slice with an approval gate and no outcome closes with nobody asked.
+
+**A lesson of this round for the main agent:** a `check.py` run that starts while an agent
+still saves a guide page can fail with no fault in the code, because the test exports and
+then validates, and the page changed between the two. Run the gate on a tree that no agent
+writes to.

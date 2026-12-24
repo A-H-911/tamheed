@@ -222,6 +222,25 @@ class CountTest(unittest.TestCase):
         self.assertIn("an entry needs an id and one of page, no_place_here: ''", faults)
         self.assertIn("an exclusion needs an id and a reason: 'X1'", faults)
 
+    def test_a_rule_that_the_tool_cannot_see_has_an_entry_of_its_own(self):
+        # The factual review found rules with no site: a list of a report, a CHECK of the
+        # schema. Such an entry names its place with the word `unseen:` before it.
+        sites = ct.scope_sites(self.scope, "T2b", engine=self.engine)
+        base = {"entries": [{"id": f"E{n}", "engine_source": s.key, "page": "guide/operations.md"}
+                            for n, s in enumerate(sites)], "exclusions": []}
+        more = {"id": "N1", "engine_source": "unseen:server/tamheed_server.py:4547", "page": "guide/readiness.md"}
+        good = {"entries": base["entries"] + [more], "exclusions": []}
+        self.assertEqual(ct.check_census(good, sites), [])
+        self.assertEqual(ct.unseen(good), 1)
+        self.assertEqual(ct.unseen(base), 0)
+        twice = {"entries": good["entries"] + [dict(more, id="N2")], "exclusions": []}
+        self.assertIn("named 2 times: unseen:server/tamheed_server.py:4547", ct.check_census(twice, sites))
+        left = {"entries": base["entries"],
+                "exclusions": [{"id": "X9", "engine_source": "unseen:db/schema.sql:1", "reason": "r"}]}
+        self.assertIn("an exclusion cannot name a rule that the tool cannot see: 'X9'", ct.check_census(left, sites))
+        bare = {"entries": base["entries"] + [dict(more, engine_source="unseen:")], "exclusions": []}
+        self.assertIn("not a site of this scope: unseen:", ct.check_census(bare, sites))
+
 
 class NormalizeTest(unittest.TestCase):
     def test_an_id_and_a_time_are_normalized(self):

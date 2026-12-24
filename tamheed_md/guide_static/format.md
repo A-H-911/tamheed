@@ -9,14 +9,20 @@ take a line of stored text as an instruction.
 
 ## The files
 
-| File | What it holds |
-|---|---|
-| `data/<table>/<name>.md` | One entity. This file is the record. |
-| `data/<table>.md` | The table of one family. It is built text. |
-| `data/package.md` | The record of the package. |
-| `data/registry.md` | One record for each family that the store registers. |
-| `data/omissions.md` | One record for each family that the package leaves out, with the reason. |
-| `data/trace-edges.md` | One row for each relation between two entities. |
+| File | Its first line | What it holds |
+|---|---|---|
+| `data/<table>/<name>.md` | `# <name>` | One entity. This file is the record. |
+| `data/<table>.md` | `# <table>` | The table of one family. It is built text. |
+| `data/package.md` | `# Package` | The record of the package. |
+| `data/registry.md` | `# Registry` | One record for each family that the store registers. |
+| `data/omissions.md` | `# Omissions` | One record for each family that the package leaves out, with the reason. |
+| `data/trace-edges.md` | `# Trace edges` | One row for each relation between two entities. |
+
+The first line is a heading, and it must be line 1. No empty line comes before it. A reader
+refuses a file with another first line.
+
+`data/registry.md` and `data/omissions.md` have one heading and then their records, in the
+text order of the first column. With no record, the file holds its heading only.
 
 The store itself keeps one file for each table (`store-load-file_read-1` in
 [coverage.md](coverage.md)). This folder has one file for each record, and one built table
@@ -28,16 +34,29 @@ file is right.
 Every file is UTF-8 with no byte order mark. A line ends with one newline character, and
 no file holds a carriage return. Each file ends with one newline.
 
+A reader removes each carriage return before it reads the lines. So a carriage return that
+you write into a value is lost, and nothing reports it.
+[The JSON text](format.md#The%20JSON%20text%20of%20a%20value) of a value keeps it as an escape.
+
 ## The name of an entity file
 
-The name is the id, then `.md`. A letter, a digit, `.`, `_` and `-` stay as they are. Each
-other character becomes `%` and two capital hexadecimal digits for each of its UTF-8 bytes.
-A `.` at the end of the id becomes `%2E`.
+The name is the id, then `.md`. These characters stay as they are: `A` to `Z`, `a` to `z`,
+`0` to `9`, `.`, `_` and `-`. Each other character becomes `%` and two capital hexadecimal
+digits for each of its UTF-8 bytes. An accented letter is such a character too. A `.` at the
+end of the id becomes `%2E`.
 
-| Id | File |
-|---|---|
-| `FR-001` | `FR-001.md` |
-| `FR-9/x` | `FR-9%2Fx.md` |
+| Id | File | First line of the file |
+|---|---|---|
+| `FR-001` | `FR-001.md` | `# FR-001` |
+| `FR-9/x` | `FR-9%2Fx.md` | `# FR-9%2Fx` |
+
+The first line holds the name of the file without `.md`, and not the id.
+
+Two more rules hold for the names. The tool that writes an export refuses to break them. A
+reader does not check them, so check them yourself:
+
+- The path from `data/` to `.md` has 200 characters at most.
+- Two names of one family differ in more than letter case. Some file systems cannot hold both.
 
 ## A link
 
@@ -48,6 +67,14 @@ Each relation is a standard relative Markdown link. Do not write a wikilink.
 ```
 
 The text of the link is the id. The target is the path from the file that holds the link.
+It names the folder of the table each time, for a link inside one folder too.
+
+| The link is in | Target |
+|---|---|
+| An entity file | `../requirements/FR-001.md` |
+| A file directly under `data/` | `requirements/FR-001.md` |
+| `index.md` | `data/requirements/FR-001.md` |
+
 In the target, write each `%` of a file name as `%25`. So the link to `FR-9%2Fx.md` is
 `[FR-9/x](../requirements/FR-9%252Fx.md)`.
 
@@ -68,12 +95,14 @@ That cell is not empty. It names one record that is not in this folder. So a wai
 that cell covers that one record, and not its whole rule. Write the id by the rule for file
 names, as in a file name.
 
-Only a reference that can name a record of any family takes this form. A reference to one
-family, such as the requirement of an acceptance criterion, is always a link.
+Only a reference that can name a record of any family takes this form. Its `target` in
+`reference/rules.json` is `entity_index`. A reference to one family, such as the requirement
+of an acceptance criterion, is always a link.
 
 ## A record
 
-A record is one row of a table. Its parts come in this order:
+A record is one row of a table. An entity file has its heading, one empty line and then its
+record. The parts of a record come in this order:
 
 1. A hidden line that names the table.
 2. A table with one row for each column, in the order of `reference/schema.sql`.
@@ -84,25 +113,62 @@ A record is one row of a table. Its parts come in this order:
 The tables and the `links` block come before each value block. A value can hold text that a
 viewer reads wrongly, and then the viewer still shows the tables and the links.
 
+This is the whole file `data/requirements/FR-001.md`:
+
 ```
+# FR-001
+
 <!-- tamheed:record table=requirements -->
 
 | column | value |
 | --- | --- |
 | id | FR-001 |
+| kind | functional |
 | title | Triage each email |
 | statement | (long) |
 | rationale |  |
+| priority |  |
+| verification_method | Test |
 | mvp | 1 |
+| lifecycle_status | Approved |
+| disposition | accepted-with-deviation |
 | disposition_reason_ref | [DEC-001](../decisions/DEC-001.md) |
+| source_kind | brief |
+| source_span | brief L1 |
+| introduced_in | 1 |
+| retired_in |  |
 | custom_attributes | (fields) |
+| last_referenced |  |
+
+| custom field | value |
+| --- | --- |
+| owner | "ops" |
+
+<!-- tamheed:built name=links -->
+
+## Links
+
+- `derives_from` to [DEC-001](../decisions/DEC-001.md)
+
+<!-- tamheed:end-built name=links -->
+
+**column: statement**
+
+<!-- tamheed:value column=statement -->
+The system triages **each** incoming email.
+
+- It reads the subject.
+- It reads the sender.
+<!-- tamheed:end column=statement -->
 ```
 
 Write every column of the table, in that order, and no other column. A reader refuses a
 record with a column that the schema does not have, and one that lacks a column. The engine
 has the same rule for its own files (`store-load-refusal-2` in [coverage.md](coverage.md)).
-Put a value that has no column in the custom fields. Put one empty line between two parts
-of a file.
+Put a value that has no column in the custom fields.
+
+Put one empty line between two parts of a file. An empty line holds no character. A line
+that holds only spaces is not empty, and a reader refuses it between two parts.
 
 ## The cell of a value
 
@@ -112,10 +178,10 @@ Use the first row that matches.
 |---|---|
 | No value (null) | Leave the cell empty. |
 | The empty text | `""` |
-| A whole number in a number column | The digits: `0`, `7`, `-12`. |
+| A whole number in a number column | The digits: `0`, `7`, `-12`. No `+`, and no zero before the first digit. |
 | A reference to another entity | A link to its file. |
 | A reference to a record that this export leaves out | The id and the words `(left out)`: `RPT-001 (left out)`. |
-| Custom fields | `(fields)`, and a field table after the record. |
+| Custom fields | `(fields)`, and a field table after the column table. |
 | Simple text | The text. |
 | Text that holds `<!-- tamheed:` or a control character, or that ends in an open code fence | `(fenced)`, and a fenced block. |
 | Other text | `(long)`, and a value block. |
@@ -136,7 +202,31 @@ Text is simple when it obeys all of these rules:
 In a number column, text that looks like a whole number is never simple.
 
 A control character is one of these: U+0000 to U+0008, U+000B to U+001F, U+0080 to U+009F,
-U+2028, U+2029.
+U+2028, U+2029, U+D800 to U+DFFF. A carriage return (U+000D) is one. A tab and a newline are
+not.
+
+### Plain text
+
+Text is plain when it obeys all of these rules:
+
+1. It has no control character.
+2. It does not hold `<!-- tamheed:`.
+3. It does not end in an open code fence.
+
+Only plain text can go in a value block with no fence.
+
+A value ends in an open code fence when it opens a fence and no later line closes it. Read
+its lines from the first to the last:
+
+1. Outside a fence, a line opens one when it has three spaces at most, and then three or
+   more backticks or tildes. After backticks, the rest of the line must hold no backtick.
+2. Inside a fence, a line closes it when it has three spaces at most, and then a run of the
+   same character. That run is as long as the opening run, or longer. Only spaces and tabs
+   can follow it.
+3. Inside a fence, each other line is code and opens nothing.
+
+When a fence is still open after the last line, the value ends in an open code fence. By rule
+1, a line that starts with the code span ```` ```run --all``` ```` opens nothing.
 
 ## A value block
 
@@ -161,13 +251,11 @@ start or at the end: it becomes part of the value. The label line is not part of
 ## A fenced block
 
 Two kinds of value go in a code fence with the word `text`. One holds the text
-`<!-- tamheed:`. The other ends in an open code fence. The fence has one backtick
-more than the longest run of backticks in the value, and three at least.
+`<!-- tamheed:`. The other ends in an open code fence. Neither holds a control character.
 
-A value ends in an open code fence when it opens a fence and no later line closes it. A
-line opens a fence when it starts with three or more backticks or tildes, after three
-spaces at most. A line closes it when it has the same character, as many times or more, and
-nothing after it.
+Each fence of this format has one backtick more than the longest run of backticks inside it,
+and three at least. The closing fence is a line with the same count of backticks and nothing
+more. No empty line stands between a fence and the two hidden lines.
 
 ````
 **column: statement**
@@ -192,11 +280,37 @@ holds one line: the value as a JSON string, with the control character as an esc
 <!-- tamheed:end column=title -->
 ````
 
+### The JSON text of a value
+
+A JSON text has one written form, and a reader refuses each other form. It is the text that
+Python gives for `json.dumps(value, ensure_ascii=False)`. These rules give the same text:
+
+1. Write one space after each `,` and each `:` between two items, and no other space
+   outside a string.
+2. In a string, write these seven escapes: `\"`, `\\`, `\n`, `\r`, `\t`, `\b` and `\f`.
+3. Write each other character below U+0020 as `\u` and four lower-case hexadecimal digits.
+   So U+001F is `\u001f`, and not `\u001F`.
+4. Keep each other character as it is, a letter outside ASCII too. Do not write `\/` for `/`.
+5. Write a number as Python does. `1.50` is `1.5`, `1e3` is `1000.0`, `1e16` is `1e+16`, and
+   `0.00001` is `1e-05`.
+
+**One exception to rule 4.** The text can hold a character of U+0080 to U+009F, U+2028,
+U+2029, or U+D800 to U+DFFF. Then take the text that Python gives for `json.dumps(value)`. In
+that text, each character outside U+0020 to U+007E that has no short escape is an escape of
+rule 3. A character above U+FFFF becomes two escapes.
+
+| The text holds | JSON text |
+|---|---|
+| `é` and a carriage return | `"é\r"` |
+| `é` and U+0085 | `"\u00e9\u0085"` |
+| U+1F600 and U+0085 | `"\ud83d\ude00\u0085"` |
+
 ## Custom fields
 
 The column `custom_attributes` holds the custom fields of a record. Write `(fields)` in its
 cell. Then write a field table directly after the column table, with one row for each
-field. It comes before the `links` block and before each value block.
+field. It comes before the `links` block and before each value block. The order of the rows
+is part of the value, so keep it.
 
 ```
 | custom field | value |
@@ -214,28 +328,72 @@ The value of a field is a JSON value. Use the first row that matches.
 
 | Value | Cell |
 |---|---|
-| Its JSON text has 120 characters at most. A string has no newline. | The JSON text. |
-| Another string | `(long)`, and a value block. |
+| A value whose cell has 120 characters at most. When it is a string, it has no newline. | [The JSON text](format.md#The%20JSON%20text%20of%20a%20value), with each bar as `\u007c`. |
+| Another string that is [plain text](format.md#Plain%20text) | `(long)`, and a value block. |
 | Each other value | `(fenced)`, and a fenced block with the word `json`. |
 
 More rules for the table above:
 
-- Write the JSON text with one space after each `,` and each `:`. Keep letters outside ASCII
-  as they are.
-- In a cell, write each `|` of the JSON text as `\u007c`.
+- In a cell, write each `|` of the JSON text as `\u007c`. Count the 120 characters after that
+  change. A JSON text of 117 characters with one bar gives a cell of 122, so it does not fit.
+- The third row takes each string that does not fit the first row and is not plain. Such a
+  string ends in an open code fence, holds `<!-- tamheed:`, or holds a control character. Look
+  for a carriage return: in a `(long)` block a reader removes it, and the value changes.
 - The type is part of the value. `1`, `true` and `1.0` are three values.
 - A value block of a field names the field, not a column. Its label is
   `**field: review notes**`, with the key as it is. Its hidden lines hold the key by the
   rule for file names: `field=review%20notes`.
-- In a fenced block of a field, write the JSON text on more than one line, with two spaces
-  for each level.
-- A key must be simple text. If one key is not, the column holds its JSON text as text, and
-  no field table.
+- In a fenced block, a string or a number is one line. A list or an object has each item on
+  its own line, with two spaces for each level. An empty one stays `[]` or `{}`. A `|` stays
+  as it is there.
+
+````
+**field: history**
+
+<!-- tamheed:value field=history -->
+```json
+[
+  {
+    "date": "2026-01-10",
+    "note": "The team moved the inbox to another server.",
+    "tags": []
+  },
+  {
+    "date": "2026-02-03",
+    "note": "The team added a second reader."
+  }
+]
+```
+<!-- tamheed:end field=history -->
+````
+
+### Custom attributes with no field table
+
+The column holds its text as text, and no field table, when one of these is true:
+
+- The text is not a JSON object.
+- A key of the object is not simple text. This rule does not apply to an object inside a value.
+- An object repeats a key, at any level.
+- A number is not finite, such as `NaN` or `1e999`.
+- It nests more than 64 levels. The object itself is level 1.
+- It holds a whole number of more than 1,000 digits.
+
+Then use the rows for text in [the cell of a value](format.md#The%20cell%20of%20a%20value). Each other
+object must have a field table: a reader refuses it as text.
+
+An object with no key is `(fields)` too. Its field table has a header row, a delimiter row
+and no other row:
+
+```
+| custom field | value |
+| --- | --- |
+```
 
 ## The edge table
 
 `data/trace-edges.md` has one row for each relation. Each end is a link. The rows are in
-the order of `from_id`, then `to_id`, then `relation`.
+the order of `from_id`, then `to_id`, then `relation`. This is text order and not the order of
+ids: `PH-10` comes before `PH-2` here.
 
 ```
 | from_id | to_id | relation |
@@ -243,18 +401,23 @@ the order of `from_id`, then `to_id`, then `relation`.
 | [FR-001](requirements/FR-001.md) | [DEC-001](decisions/DEC-001.md) | derives_from |
 ```
 
+With no relation, the file holds its heading, the header row and the delimiter row.
+
 ## The order of ids
 
 The rows of a family are in id order. That order has three keys:
 
-1. The letters up to the first `-`.
-2. The first number after it, as a number. So `PH-2` comes before `PH-10`.
+1. The text up to the first `-`.
+2. The digits directly after that `-`, as a number. So `PH-2` comes before `PH-10`.
 3. The whole id, as text. So `WBS-1.10` comes before `WBS-1.2`.
+
+Text order is the order of the code points, so a capital letter comes before a small one.
 
 ## Built text
 
 Built text sits between two hidden lines that name it. It repeats what the records say, so
-that a reader finds it in one place.
+that a reader finds it in one place. One empty line follows the first hidden line, and one
+comes before the last.
 
 ```
 <!-- tamheed:built name=links -->
@@ -288,9 +451,13 @@ Only the first group holds links. A `<source>` is the id as text, and then the p
 file as code in parentheses. So each relation is one link, from its source to its target.
 A graph then shows each relation one time, in its true direction.
 
+The id has the same form as the text of a link. The path holds the file name as it is, with
+`%` and not `%25`: `` FR-9/x (`../requirements/FR-9%2Fx.md`) ``.
+
 The first two groups keep the order of the edge table. The third group follows the order
 of `references` in `reference/rules.json`, and it leaves out each item whose `in_links` is
-false. When the entity has no relation, the block holds the line `No links.`.
+false. The records of one reference are in id order. When the entity has no relation, the
+line `No links.` stands in place of the list.
 
 ### The `table` block
 
@@ -300,20 +467,35 @@ has one row for each entity, in id order.
 | Cell of the record | Cell of the family table |
 |---|---|
 | The id | A link to the entity file. |
-| A reference | The same link, with the path from `data/`. |
+| A reference | The same link, with the path from `data/`. A cell with `(left out)` stays the same. |
 | A cell with no block | The same cell. |
 | `(long)`, `(fenced)` or `(fields)` | That text as a link to the entity file: `[(long)](requirements/FR-001.md)`. |
+| A declared field that the record holds | The cell of the field, by the two rows above. |
+| A declared field that the record does not hold | Empty. |
 
 A family declares fields in the key `fields` of its record in `data/registry.md`. A
-register declares the fields of its entries in the same key of its own record.
+register declares the fields of its entries in the same key of its own record. The value is a
+list of objects, and `name` is the name of the field. Each other item gives no column.
+
+The columns of the declared fields come in the order of that list. In the table of
+`register_entries`, the names of the family come first. Then come the names of each register,
+with the registers in id order. A name has a column when it obeys all of these rules:
+
+1. It is a string and simple text.
+2. It is not the name of a column of the table.
+3. No name before it in this order is the same, so each name has one column.
+
+When `data/registry.md` has no record for the family, the line `Not registered in this store.`
+and one empty line come before the table, inside the block.
 
 ### A long title in the family table
 
 The `title` column is the one exception. When the record holds `(long)` for its title, the
-family table shows the start of that title after the token:
+family table shows the start of that title after the token. The first line of this title is
+`Triage each email that arrives in the shared inbox within two minutes of its arrival`:
 
 ```
-[(long) Triage each email that arrives in the shared inbox within…](requirements/FR-001.md)
+[(long) Triage each email that arrives in the shared inbox within tw…](requirements/FR-001.md)
 ```
 
 That text is a preview and not the value. The record holds the title, and the record wins.
@@ -325,8 +507,37 @@ Make the preview in four steps:
 3. Write each run of spaces as one space, and remove the spaces at the two ends.
 4. Take the first 60 characters, and remove the spaces at the end.
 
+The cut does not look at words, so it can fall inside one, as in the example.
+
 Then write `(long)`, one space, the preview and the character `…`. When the preview is
 empty, write the token alone. A title in a fenced block keeps `(fenced)` alone.
+
+### The blocks of `index.md`
+
+`statistics` has one row for each family, in the order of `families` in
+`reference/rules.json`. The last cell is `yes` when `data/registry.md` has a record for the
+family, and `no` when it has none. Three rows with an empty last cell follow:
+
+```
+| table | rows | registered |
+| --- | --- | --- |
+| [requirements](data/requirements.md) | 12 | yes |
+| [registry](data/registry.md) | 39 |  |
+| [omissions](data/omissions.md) | 1 |  |
+| [trace-edges](data/trace-edges.md) | 30 |  |
+```
+
+`start-here` has three lines at most:
+
+```
+- The package: [package](data/package.md)
+- The kickoff prompt: [PRT-001](data/prompts/PRT-001.md)
+- The latest handoff: [PE-042](data/progress_entries/PE-042.md)
+```
+
+The second line is there when `entry_point` of the package is the id of a prompt. The third
+line is there when a journal entry has the `event_type` `handoff`. It names the last such
+entry in id order.
 
 ### The rebuild rule
 

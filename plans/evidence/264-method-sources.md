@@ -26,3 +26,19 @@ The files are under `plugins/tamheed/references/` unless a row says otherwise.
 
 `workflow.md` names no write for five families: `invariants`, `glossary_terms`,
 `registers`, `register_entries` and `feedback`. The page lists them in a section of their own.
+
+## Where a prose source and the engine differ (found by the factual review, T12)
+
+The reviewer of `method.md` proved these by runs on the real engine
+(`plans/evidence/264-review-c.md`). The page now says what the engine does.
+
+| # | Topic | The prose source | The engine |
+|---|---|---|---|
+| 15 | Provenance in adopt mode | `adopt.md` rule 2 puts `source_kind` on each extracted entity. | `narrative_documents` and `document_sections` have no such column: the write is refused. |
+| 16 | The readme in adopt mode | `adopt.md` "Extraction sources" names a narrative document only. | The engine writes a document and its sections: the document has no text column. |
+| 17 | The first status in adopt mode | `adopt.md` step 5 speaks of a "Proposed/OQ population". | Deferred work is born `Open` (`Proposed` is refused), and the readme document is `Draft`. |
+| 18 | The freeze after approval | `governance.md` "Versioning": "after approval". | The triggers also freeze an `Implemented` ADR and criterion. |
+| 19 | A cancelled criterion | `modes.md` "3. Agile scope change" step 4 gives it `void` and a reason. It does not say to set `retired_in`. | A `void` criterion with an empty `retired_in` still fails `acs-met` and G-PROGRESS. |
+| 20 | `scope_adds` | `modes.md` step 2 adds the edges before the new records exist. | The engine refuses that edge (a foreign key). The edge comes after the record. |
+| 21 | The relation of an experiment to its hypothesis | `workflow.md` stage 13 names none. | `verifies` is the only typed relation that the engine accepts there (`relates_to` is untyped). |
+| 22 | Issues in adopt mode | `adopt.md` rule 2 allows an "issue ref". | Prose against prose: "Extraction sources" of the same file says that issues are not scanned. |

@@ -5,8 +5,8 @@ that record. A workflow on this page is one such skill, in words. This folder ho
 and not the plugin.
 
 No tool checks your work here. You keep each rule by hand. Most skills of the plugin have a
-section on this page. For the planning skill, read [method.md](method.md). For the skills that
-need the plugin, read [not-in-this-export.md](not-in-this-export.md).
+section on this page. The end of the page names the skills that have none. For the planning
+skill, read [method.md](method.md).
 
 Each section has the same four parts:
 
@@ -14,13 +14,20 @@ Each section has the same four parts:
 2. When to use it.
 3. The rules that still hold on this folder. Each one ends with its source: the skill, and the
    heading of the section that holds the rule. Some sources also give a step number.
-4. What does not carry over.
+4. What does not carry over: the parts that need the engine, and the page that holds the step by
+   hand where one exists.
+
+The lists of rules are a selection. Each skill holds more rules than its section here.
+
+What you must record, and at which moment, is a table of its own:
+[What to record, and when](builders.md#What%20to%20record,%20and%20when). Each row of it binds you.
 
 Three pages say how to do what the rules ask:
 
 - [format.md](format.md) says how to write a file, and which built text to rebuild after it.
 - [operations.md](operations.md) says what each write must change.
-- [builders.md](builders.md) says how to build your own agents and commands on this folder.
+- [builders.md](builders.md) says how to start a session, read the folder with a program, change
+  it by hand, record your work, and check the folder.
 
 An approval, a waiver, a forced transition and a ruling need the words of the operator. The
 operator is the person who owns the decisions of the project. No file gives you those words.
@@ -57,6 +64,8 @@ touches the folder. Use it before you write a commit sha, or a claim that you wr
 - Run `git status --porcelain -uall` immediately before you change branch, stash or reset. Any
   output is a stop: commit it first on the branch that you are on.
   (`package-writes`, "4. Check the tree AT the branch operation, not from memory of having committed")
+- After the journal entry that binds a commit, commit again. That last commit stays unbound by
+  rule. (`package-writes`, "4. Check the tree AT the branch operation, not from memory of having committed")
 - Before a new branch, make sure that your branch and its remote hold the same commits. Ask the
   operator about a branch or a pull request that the handoff does not explain.
   (`package-writes`, "5. Branch from what the remote has")
@@ -79,17 +88,29 @@ touches the folder. Use it before you write a commit sha, or a claim that you wr
   words from this session. (`package-writes`, "10. The lock and the operator's word")
 - Write a status from evidence, never to make a rule pass. Never lower the severity of a defect
   to clear a blocking rule. (`package-writes`, "11. Never manufacture a status, and never trust a global rename")
+- When a due date passes, check the record again and write the new date from that check. Never
+  move or clear a date only to clear a finding.
+  (`package-writes`, "11. Never manufacture a status, and never trust a global rename")
 - After you rename something, search every family for the old text and read each hit.
   (`package-writes`, "11. Never manufacture a status, and never trust a global rename")
-- Move records that belong together in one change. A requirement and its deferred work are such
-  a pair. So are a work item and its deferred work. (`package-writes`, "12. Coupled rows move in one batch")
+- When you change the status of a requirement, check its
+  [deferred work](families/deferred_work.md) at the same time. No rule compares the two.
+  (`package-writes`, "12. Coupled rows move in one batch")
+- When a work item is done, close its deferred work in the same change. It never closes itself.
+  (`package-writes`, "12. Coupled rows move in one batch")
+- A [work item](families/wbs_items.md) that you claim as done "names the acceptance criteria it
+  satisfies". If it has none, record why and cite the ruling. The skill names no field for this.
+  Without it, nobody can review the item. (`package-writes`, "12. Coupled rows move in one batch")
+- A [test](families/tests.md) record that exists only to satisfy a trace gate says so in its own
+  text: the test is planned and not written. (`package-writes`, "12. Coupled rows move in one batch")
 - The last finished work item does not close its [slice](families/slices.md). `Review` claims
   that the work ended. `Implemented` is the operator's verdict.
   (`package-writes`, "12. Coupled rows move in one batch")
 
-**What does not carry over.** The flags of the write tools, the hash of a written row, the
-queries, the lock and the review page need the engine. They are
-[not in this export](not-in-this-export.md).
+**What does not carry over.** The flags of the write tools, the hash of a written row, the lock
+and the review page need the engine. They are [not in this export](not-in-this-export.md). The
+queries need it too, and [tool-entity_query](operations/tool-entity_query.md) gives the step by
+hand. For the entry that binds a commit, follow [bind-journal](operations/bind-journal.md).
 
 ## reading-the-record
 
@@ -122,6 +143,11 @@ record exists.
 - Before you call a value stale, ask what it would be if everyone had obeyed the ruling. When
   that equals what you see, the record is right.
   (`reading-the-record`, "Before you call something stale")
+- A status can be deliberate and not late. When a whole group has one status, that is the sign of
+  a decision. Before you correct it, check if a constraint of the store reads that status.
+  (`reading-the-record`, "Before you call something stale")
+- Never make a change that you cannot undo on a cause that you did not verify.
+  (`reading-the-record`, "Before you call something stale")
 - A decision that closes a record does not change that record. A person must move it.
   (`reading-the-record`, "Before you call something stale")
 - Before you measure, read the conditions in the text of the requirement. Check that the
@@ -129,7 +155,9 @@ record exists.
   (`reading-the-record`, "Before you measure")
 
 **What does not carry over.** The query tool, its search and the emitted note need the engine.
-They are [not in this export](not-in-this-export.md). Search the files under `data/` instead.
+Search the files under `data/` instead, as [tool-entity_query](operations/tool-entity_query.md)
+says. Write your own note by [tool-handoff_emit](operations/tool-handoff_emit.md). The page
+[not-in-this-export.md](not-in-this-export.md) lists what else this folder lacks.
 
 ## operator-interview
 
@@ -173,7 +201,9 @@ confirmation, an approval or a ruling. Use it before you rely on an earlier answ
   operator's own words. Step 6. (`operator-interview`, "The procedure")
 - Before an act that destroys something or leaves your machine, ask in words. Give the exact
   command and say what it destroys. (`operator-interview`, "What you cannot see")
-- One refusal is not a limit on what you can do. Never record such a limit without a test.
+- For an act that does NOT destroy anything, one refusal is not a limit on what you can do. Never
+  record such a limit without a test. For an act that destroys something, the rule above holds: ask
+  in words first.
   (`operator-interview`, "What you cannot see")
 
 **What does not carry over.** The interview page, its two tools and its answer files need the
@@ -205,22 +235,33 @@ when another agent takes over. Write one also when the journal moved past the la
 - State only what is true at that moment. Name a later commit as a step that follows, never as
   done. (`session-handoff`, "The rules")
 - Measure again each line that you carry from the last handoff. If you cannot, mark it
-  `carried, not re-measured`, with its source and the date of the last read. That mark lasts one
-  handoff. (`session-handoff`, "The rules")
+  `carried, not re-measured`, with its source and the date of the last read.
+  (`session-handoff`, "The rules")
+- That mark lasts one handoff. When a line arrives with the mark, measure it before you write it
+  again. If you cannot, move it to an [open question](families/open_questions.md) with an owner
+  and a date. (`session-handoff`, "The rules")
 - Write ids, and never copy the text of a record. (`session-handoff`, "The rules")
 - Never edit a handoff. Write a `correction` entry whose `corrects` names it, or write a newer
   handoff. (`session-handoff`, "The rules")
 - Write state, and no command to the reader. (`session-handoff`, "The rules")
-- Keep this order at the end: the status changes, the handoff, the commit, and then the entry
-  that binds the commit. (`session-handoff`, "The rules")
+- Keep this order at the end: the status changes, the handoff, the commit, and the entry that
+  binds that commit. Then commit that entry too. A checkout can destroy what you did not commit.
+  (`session-handoff`, "The rules")
 
 After the write, rebuild the built text that [format.md](format.md) lists for a new entity. For a
-handoff, rebuild `start-here` too. The rules
-`handoff-current` and `handoff-repeated` are in [readiness.md](readiness.md).
+handoff, rebuild `start-here` too. That block is in `index.md`, so commit `index.md` together with
+`data/`. Two readiness rules read the handoffs:
+[handoff-current](readiness/package-handoff-current.md) and
+[handoff-repeated](readiness/package-handoff-repeated.md).
 
-**What does not carry over.** The resume block, the session hook, the screen for injected text
-and the export of the review page need the plugin. They are
-[not in this export](not-in-this-export.md).
+**What does not carry over.** The export of the review page is
+[not in this export](not-in-this-export.md). Three more parts need the plugin, and each has a step
+by hand:
+
+- The resume block: [tool-server_info](operations/tool-server_info.md).
+- The session hook:
+  [Start each session the same way](builders.md#Start%20each%20session%20the%20same%20way).
+- The screen for injected text: [g-inject](gates/g-inject.md).
 
 ## written-claims
 
@@ -243,7 +284,14 @@ older prose assumed.
   (`written-claims`, "The procedure")
 - When you build what the record said did not exist, search the source for that old claim. Fix
   it in the same change. Step 4. (`written-claims`, "The procedure")
-- When you take back a claim, search for its exact words and fix every hit. Step 5.
+- When you take back a claim, search the open change, the files it touches and the records for its
+  exact words. Fix every hit in the same change. If a hit is already merged, write a
+  [defect](families/defects.md) that names the file and the lines. Step 5.
+  (`written-claims`, "The procedure")
+- Never rewrite a pushed commit message. Say in a `correction` entry that it is wrong. Step 5.
+  (`written-claims`, "The procedure")
+- When a ruling changes what a word means, search for each form of that word. Change the live
+  files. A dated record keeps its text, and one decision says how to read the old word now. Step 5.
   (`written-claims`, "The procedure")
 - After a ruling, search for the id and for the names built on it. Read what each hit concludes.
   Step 5. (`written-claims`, "The procedure")
@@ -310,18 +358,25 @@ before you say why a job did not run, and before you list the gates that you ran
   branch. Step 1. (`ci-evidence`, "The procedure")
 - "Green" covers every workflow on that sha. A `cancelled` run did not pass. Step 1.
   (`ci-evidence`, "The procedure")
+- An unfinished run is not a pass. When a network error stops your read of a run, the result is
+  unknown, so read it again. Step 1. (`ci-evidence`, "The procedure")
 - Know the event before you say what will run. A path filter reads one push, or the whole pull
   request. Step 2. (`ci-evidence`, "The procedure")
 - Do not explain a `skipped` job from its condition alone. Check the jobs that it needs. Step 3.
   (`ci-evidence`, "The procedure")
 - Make the list of gates from the workflow file. Name each step that you did not run. Step 4.
   (`ci-evidence`, "The procedure")
+- A job that stopped at an early step proves nothing about its later steps. List those as not run.
+  Step 4. (`ci-evidence`, "The procedure")
 - Run the test of a poll loop one time by hand, and give the loop a limit. Step 5.
   (`ci-evidence`, "The procedure")
 - Match a red run to a known defect by its error, its frames and its suite. Step 6.
   (`ci-evidence`, "The procedure")
 - When a closed [defect](families/defects.md) comes back, write a new record. When an open
-  one comes back, add the occurrence to it. Step 7. (`ci-evidence`, "The procedure")
+  one comes back, add the occurrence to its list. The skill names no column for that list, and the
+  family has none, so keep it in a custom field. Step 7. (`ci-evidence`, "The procedure")
+- Two runs of the same code that disagree are a defect, not "flaky". One more green run does not
+  change that. Step 7. (`ci-evidence`, "The procedure")
 - In a verdict, name the run id and the event, and give the sha that the run tested. In a
   `gate-decision` entry, name the run, the event and the tree. List the gates, with "not run"
   beside each one that you skipped. (`ci-evidence`, "Recording it in the package")
@@ -343,14 +398,22 @@ impossible to test.
 
 - Decide what a negative result would mean before you run the measurement.
   (`measurement-evidence`, "1. Before running it: what would a NEGATIVE mean?")
+- When no observation can prove your fix wrong, it is a mitigation and not a fix. Remove the
+  condition of the fault. If you can only make it less probable, say so in a
+  [deferred work](families/deferred_work.md) record.
+  (`measurement-evidence`, "1. Before running it: what would a NEGATIVE mean?")
 - Put a fault in on purpose, see the check fail, and then remove the fault. A check over an
   empty set also passes. (`measurement-evidence`, "2. Did the instrument have a SUBJECT?")
 - State what the measured set leaves out, and report that with the number.
   (`measurement-evidence`, "3. Is it the RIGHT subject?")
 - When a scan gives zero for a thing that a record claims, suspect the scan first. Test it with a
   known hit from outside the set. (`measurement-evidence`, "3. Is it the RIGHT subject?")
+- A hit on the wrong spelling is worse than a zero. A search for a short name also finds a longer
+  one, so read the hit. (`measurement-evidence`, "3. Is it the RIGHT subject?")
 - When two sources agree, ask what they share. Two scans with one blind spot are one scan.
   (`measurement-evidence`, "4. Two sources agree?")
+- An equal value proves what somebody wrote, and never who wrote it. Take the identity from a
+  source that carries one. (`measurement-evidence`, "4. Two sources agree?")
 - Make an action depend on its measurement. A number that you read after the action is only a
   report. (`measurement-evidence`, "5. After the number is in your hand")
 - When you correct a number, find each conclusion that came from the old one.
@@ -362,7 +425,8 @@ impossible to test.
 - Before you record that a premise is impossible to test, read the code that made the output.
   (`measurement-evidence`, "When a premise looks untestable")
 
-**What does not carry over.** Nothing in this skill needs the engine. The page
+**What does not carry over.** Nothing in this skill needs the engine. So its other rules hold here
+too, and the list above is only a selection. The page
 [not-in-this-export.md](not-in-this-export.md) lists what this folder lacks.
 
 ## plain-english
@@ -379,7 +443,8 @@ handoff, a prompt or another text that an agent acts on. Use it before you rewri
   the word list is a strong default. (`plain-english`, "Two modes")
 - Give one instruction in a sentence. A step has 20 words at most, and a description has 25.
   Step 1. (`plain-english`, "The procedure")
-- Use the active voice and name the actor. Step 2. (`plain-english`, "The procedure")
+- Use the active voice and name the actor. The passive is allowed only when the actor is unknown
+  or does not matter. Step 2. (`plain-english`, "The procedure")
 - Do not use a semicolon. Write two sentences. Step 3. (`plain-english`, "The procedure")
 - Use one word for one meaning. `plain_words` in `reference/rules.json` holds the word list. Add
   a word of the project as a [glossary term](families/glossary_terms.md). Step 4.
@@ -397,7 +462,7 @@ handoff, a prompt or another text that an agent acts on. Use it before you rewri
 
 **What does not carry over.** The program that checks a file for these rules is
 [not in this export](not-in-this-export.md). So read your text against the list above. The rule
-`prose-plain-english` is in [readiness.md](readiness.md).
+[prose-plain-english](readiness/package-prose-plain-english.md) says what that program looks for.
 
 ## orient-resume
 
@@ -414,6 +479,9 @@ this record before, use `package-onboarding`.
   be old. Read its corrections too: they are the entries whose `corrects` names it. With no
   handoff, the journal is your start, and you write a handoff before you stop. Step 0.
   (`orient-resume`, "Orient / resume: after a session clear, compaction, or handover")
+- Then read each `work-done` and `transition` entry with a higher number than that handoff. They
+  are the work that the handoff does not hold. Steps 0 and 4.
+  (`orient-resume`, "Orient / resume: after a session clear, compaction, or handover")
 - Measure a line marked `carried, not re-measured` at its source before you act on it. Step 0.
   (`orient-resume`, "Orient / resume: after a session clear, compaction, or handover")
 - Read each Approved [prompt](families/prompts.md) whose `plugin_skill` is `orient-resume`. It
@@ -426,8 +494,12 @@ this record before, use `package-onboarding`.
 - Ask the operator about each [feedback](families/feedback.md) record that is still `Proposed`.
   Never decide it. Step 4.
   (`orient-resume`, "Orient / resume: after a session clear, compaction, or handover")
-- Match each recent commit by its sha with the shas in the journal. Flag only a commit that
-  touches source or tests. Say how you sorted them, also when you find none. Step 5.
+- Put each feedback record that is `Confirmed` and not yet `Reported` in your findings. The project
+  still owes it to the maintainer of Tamheed. Step 4.
+  (`orient-resume`, "Orient / resume: after a session clear, compaction, or handover")
+- Search the files in `data/progress_entries/` for the short sha and for the full sha of each
+  recent commit. The family table does not show the `ref` field that holds it. Flag only a commit
+  that touches source or tests. Say how you sorted them, also when you find none. Step 5.
   (`orient-resume`, "Orient / resume: after a session clear, compaction, or handover")
 - Name the [slice](families/slices.md) that you think is in progress, and say why. Step 6.
   (`orient-resume`, "Orient / resume: after a session clear, compaction, or handover")
@@ -439,8 +511,11 @@ this record before, use `package-onboarding`.
   the slice you propose. Then stop until the operator confirms. Step 7.
   (`orient-resume`, "Orient / resume: after a session clear, compaction, or handover")
 
-**What does not carry over.** The resume block, the session hook, the server information and the
-lock need the plugin. They are [not in this export](not-in-this-export.md).
+**What does not carry over.** The lock is [not in this export](not-in-this-export.md). The resume
+block and the server information need the plugin, and
+[tool-server_info](operations/tool-server_info.md) names the files to read in their place. The
+session hook needs it too. For your own start, read
+[Start each session the same way](builders.md#Start%20each%20session%20the%20same%20way).
 
 ## package-onboarding
 
@@ -470,8 +545,15 @@ proposal. It goes deeper than `orient-resume`. You only read until the operator 
 - See where the project stands. Apply [gates.md](gates.md) and [readiness.md](readiness.md). Read
   the open [defects](families/defects.md) and [deferred work](families/deferred_work.md). Step 5.
   (`package-onboarding`, "Package onboarding: a new agent meets the package cold")
+- Read the last 10 [journal entries](families/progress_entries.md) and the last 10
+  [verdicts](families/audit_verdicts.md): those with the highest numbers. Step 5.
+  (`package-onboarding`, "Package onboarding: a new agent meets the package cold")
 - Read the kickoff [prompt](families/prompts.md) that `entry_point` in `data/package.md` names.
   Then read the other Approved prompts that name a skill. Step 6.
+  (`package-onboarding`, "Package onboarding: a new agent meets the package cold")
+- Read the table of obligations in
+  [What to record, and when](builders.md#What%20to%20record,%20and%20when). Each one binds you from
+  the first minute. Step 7.
   (`package-onboarding`, "Package onboarding: a new agent meets the package cold")
 - Never assume when a point is unclear. Write an [open question](families/open_questions.md) with
   an owner and a date. Put `[NEEDS-CLARIFICATION: OQ-NNN]`, with its id, at the unclear place.
@@ -480,8 +562,10 @@ proposal. It goes deeper than `orient-resume`. You only read until the operator 
   and the readiness, and your first task. Then stop until the operator confirms. Step 8.
   (`package-onboarding`, "Package onboarding: a new agent meets the package cold")
 
-**What does not carry over.** The queries, the review page and the emitted note with its table of
-obligations need the plugin. They are [not in this export](not-in-this-export.md).
+**What does not carry over.** The review page is [not in this export](not-in-this-export.md). The
+queries need the engine, and [tool-entity_query](operations/tool-entity_query.md) gives the step by
+hand. The plugin also writes a note for the agent of a project. Its table of obligations is in this
+export, and [tool-handoff_emit](operations/tool-handoff_emit.md) says how to write your own note.
 
 ## integrity-check
 
@@ -492,6 +576,14 @@ report, and the run changes nothing.
 
 **The rules that still hold**
 
+- Check the files first: each file is readable, and no strange file stands in `data/`. On this
+  folder, do the audit of
+  [Check a folder by hand](builders.md#Check%20a%20folder%20by%20hand). Report each fault, and
+  correct none in this run. Step 1.
+  (`integrity-check`, "Integrity check: is the package trustworthy right now?")
+- Read each Approved [prompt](families/prompts.md) whose `plugin_skill` is `integrity-check`. It
+  says what is true of this project. Step 1.
+  (`integrity-check`, "Integrity check: is the package trustworthy right now?")
 - Apply each gate of [gates.md](gates.md). Report a gate that passed over no rows as a finding.
   Step 1. (`integrity-check`, "Integrity check: is the package trustworthy right now?")
 - Report each pair of records that has both a typed relation and `relates_to`. Step 1.
@@ -512,8 +604,9 @@ report, and the run changes nothing.
 - Compare the last commit with the last activity in the journal. If git is ahead, report the
   record as stale. Step 5.
   (`integrity-check`, "Integrity check: is the package trustworthy right now?")
-- Match the recent commits with the shas in the journal. List only those that touch source or
-  tests, and say how you sorted them. Step 6.
+- Search the files in `data/progress_entries/`, and not the family table, for the short sha and for
+  the full sha of each recent commit. Of those that you do not find, list only the ones that touch
+  source or tests. Say how you sorted them. Step 6.
   (`integrity-check`, "Integrity check: is the package trustworthy right now?")
 - Apply [readiness.md](readiness.md) to the package, and report the findings as data. Step 7.
   (`integrity-check`, "Integrity check: is the package trustworthy right now?")
@@ -528,6 +621,8 @@ report, and the run changes nothing.
   column, a cut text or a value in the wrong column.
   (`integrity-check`, "What a green run does not prove")
 
-**What does not carry over.** The check of the stored bytes, the digest, and the age of the
-review page need the engine. So does the emitted note. They are
-[not in this export](not-in-this-export.md).
+**What does not carry over.** The review page is [not in this export](not-in-this-export.md), so
+its age is no question here. The check of the stored bytes and the digest need the engine, and
+[tool-package_verify](operations/tool-package_verify.md) gives the step by hand. The emitted note
+needs the engine too. For your own note, read
+[tool-handoff_emit](operations/tool-handoff_emit.md).

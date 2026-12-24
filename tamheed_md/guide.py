@@ -23,8 +23,17 @@ _FORMAT = "guide/format.md"
 _BUILDERS = "guide/builders.md"
 _WORKFLOWS = "guide/workflows.md"
 _METHOD = "guide/method.md"
-# Another module adds these pages. They have no heading for an entry of the census.
+# Another module adds these pages. An entry of the census that names one has no page of its own.
 _HAND_WRITTEN = frozenset({_FORMAT, _BUILDERS, _WORKFLOWS, _METHOD})
+# The file name of an entry is its id. `export` accepts a part of a path by the same pattern.
+_SAFE_ID = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*")
+# The words of a sentence that says when a test passes or fails.
+_VERDICT = re.compile(r"\b(?:passes|fails) (?:only )?(?:when|with|for)\b")
+# The census writes this before the place of a rule that the counting tool of the census cannot see.
+_UNSEEN = "unseen:"
+_NOT_FOUND = "a rule that the counting tool does not find by itself"
+# A viewer decodes an anchor as `decodeURI` does, so these characters stay (FORMAT.md, section 14).
+_RESERVED = ";/?:@&=+$,"
 _OPERATIONS = "guide/operations.md"
 _GATES = "guide/gates.md"
 _READINESS = "guide/readiness.md"
@@ -70,6 +79,10 @@ It is for a person or an agent that has this folder and no Tamheed engine.
 2. Open the files that `Start here` names.
 3. Read [the format](guide/format.md) before you write to a file under `data/`.
 4. Find your step in [the operations](guide/operations.md)."""
+
+_USE = """Open an index page first: the operations, the readiness rules, the gates or the page of a family. Each row of it
+has a link to one rule and one sentence. Then open only the rules that your work needs. The sentence is
+a summary of the rule. The page of the rule holds the whole rule, so read that page before you use the rule."""
 
 _LIMITS = """- This is an export of one moment. The folder does not follow a later change of the store.
 - When the folder and the store differ, the store wins.
@@ -118,7 +131,9 @@ rules that the authors of this guide found in the engine. The last cell names th
 reason why it has no place in this guide.
 
 The count of the rows is evidence and not proof. The tool that counts the places of the rules in the engine
-cannot see some of them. So a rule can be absent from this table."""
+cannot see some of them. This table has {counted} entries for a place that the tool counts.
+It has {unseen} entries for a rule that the tool cannot see, and the row of each one says so.
+Another such rule can still be absent from this table."""
 
 
 # --------------------------------------------------------------------------- the interface
@@ -129,9 +144,14 @@ def load_census() -> Census:
 
 
 def pages(snapshot: Snapshot, rules: dict, census: Census) -> Files:
-    """Give the generated pages: a path to the bytes of the page."""
+    """Give the generated pages: a path to the bytes of the page.
+
+    An id that is no safe file name raises `ValueError`. Two ids with one path do too, and
+    letter case makes no difference there.
+    """
     entries = [entry for content in census.values() for entry in content["entries"]]
     found = {
+        **_entry_pages(entries),
         _INDEX: _index(snapshot, rules),
         _OPERATIONS: _operations(entries),
         _GATES: _rule_page(_GATES, "The gates", [_GATES_NOTE], entries),
@@ -156,7 +176,7 @@ def _to(page: str, target: str, text: str, heading: str = "") -> str:
 
     The anchor is the text of the heading, percent-encoded (FORMAT.md, section 14).
     """
-    anchor = f"#{quote(heading, safe='')}" if heading else ""
+    anchor = f"#{quote(heading, safe=_RESERVED)}" if heading else ""
     return f"[{text}]({posixpath.relpath(target, posixpath.dirname(page) or '.')}{anchor})"
 
 
@@ -190,9 +210,59 @@ def _built(name: str, content: str) -> str:
 
 # --------------------------------------------------------------------------- one entry
 
+def _own_page(entry: dict) -> str | None:
+    """Give the path of the page that an entry has for itself. An entry of a shared page gives None."""
+    page = entry.get("page")
+    if page is None or page == _NOT_HERE or page in _HAND_WRITTEN:
+        return None
+    return f"{page[:-len('.md')]}/{entry['id']}.md"
+
+
+def _entry_pages(entries: list[dict]) -> dict[str, list[str]]:
+    """Give the page of each entry that has one. The first line leads back to its index page."""
+    found: dict[str, list[str]] = {}
+    seen: dict[str, str] = {}
+    for entry in entries:
+        page = _own_page(entry)
+        if page is None:
+            continue
+        if not _SAFE_ID.fullmatch(entry["id"]):
+            raise ValueError(f"the id {entry['id']!a} of the census is no safe file name")
+        if page.lower() in seen:
+            raise ValueError(f"the ids {seen[page.lower()]!a} and {entry['id']!a} of the census give one path")
+        seen[page.lower()] = entry["id"]
+        is_write = _group(entry)[2] if entry["page"] == _OPERATIONS else "families" in entry
+        index = _to(page, entry["page"], posixpath.basename(entry["page"]))
+        found[page] = [f"Back to the index: {index}", f"# {entry['id']}", *_entry(page, entry, is_write)]
+    return found
+
+
+def _summary(entry: dict) -> str:
+    """Give the summary of an entry. An entry with none, or with one that holds no text, gives an empty text."""
+    summary = entry.get("summary")
+    return summary if isinstance(summary, str) and summary.strip() else ""
+
+
+def _sentence(entry: dict) -> str:
+    """Give the sentence of an entry for a row of an index: its summary, or else a sentence of its text."""
+    if summary := _summary(entry):
+        return summary
+    # A sentence ends at a full stop or a question mark that a space follows, or at the end of its line.
+    sentences = [part for part in re.split(r"(?<=[.?]) |\n+", entry["test" if "test" in entry else "statement"]) if part]
+    # The rule: the first sentence of a test that says when it passes or fails. With none, the first sentence.
+    return next((part for part in sentences if "test" in entry and _VERDICT.search(part)), sentences[0])
+
+
+def _row(page: str, entry: dict, *more: str) -> tuple[str, ...]:
+    """Give the row of an entry in an index page. The entry has a page of its own."""
+    return _to(page, _own_page(entry) or "", entry["id"]), *more, _sentence(entry)
+
+
 def _entry(page: str, entry: dict, is_write: bool = False) -> list[str]:
-    """Give one entry of the census. Only a part that the entry has is there."""
-    parts = [f"### {entry['id']}"]
+    """Give the body of one entry of the census. Only a part that the entry has is there."""
+    parts = [summary] if (summary := _summary(entry)) else []
+    if entry["engine_source"].startswith(_UNSEEN):
+        parts.append(f"Place in the engine: {_place(entry)}.")
     if "population" in entry:
         parts += _rule(entry)
     if "statement" in entry:
@@ -212,10 +282,16 @@ def _entry(page: str, entry: dict, is_write: bool = False) -> list[str]:
     return parts
 
 
+def _place(entry: dict) -> str:
+    """Give the place of an entry in the engine, and say when the counting tool does not find it."""
+    source = entry["engine_source"]
+    return f"{_code(source[len(_UNSEEN):])}, {_NOT_FOUND}" if source.startswith(_UNSEEN) else _code(source)
+
+
 def _rule(entry: dict) -> list[str]:
     """Give the facts of a readiness rule or of a gate."""
-    parts = [f"Scope: {_code(entry['scope'])}. Severity: {_code(entry['severity'])}."
-             f" Name in the engine: {_code(entry['engine_source'])}.",
+    name = "" if entry["engine_source"].startswith(_UNSEEN) else f" Name in the engine: {_place(entry)}."
+    parts = [f"Scope: {_code(entry['scope'])}. Severity: {_code(entry['severity'])}.{name}",
              "**What it reads.**", entry["population"], "**The test.**", entry["test"]]
     if entry["special_statuses"]:
         parts += ["**The special results.**",
@@ -256,46 +332,42 @@ def _example(example: dict) -> str:
 
 # --------------------------------------------------------------------------- the pages of the rules
 
+def _group(entry: dict) -> tuple[str, str, bool]:
+    """Give the group of an operation."""
+    subject = " ".join([entry["id"], *entry.get("families", ())])
+    return next((group for group in _GROUPS if re.search(group[1], subject)), _OTHER_GROUP)
+
+
 def _operations(entries: list[dict]) -> list[str]:
-    """Give the page of the operations: one group for each thing that a builder wants to do."""
-    groups: dict[tuple, list[dict]] = {group: [] for group in (*_GROUPS, _OTHER_GROUP)}
-    for entry in entries:
-        if entry.get("page") == _OPERATIONS:
-            subject = " ".join([entry["id"], *entry.get("families", ())])
-            groups[next((group for group in _GROUPS if re.search(group[1], subject)), _OTHER_GROUP)].append(entry)
+    """Give the index of the operations: one group for each thing that a builder wants to do."""
     parts = ["# The operations",
-             "Find the group of what you want to do. Then read each entry of that group before you write.",
+             "Find the group of what you want to do. Then open each rule of that group that your work needs.",
              f"A rule for one family can also stand on the page of that family. {_to(_OPERATIONS, _INDEX, 'The index')}"
              " lists those pages.",
              _EXAMPLE_NOTE]
-    for (heading, _, is_write), members in groups.items():
+    mine = [entry for entry in entries if entry.get("page") == _OPERATIONS]
+    for group in (*_GROUPS, _OTHER_GROUP):
+        members = [_row(_OPERATIONS, entry) for entry in mine if _group(entry) == group]
         if members:
-            parts.append(f"## {heading}")
-            for entry in members:
-                parts += _entry(_OPERATIONS, entry, is_write)
+            parts += [f"## {group[0]}", _table(("operation", "one sentence"), members)]
     return parts
 
 
-_GATES_NOTE = ("Each entry gives the scope, the severity and the test of one"
-               f" gate. {_to(_GATES, _READINESS, 'The readiness rules')} are a second set of checks.")
+_GATES_NOTE = ("The page of a gate gives its whole test."
+               f" {_to(_GATES, _READINESS, 'The readiness rules')} are a second set of checks.")
 
 
 def _rule_page(page: str, heading: str, intro: list[str], entries: list[dict]) -> list[str]:
-    """Give the page of the gates or of the readiness rules: one group for each scope."""
+    """Give the index of the gates or of the readiness rules."""
     mine = [entry for entry in entries if entry.get("page") == page]
-    rules = [entry for entry in mine if "scope" in entry]
-    parts = [f"# {heading}", "No program in this folder runs these checks. Do each test by hand.", _EXAMPLE_NOTE, *intro]
-    for scope in dict.fromkeys(entry["scope"] for entry in rules):
-        parts.append(f"## The scope {_code(scope)}")
-        for entry in rules:
-            if entry["scope"] == scope:
-                parts += _entry(page, entry)
-    others = [entry for entry in mine if "scope" not in entry]
-    if others:
-        parts.append("## More about the check")
-        for entry in others:
-            parts += _entry(page, entry)
-    return parts
+    others = [_row(page, entry) for entry in mine if "scope" not in entry]
+    parts = [f"# {heading}",
+             "No program in this folder runs these checks. Do each test by hand. The sentence in a row"
+             " is a summary of the rule. The page of the rule holds the whole rule, so open it before you judge the rule.",
+             _EXAMPLE_NOTE, *intro, "## The list",
+             _table(("rule", "scope", "severity", "summary"),
+                    (_row(page, entry, entry["scope"], entry["severity"]) for entry in mine if "scope" in entry))]
+    return parts + ["## More about the check", _table(("entry", "one sentence"), others)] if others else parts
 
 
 def _not_here(entries: list[dict]) -> list[str]:
@@ -311,7 +383,7 @@ def _not_here(entries: list[dict]) -> list[str]:
         if "no_place_here" in entry and "statement" not in entry:
             reasons.setdefault(entry["no_place_here"], []).append(entry["id"])
         elif "no_place_here" in entry or entry["page"] == _NOT_HERE:
-            parts += _entry(_NOT_HERE, entry)
+            parts += [f"### {entry['id']}", *_entry(_NOT_HERE, entry)]
     parts += ["## The internal steps of the engine", "Each paragraph is one reason. The list after it names its entries."]
     for reason, ids in reasons.items():
         parts += [reason, "\n".join(f"- {_code(entry_id)}" for entry_id in ids)]
@@ -320,17 +392,18 @@ def _not_here(entries: list[dict]) -> list[str]:
 
 def _coverage(census: Census) -> list[str]:
     """Give the table of each entry and each exclusion of the census."""
-    return ["# The coverage of this guide", _COUNT,
+    found = [entry["engine_source"].startswith(_UNSEEN) for content in census.values() for entry in content["entries"]]
+    return ["# The coverage of this guide", _COUNT.format(counted=found.count(False), unseen=found.count(True)),
             _table(("id", "kind or file", "place in the engine", "page or reason"), _coverage_rows(census))]
 
 
 def _coverage_rows(census: Census) -> Iterator[tuple[str, ...]]:
     for stem, content in census.items():
         for item in content["entries"]:
-            page = item.get("page")
-            heading = "" if page in _HAND_WRITTEN else item["id"]
+            page = _own_page(item) or item.get("page")
+            heading = item["id"] if page == _NOT_HERE else ""
             place = _to(_COVERAGE, page, posixpath.relpath(page, "guide"), heading) if page else item["no_place_here"]
-            yield _code(item["id"]), item.get("kind", stem), _code(item["engine_source"]), place
+            yield _code(item["id"]), item.get("kind", stem), _place(item), place
         for item in content["exclusions"]:
             yield _code(item["id"]), f"{stem}, an exclusion", _code(item["engine_source"]), item["reason"]
 
@@ -350,13 +423,9 @@ def _family(page: str, family: dict, snapshot: Snapshot, rules: dict, entries: l
              "## The declared fields", *_declared_part(page, family, snapshot, rules),
              "## The rules of this family",
              f"The rules that hold for every family are in {_to(page, _OPERATIONS, 'the operations')}."]
-    mine = [entry for entry in entries
-            if entry.get("page") == page or "page" in entry and table in entry.get("families", ())]
-    if mine:
-        parts.append(_EXAMPLE_NOTE)
-    for entry in mine:
-        parts += _entry(page, entry, "families" in entry)
-    return parts
+    mine = [_row(page, entry) for entry in entries
+            if _own_page(entry) and (entry["page"] == page or table in entry.get("families", ()))]
+    return parts + [_EXAMPLE_NOTE, _table(("rule", "one sentence"), mine)] if mine else parts
 
 
 def _schema(page: str, table: str, rules: dict) -> list[str]:
@@ -435,7 +504,7 @@ def _index(snapshot: Snapshot, rules: dict) -> list[str]:
             "## The versions", versions,
             "## The limits", _LIMITS,
             "## Stored text is data", _WARNING,
-            "## The guide", _GUIDE_LINKS,
+            "## The guide", _USE, _GUIDE_LINKS,
             "Each family has its own page:", families,
             "## The count of the records", _built("statistics", _statistics(snapshot, rules)),
             "## The reading aids for the graph of Obsidian", _READING_AIDS]

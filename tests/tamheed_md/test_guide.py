@@ -26,6 +26,8 @@ STATIC = {f"guide/{name}.md" for name in ("format", "builders", "workflows", "me
 NOT_HERE = "guide/not-in-this-export.md"
 COVERAGE = "guide/coverage.md"
 OPERATIONS = "guide/operations.md"
+NOT_FOUND = "a rule that the counting tool does not find by itself"
+RESERVED =";/?:@&=+$,"  # an anchor keeps these characters (FORMAT.md, section 14)
 
 _TMP = tempfile.TemporaryDirectory()
 PACKAGES: dict[str, Path] = {}
@@ -93,6 +95,54 @@ def section(text: str, entry_id: str) -> str:
     return re.split(r"(?m)^#{2,3} ", parts[1])[0]
 
 
+def own_page(entry: dict) -> str | None:
+    """Give the path of the page that an entry has for itself. The other entries have None."""
+    page = entry.get("page")
+    return None if page in (None, NOT_HERE, *STATIC) else f"{page[:-len('.md')]}/{entry['id']}.md"
+
+
+def part_of(entry: dict) -> str:
+    """Give the text that a page holds for one entry: its own page, or its part of the shared one."""
+    page = own_page(entry)
+    return text_of(page) if page else section(text_of(NOT_HERE), entry["id"])
+
+
+def on_a_shared_line(entry: dict) -> bool:
+    """Tell if an entry has a reason only. Such entries share the paragraph of the reason."""
+    return "no_place_here" in entry and "statement" not in entry
+
+
+def index_rows(text: str) -> dict[str, list[str]]:
+    """Give each row of the tables of an index page that links to an entry: the target to the cells."""
+    lines = [line for line in text.split("\n") if re.match(r"\| \[[^]]*\]\([^)]*/[^)]*\.md\) \|", line)]
+    cells = [[cell.strip() for cell in re.split(r"(?<!\\)\|", line)[1:-1]] for line in lines]
+    return {links(row[0])[0]: row for row in cells}
+
+
+def index_sentence(entry: dict) -> str:
+    """Give the last cell of an index row.
+
+    It is the summary of the entry. With none, it is the sentence that says when a test passes
+    or fails, or else the first one.
+    """
+    if entry.get("summary"):
+        return " ".join(entry["summary"].split()).replace("|", "\\|")
+    lines = entry.get("test", entry.get("statement", "")).split("\n")
+    found = [part for line in lines for part in re.split(r"(?<=[.?]) ", line) if part]
+    marks = [f" {verb} {word} " for verb in ("passes", "fails", "passes only", "fails only")
+             for word in ("when", "with", "for")]
+    said = [part for part in found if "test" in entry and any(mark in part for mark in marks)]
+    return [*said, *found][0].replace("|", "\\|")
+
+
+def is_unseen(entry: dict) -> bool:
+    return entry["engine_source"].startswith("unseen:")
+
+
+def place_of(entry: dict) -> str:
+    return entry["engine_source"].replace("unseen:", "")
+
+
 def rows(text: str, header: str) -> list[list[str]]:
     """Give the cells of the table whose first header cell is `header`, with no header row."""
     lines = text.split("\n")
@@ -119,26 +169,62 @@ class CensusTest(unittest.TestCase):
 
     def test_each_entry_is_on_its_page(self) -> None:
         for entry in entries():
-            page = entry.get("page", NOT_HERE)
             with self.subTest(entry["id"]):
-                if page in STATIC:
-                    self.assertNotIn(page, PAGES["full"])
-                elif "no_place_here" in entry and "statement" not in entry:
-                    self.assertTrue(f"`{entry['id']}`" in text_of(page))
-                    self.assertTrue(entry["no_place_here"] in text_of(page))
+                if entry.get("page") in STATIC:
+                    self.assertNotIn(entry["page"], PAGES["full"])
+                elif on_a_shared_line(entry):
+                    self.assertTrue(f"`{entry['id']}`" in text_of(NOT_HERE))
+                    self.assertTrue(entry["no_place_here"] in text_of(NOT_HERE))
                 else:
-                    part = section(text_of(page), entry["id"])
-                    for key in ("statement", "builder_step", "no_place_here", "population", "test", "no_example"):
+                    part = part_of(entry)
+                    for key in ("summary", "statement", "builder_step", "no_place_here", "population", "test", "no_example"):
                         self.assertTrue(entry.get(key, "") in part, key)
+
+    def test_an_own_page_starts_with_the_way_back_and_the_id(self) -> None:
+        for entry in entries():
+            page = own_page(entry)
+            if page:
+                first, empty, heading, _ = text_of(page).split("\n", 3)
+                with self.subTest(entry["id"]):
+                    self.assertEqual(links(first), [f"../{posixpath.basename(entry['page'])}"])
+                    self.assertEqual((empty, heading), ("", f"# {entry['id']}"))
+
+    def test_an_index_page_has_a_row_for_each_of_its_entries(self) -> None:
+        tables = {f"guide/families/{family['table']}.md": family["table"] for family in RULES["families"]}
+        for page in {OPERATIONS, "guide/gates.md", "guide/readiness.md", *tables}:
+            found = index_rows(text_of(page))
+            mine = [entry for entry in entries() if own_page(entry)
+                    and (entry["page"] == page or tables.get(page) in entry.get("families", ()))]
+            with self.subTest(page):
+                self.assertEqual(sorted(found), sorted(
+                    posixpath.relpath(own_page(entry) or "", posixpath.dirname(page)) for entry in mine))
+            for entry in mine:
+                row = found[posixpath.relpath(own_page(entry) or "", posixpath.dirname(page))]
+                with self.subTest(f"{page}: {entry['id']}"):
+                    self.assertTrue(row[0].startswith(f"[{entry['id']}]("))
+                    self.assertTrue(row[-1] == index_sentence(entry))
+                    self.assertEqual(row[1:-1], [entry[key] for key in ("scope", "severity") if key in entry])
+
+    def test_an_index_page_holds_no_body_of_an_entry(self) -> None:
+        for page in (OPERATIONS, "guide/gates.md", "guide/readiness.md"):
+            total = sum(len(PAGES["full"][own_page(entry) or ""]) for entry in entries() if entry.get("page") == page)
+            self.assertLess(len(PAGES["full"][page]), total, page)
+        for page in PAGES["full"]:
+            if page in {own_page(entry) for entry in entries()} | {NOT_HERE, "index.md"}:
+                continue
+            self.assertEqual(without_fences(text_of(page))[1], [], page)
+            for entry in entries():
+                for key in ("builder_step", "population"):
+                    self.assertFalse(key in entry and entry[key] in text_of(page), f"{page}: {entry['id']}")
 
     def test_a_rule_shows_each_of_its_facts(self) -> None:
         for entry in entries():
             if "special_statuses" not in entry:
                 continue
-            part = section(text_of(entry["page"]), entry["id"])
+            part = part_of(entry)
             with self.subTest(entry["id"]):
-                for key in ("scope", "severity", "engine_source"):
-                    self.assertTrue(f"`{entry[key]}`" in part, key)
+                for value in (entry["scope"], entry["severity"], place_of(entry)):
+                    self.assertTrue(f"`{value}`" in part, value)
                 for item in entry["special_statuses"]:
                     self.assertTrue(item["status"] in part and item["condition"] in part)
                 for item in entry["constants"]:
@@ -148,46 +234,34 @@ class CensusTest(unittest.TestCase):
 
     def test_each_run_example_is_beside_its_rule(self) -> None:
         for entry in entries():
-            page = entry.get("page", NOT_HERE)
-            if "example" not in entry or page in STATIC:
+            if "example" not in entry or entry.get("page") in STATIC:
                 continue
             with self.subTest(entry["id"]):
-                bodies = without_fences(section(text_of(page), entry["id"]))[1]
+                bodies = without_fences(part_of(entry))[1]
                 self.assertTrue([json.loads(body) for body in bodies] == [entry["example"]])
 
-    def test_a_family_page_holds_the_entries_that_name_the_family(self) -> None:
-        for family in RULES["families"]:
-            text = text_of(f"guide/families/{family['table']}.md")
-            for entry in entries():
-                named = family["table"] in entry.get("families", ()) and "page" in entry
-                self.assertEqual(text.count(f"\n### {entry['id']}\n"),
-                                 int(named or entry.get("page") == f"guide/families/{family['table']}.md"),
-                                 f"{family['table']}: {entry['id']}")
-
     def test_each_write_recipe_ends_with_the_two_steps(self) -> None:
-        for page in [OPERATIONS, *(f"guide/families/{family['table']}.md" for family in RULES["families"])]:
-            for entry in entries():
-                if "families" not in entry and entry.get("kind") != "sql_write" or entry.get("page") != page:
-                    continue
-                recipe = re.split(r"\n\*\*(?:Example|No example)\.", section(text_of(page), entry["id"]))[0].rstrip()
-                *_, rebuild, check = recipe.split("\n")
-                target = posixpath.relpath("guide/format.md", posixpath.dirname(page))
-                with self.subTest(entry["id"]):
-                    self.assertTrue(rebuild.startswith("1. Rebuild") and f"({target}#The%20rebuild%20rule)" in rebuild)
-                    self.assertTrue(check.startswith("2. Check") and f"({target})" in check)
+        for entry in entries():
+            page = own_page(entry)
+            if not page or "families" not in entry and entry.get("kind") != "sql_write":
+                continue
+            recipe = re.split(r"\n\*\*(?:Example|No example)\.", text_of(page))[0].rstrip()
+            *_, rebuild, check = recipe.split("\n")
+            target = posixpath.relpath("guide/format.md", posixpath.dirname(page))
+            with self.subTest(entry["id"]):
+                self.assertTrue(rebuild.startswith("1. Rebuild") and f"({target}#The%20rebuild%20rule)" in rebuild)
+                self.assertTrue(check.startswith("2. Check") and f"({target})" in check)
 
     def test_an_operation_that_only_reads_has_no_write_steps(self) -> None:
-        read = self.operations({"id": "x-entity_query"})
-        write = self.operations({"id": "x", "families": ["*"]})
-        self.assertNotIn("1. Rebuild", section(read, "x-entity_query"))
-        self.assertIn("1. Rebuild", section(write, "x"))
+        self.assertNotIn("1. Rebuild", self.operation({"id": "x-entity_query"}))
+        self.assertIn("1. Rebuild", self.operation({"id": "x", "families": ["*"]}))
 
     @staticmethod
-    def operations(entry: dict) -> str:
-        """Give the page of the operations for a census with one made-up entry."""
+    def operation(entry: dict) -> str:
+        """Give the page of one made-up operation."""
         made = {"engine_source": "a.py:1:1", "page": OPERATIONS, "statement": "S.", "builder_step": "B.", **entry}
         return guide.pages(SNAPSHOTS["sparse"], RULES, {"x": {"entries": [made], "exclusions": []}})[
-            OPERATIONS].decode("utf-8")
+            own_page(made) or ""].decode("utf-8")
 
 
 class CoverageTest(unittest.TestCase):
@@ -208,10 +282,12 @@ class CoverageTest(unittest.TestCase):
                 _, kind, engine_source, place = found[f"`{item['id']}`"]
                 with self.subTest(item["id"]):
                     self.assertIn(item.get("kind", stem), kind)
-                    self.assertEqual(engine_source, f"`{item['engine_source']}`")
+                    note = f", {NOT_FOUND}" if is_unseen(item) else ""
+                    self.assertEqual(engine_source, f"`{place_of(item)}`{note}")
                     if "page" in item:
-                        anchor = "" if item["page"] in STATIC else f"#{quote(item['id'], safe='')}"
-                        self.assertEqual(links(place), [posixpath.relpath(item["page"], "guide") + anchor])
+                        target = posixpath.relpath(own_page(item) or item["page"], "guide")
+                        anchor = f"#{quote(item['id'], safe=RESERVED)}" if item["page"] == NOT_HERE else ""
+                        self.assertEqual(links(place), [target + anchor])
                     else:
                         reason = item.get("no_place_here", item.get("reason", ""))
                         self.assertTrue(place.replace("\\|", "|") == " ".join(reason.split()))
@@ -219,12 +295,29 @@ class CoverageTest(unittest.TestCase):
     def test_it_says_what_the_count_is(self) -> None:
         self.assertIn("evidence and not proof", text_of(COVERAGE))
 
+    def test_it_gives_the_two_numbers_of_the_census(self) -> None:
+        unseen = sum(map(is_unseen, entries()))
+        self.assertIn(f"{len(entries()) - unseen} entries for a place that the tool counts", text_of(COVERAGE))
+        self.assertIn(f"{unseen} entries for a rule that the tool cannot see", text_of(COVERAGE))
+
+    def test_an_unseen_entry_says_so_on_its_page_and_no_other_does(self) -> None:
+        for entry in entries():
+            if own_page(entry):
+                text = part_of(entry)
+                with self.subTest(entry["id"]):
+                    self.assertEqual(NOT_FOUND in text, is_unseen(entry))
+                    self.assertTrue(not is_unseen(entry) or f"`{place_of(entry)}`" in text)
+
+    def test_no_page_holds_the_mark_of_the_census(self) -> None:
+        for page, content in PAGES["full"].items():
+            self.assertNotIn(b"unseen:", content, page)
+
 
 class FamilyPageTest(unittest.TestCase):
     def test_each_family_has_its_page_on_each_fixture(self) -> None:
         expected = {f"guide/families/{family['table']}.md" for family in RULES["families"]}
         for name, pages in PAGES.items():
-            self.assertEqual({page for page in pages if page.startswith("guide/families/")}, expected, name)
+            self.assertEqual({page for page in pages if re.fullmatch(r"guide/families/[^/]*", page)}, expected, name)
 
     def test_the_facts_of_the_schema(self) -> None:
         for name in PAGES:
@@ -365,8 +458,11 @@ class IndexTest(unittest.TestCase):
     def test_it_links_to_each_guide_page(self) -> None:
         for name in PAGES:
             found = set(links(text_of("index.md", name)))
-            wanted = {page for page in PAGES[name] if page.startswith("guide/")} | STATIC
+            wanted = set(PAGES[name]) - {own_page(entry) for entry in entries()} - {"index.md"} | STATIC
             self.assertEqual(wanted - found, set(), name)
+
+    def test_it_says_how_to_use_the_guide(self) -> None:
+        self.assertIn("only the rules that your work needs", " ".join(after(text_of("index.md"), "The guide").split()))
 
     def test_the_versions(self) -> None:
         for value in RULES["versions"].values():
@@ -419,12 +515,14 @@ class PagesTest(unittest.TestCase):
                     path = posixpath.normpath(posixpath.join(posixpath.dirname(page), target.replace("%25", "%")))
                     self.assertIn(path, known, f"{name}: {page}")
                     if anchor:
-                        self.assertEqual(anchor, quote(unquote(anchor), safe=""), f"{name}: {page}")
+                        self.assertEqual(anchor, quote(unquote(anchor), safe=RESERVED), f"{name}: {page}")
                         self.assertIn(unquote(anchor), headings[name, path], f"{name}: {page} to {path}")
 
     def test_the_set_of_pages(self) -> None:
         single = {"index.md", NOT_HERE, COVERAGE, OPERATIONS, "guide/gates.md", "guide/readiness.md"}
-        self.assertEqual({page for page in PAGES["full"] if not page.startswith("guide/families/")}, single)
+        families = {f"guide/families/{family['table']}.md" for family in RULES["families"]}
+        own = {page for page in map(own_page, entries()) if page}
+        self.assertEqual(set(PAGES["full"]), single | families | own)
 
     def test_two_calls_give_equal_bytes(self) -> None:
         for name, snapshot in SNAPSHOTS.items():
@@ -459,7 +557,7 @@ class MadeUpCensusTest(unittest.TestCase):
     def rule(self, value: object) -> str:
         return self.page({"page": "guide/gates.md", "scope": "s", "severity": "v", "population": "P.", "test": "T.",
                           "special_statuses": [], "constants": [{"name": "c", "value": value}],
-                          "no_example": "None."}, "guide/gates.md")
+                          "no_example": "None."}, "guide/gates/x-1.md")
 
     def test_the_forms_of_a_constant(self) -> None:
         for value, shown in (("a", "`a`"), ("A `b` c.", "A `b` c."), ("<`>", "`` <`> ``"), ("`a`", "`` `a` ``"),
@@ -468,11 +566,70 @@ class MadeUpCensusTest(unittest.TestCase):
 
     def test_an_operation_that_no_group_takes_stays_on_the_page(self) -> None:
         text = self.page({"page": OPERATIONS, "statement": "S.", "builder_step": "B.", "kind": "tool"}, OPERATIONS)
-        self.assertIn("S.", section(text, "x-1"))
+        self.assertEqual(index_rows(text), {"operations/x-1.md": ["[x-1](operations/x-1.md)", "S."]})
+
+    def test_the_sentence_of_a_row(self) -> None:
+        for statement, shown in (("One. Two.", "One."), ("Read `a.b` now. Two.", "Read `a.b` now."), ("No stop", "No stop"),
+                                 ("Do these:\n\n1. One.", "Do these:"), ("One.\nTwo.", "One."), ("a|b. c", "a\\|b.")):
+            text = self.page({"page": OPERATIONS, "statement": statement, "builder_step": "B."}, OPERATIONS)
+            self.assertEqual(index_rows(text)["operations/x-1.md"][-1], shown)
+
+    def test_the_summary_of_an_entry_is_in_its_row_and_first_on_its_page(self) -> None:
+        rule = {"page": "guide/gates.md", "scope": "s", "severity": "v", "population": "P.", "test": "Look. It fails when a.",
+                "special_statuses": [], "constants": []}
+        plain = {"page": OPERATIONS, "statement": "First. Two.", "builder_step": "B."}
+        for entry, old in ((rule, "It fails when a."), (plain, "First.")):
+            page, own = entry["page"], f"{entry['page'][:-len('.md')]}/x-1.md"
+            target = own[len("guide/"):]
+            for source in ("a.py:1:1", "unseen:a.py:1"):
+                made = {**entry, "engine_source": source}
+                without = self.page(made, own)
+                self.assertEqual(index_rows(self.page(made, page))[target][-1], old)
+                with_one = {**made, "summary": "The whole a|b rule."}
+                self.assertEqual(index_rows(self.page(with_one, page))[target][-1], "The whole a\\|b rule.")
+                self.assertEqual(self.page(with_one, own),
+                                 without.replace("\n# x-1\n", "\n# x-1\n\nThe whole a|b rule.\n"))
+                for absent in ("", " \n", None, 7, ["a"]):
+                    made_absent = {**made, "summary": absent}
+                    self.assertEqual(index_rows(self.page(made_absent, page))[target][-1], old)
+                    self.assertEqual(self.page(made_absent, own), without)
+
+    def test_the_index_pages_say_what_the_sentence_is(self) -> None:
+        for page in ("index.md", "guide/readiness.md", "guide/gates.md"):
+            text = " ".join(text_of(page).split())
+            self.assertIn("a summary of the rule", text, page)
+            self.assertIn("holds the whole rule", text, page)
+
+    def test_the_sentence_of_a_rule_says_when_it_passes_or_fails(self) -> None:
+        for test, shown in (("Look. Is it so? The row passes when it is.", "The row passes when it is."),
+                            ("A row passes only with a name. Two.", "A row passes only with a name."),
+                            ("One.\n\n1. Two.\n\nIt fails for each a|b.", "It fails for each a\\|b."),
+                            ("One. It has no `pass` and never fails, so read it.", "One."), ("One failure fails it.",) * 2):
+            entry = {"page": "guide/gates.md", "scope": "s", "severity": "v", "population": "P.", "test": test,
+                     "special_statuses": [], "constants": []}
+            self.assertEqual(index_rows(self.page(entry, "guide/gates.md"))["gates/x-1.md"][-1], shown)
+
+    def test_an_id_that_is_no_file_name_is_refused(self) -> None:
+        for entry_id in ("", "a/b", "../a", ".a", "a b", "a|b", "a\n", "\u00e9"):
+            with self.assertRaises(ValueError, msg=ascii(entry_id)):
+                self.page({"id": entry_id, "page": OPERATIONS, "statement": "S.", "builder_step": "B."}, OPERATIONS)
+
+    def test_two_ids_with_one_path_are_refused(self) -> None:
+        made = {"engine_source": "a.py:1:1", "statement": "S.", "builder_step": "B."}
+        for first, second, page, is_refused in (("x-1", "x-1", OPERATIONS, True), ("x-a", "X-A", OPERATIONS, True),
+                                                ("x-a", "X-A", "guide/readiness.md", False)):
+            census = {"x": {"entries": [{**made, "id": first, "page": OPERATIONS}, {**made, "id": second, "page": page}],
+                            "exclusions": []}}
+            with self.subTest(second):
+                if is_refused:
+                    self.assertRaises(ValueError, guide.pages, SNAPSHOTS["sparse"], RULES, census)
+                else:
+                    self.assertIn("guide/readiness/X-A.md", guide.pages(SNAPSHOTS["sparse"], RULES, census))
 
     def test_an_example_with_a_long_run_of_backticks(self) -> None:
         example = {"fixture": "full", "steps": ["```` a"], "before": [], "expect": {}, "after": []}
-        text = self.page({"page": OPERATIONS, "statement": "S.", "builder_step": "B.", "example": example}, OPERATIONS)
+        text = self.page({"page": OPERATIONS, "statement": "S.", "builder_step": "B.", "example": example},
+                         "guide/operations/x-1.md")
         self.assertTrue("\n`````json\n" in text)
 
     def test_a_reason_with_a_bar_and_two_lines(self) -> None:

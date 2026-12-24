@@ -89,11 +89,21 @@
         "progress_entries",
         "audit_verdicts"
       ],
-      "statement": "A journal row needs `entry`. A verdict needs `ac_id` and `verdict`. A missing key or a null refuses the batch, and the empty text passes.",
+      "statement": "A journal row needs `entry`. A verdict needs `ac_id` and `verdict`. A missing key or a null refuses the batch, and the empty text passes this check. The store then keeps an empty `entry`. It refuses an empty `ac_id` and an empty `verdict`, as the entry `verdict-values` says.",
       "builder_step": "Before you create `data/progress_entries/PE-<n>.md`, make sure that the cell `entry` has text. Before you create `data/audit_verdicts/AV-<n>.md`, make sure that `ac_id` and `verdict` have values.",
       "example": {
         "fixture": "trial",
         "steps": [
+          {
+            "tool": "progress_update",
+            "args": {
+              "entries": [
+                {
+                  "entry": ""
+                }
+              ]
+            }
+          },
           {
             "tool": "audit_record",
             "args": {
@@ -106,7 +116,15 @@
             }
           }
         ],
-        "before": [],
+        "before": [
+          {
+            "table": "progress_entries",
+            "where": {
+              "entry": ""
+            },
+            "count": 1
+          }
+        ],
         "expect": {
           "ok": false,
           "error_has": [
@@ -280,7 +298,7 @@
         "progress_entries"
       ],
       "statement": "When the value of `go_no_go` changes, the engine appends one journal row with the new value and the old one. A write of the same value appends no row.",
-      "builder_step": "After you change `go_no_go` in `data/package.md`, create `data/progress_entries/PE-<n>.md`. Write `transition` in `event_type` and `system:package-guard` in `actor`. Write this text in `entry`, with your values: `PACKAGE <name> go_no_go -> '<new>' (was '<old>') on the operator's word — operator_confirm attested`. For an old value of null, write `None` with no quotation marks. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "builder_step": "After you change `go_no_go` in `data/package.md`, create `data/progress_entries/PE-<n>.md`. Write `transition` in `event_type` and `system:package-guard` in `actor`. Write this text in `entry`, with your values: `PACKAGE <name> go_no_go -> '<new>' (was '<old>') on the operator's word — operator_confirm attested`. In that text, the marks around `<new>` and `<old>` belong to the two values, so they can change. The engine writes the two values as the function `repr` of Python does. Null, old or new, is `None` with no quotation marks. A text stands between two `'` marks. A text that holds `'` and no `\"` stands between two `\"` marks: `\"Don't go\"`. When it holds both, it stands between two `'` marks and each `'` inside becomes `\\'`. In each text, a `\\` becomes `\\\\`, a newline becomes `\\n` and a tab becomes `\\t`. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
       "example": {
         "fixture": "empty",
         "steps": [
@@ -295,20 +313,97 @@
                 }
               ]
             }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "go_no_go": "Don't go",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "go_no_go": "Say \"no\", don't go",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "go_no_go": "a\\b\nc\td",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "package",
+                  "go_no_go": null,
+                  "operator_confirm": true
+                }
+              ]
+            }
           }
         ],
         "before": [
           {
-            "table": "packages",
-            "where": {},
+            "table": "progress_entries",
+            "where": {
+              "actor": "system:package-guard"
+            },
+            "count": 4
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "entry": "PACKAGE empty go_no_go -> 'Go' (was None) on the operator's word — operator_confirm attested"
+            },
             "has": {
-              "go_no_go": null
+              "id": "PE-<n>",
+              "event_type": "transition",
+              "subject_id": null,
+              "actor": "system:package-guard",
+              "occurred_at": "<time>"
             }
           },
           {
             "table": "progress_entries",
-            "where": {},
-            "count": 0
+            "where": {
+              "entry": "PACKAGE empty go_no_go -> \"Don't go\" (was 'Go') on the operator's word — operator_confirm attested"
+            },
+            "count": 1
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "entry": "PACKAGE empty go_no_go -> 'Say \"no\", don\\'t go' (was \"Don't go\") on the operator's word — operator_confirm attested"
+            },
+            "count": 1
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "entry": "PACKAGE empty go_no_go -> 'a\\\\b\\nc\\td' (was 'Say \"no\", don\\'t go') on the operator's word — operator_confirm attested"
+            },
+            "count": 1
           }
         ],
         "expect": {
@@ -324,23 +419,17 @@
         "after": [
           {
             "table": "packages",
-            "where": {},
-            "has": {
-              "go_no_go": "Go"
-            }
+            "where": {
+              "go_no_go": null
+            },
+            "count": 1
           },
           {
             "table": "progress_entries",
             "where": {
-              "actor": "system:package-guard"
+              "entry": "PACKAGE empty go_no_go -> None (was 'a\\\\b\\nc\\td') on the operator's word — operator_confirm attested"
             },
-            "has": {
-              "id": "PE-<n>",
-              "event_type": "transition",
-              "entry": "PACKAGE empty go_no_go -> 'Go' (was None) on the operator's word — operator_confirm attested",
-              "subject_id": null,
-              "occurred_at": "<time>"
-            }
+            "count": 1
           }
         ]
       }
@@ -978,8 +1067,8 @@
       "families": [
         "entity_types"
       ],
-      "statement": "The engine replaces the whole declaration of the family, and it keeps the key `fields` only. It drops each other key of the object with no message. A null removes the declaration.",
-      "builder_step": "In the record of the family in `data/registry.md`, write `(fields)` in the cell `custom_attributes`. Give the field table one row, `fields`, with the whole new list. To remove the declaration, leave the cell empty and remove the field table. Then rebuild the block `table` of the family table, because it has one column for each declared field.",
+      "statement": "The engine replaces the whole declaration of the family, and it keeps the key `fields` only. It drops each other key of the object with no message. A null removes the declaration, and the cell is then null. An empty list declares no field, and the engine stores it as `{\"fields\": []}`.",
+      "builder_step": "In the record of the family in `data/registry.md`, write `(fields)` in the cell `custom_attributes`. Give the field table one row, `fields`, with the whole new list. For an empty list, keep `(fields)` and write `[]` as the value of `fields`. To remove the declaration, leave the cell empty and remove the field table. Then rebuild the block `table` of the family table, because it has one column for each declared field.",
       "example": {
         "fixture": "empty",
         "steps": [
@@ -1002,6 +1091,21 @@
                 }
               ]
             }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "entity-type",
+                  "type_id": "test",
+                  "operator_confirm": true,
+                  "custom_attributes": {
+                    "fields": []
+                  }
+                }
+              ]
+            }
           }
         ],
         "before": [
@@ -1011,7 +1115,7 @@
               "type_id": "test"
             },
             "has": {
-              "custom_attributes": null
+              "custom_attributes": "{\"fields\": [{\"name\": \"stage\"}]}"
             }
           }
         ],
@@ -1020,9 +1124,7 @@
           "result": {
             "items": [
               {
-                "declared": [
-                  "stage"
-                ],
+                "declared": [],
                 "write": "updated"
               }
             ]
@@ -1035,7 +1137,7 @@
               "type_id": "test"
             },
             "has": {
-              "custom_attributes": "{\"fields\": [{\"name\": \"stage\"}]}"
+              "custom_attributes": "{\"fields\": []}"
             }
           }
         ]
@@ -1049,8 +1151,8 @@
         "entity_types",
         "progress_entries"
       ],
-      "statement": "Each accepted declaration appends one journal row, also when it removes the declaration or changes nothing. The row holds the names of the fields and the JSON text of the list, cut at 2,000 characters.",
-      "builder_step": "After you change a declaration in `data/registry.md`, create `data/progress_entries/PE-<n>.md`. Write `note` in `event_type` and `system:declaration` in `actor`. Write this text in `entry`, with your values: `DECLARED: the <family> family's custom_attributes fields -> <name>, <name> <the JSON list> on the operator's word. operator_confirm attested`. For a removal, write `none (the declaration is cleared)` in place of the names and the list. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "statement": "Each accepted declaration appends one journal row, also when it removes the declaration or changes nothing. The row holds the names of the fields and the JSON text of the list, cut at 2,000 characters. For a null and for an empty list, it holds one fixed text in place of them.",
+      "builder_step": "After you change a declaration in `data/registry.md`, create `data/progress_entries/PE-<n>.md`. Write `note` in `event_type` and `system:declaration` in `actor`. Write this text in `entry`, with your values: `DECLARED: the <family> family's custom_attributes fields -> <name>, <name> <the JSON list> on the operator's word. operator_confirm attested`. For a removal, and also for an empty list, write `none (the declaration is cleared)` in place of the names and the list. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
       "example": {
         "fixture": "empty",
         "steps": [
@@ -1088,13 +1190,28 @@
                 }
               ]
             }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "entity-type",
+                  "type_id": "test",
+                  "operator_confirm": true,
+                  "custom_attributes": {
+                    "fields": []
+                  }
+                }
+              ]
+            }
           }
         ],
         "before": [
           {
             "table": "progress_entries",
             "where": {},
-            "count": 1
+            "count": 2
           },
           {
             "table": "progress_entries",
@@ -1102,23 +1219,6 @@
               "entry": "DECLARED: the test family's custom_attributes fields -> stage, team [{\"name\": \"stage\"}, {\"name\": \"team\"}] on the operator's word. operator_confirm attested"
             },
             "count": 1
-          }
-        ],
-        "expect": {
-          "ok": true,
-          "result": {
-            "items": [
-              {
-                "declaration_audit": "PE-<n>"
-              }
-            ]
-          }
-        },
-        "after": [
-          {
-            "table": "progress_entries",
-            "where": {},
-            "count": 2
           },
           {
             "table": "entity_types",
@@ -1140,6 +1240,40 @@
               "actor": "system:declaration",
               "occurred_at": "<time>"
             }
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "items": [
+              {
+                "declaration_audit": "PE-<n>"
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "progress_entries",
+            "where": {},
+            "count": 3
+          },
+          {
+            "table": "entity_types",
+            "where": {
+              "type_id": "test"
+            },
+            "has": {
+              "custom_attributes": "{\"fields\": []}"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "entry": "DECLARED: the test family's custom_attributes fields -> none (the declaration is cleared) on the operator's word. operator_confirm attested",
+              "actor": "system:declaration"
+            },
+            "count": 2
           }
         ]
       }
@@ -2066,8 +2200,8 @@
       "families": [
         "*"
       ],
-      "statement": "The engine keeps an index of the ids of all families, with the family of each id. A new entity adds its id, and one id names one entity in the whole package. A reference to any family must name an id of the index. The database refuses the removal of an entity that another row names, and no tool removes an entity of an exported family.",
-      "builder_step": "Before you create `data/<table>/<id>.md`, make sure that no folder under `data/` has a file with that name. Compare the id with `id_patterns` in `reference/rules.json`. Before you write a link, make sure that its file exists. Never remove or rename an entity file: change its `lifecycle_status`. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
+      "statement": "The engine keeps an index of the ids of all families, with the family of each id. A new entity adds its id, and one id names one entity in the whole package. A reference to any family must name an id of the index. The database refuses the removal of an entity that another row names, and no tool removes an entity of an exported family. Eight exported families have no `lifecycle_status`, and the engine refuses that column there.",
+      "builder_step": "Before you create `data/<table>/<id>.md`, make sure that no folder under `data/` has a file with that name. Compare the id with `id_patterns` in `reference/rules.json`. Before you write a link, make sure that its file exists. Never remove or rename an entity file. To retire a record, look for `lifecycle_status` under its table in `columns` of `reference/rules.json`. When it is there, read its list in `allowed_values`. Write `Obsolete`, or `Superseded` when a new record replaces it. The engine counts only those two as retired. The list of `decisions` has only `Superseded`. Four lists have neither of them. There, `Rejected` closes a record of `feedback`. `Won't-fix` or `Duplicate` closes a record of `defects`, and `Won't-do` closes a record of `deferred_work`. The list of `scope_changes` has no such value. Obey the other rules of the family for each change of a status. Four tables also have the column `retired_in`: `acceptance_criteria`, `requirements`, `slices` and `phases`. There, fill it in the same change, with the number in `iteration` of the scope change that retires the record. If no scope change retires it, record one first. For a criterion, the status alone is not enough. A `Superseded` or `void` criterion with an empty `retired_in` still counts in the rule `acs-met` and in the gate `G-PROGRESS`. This holds also when its slice and its requirement are retired. A requirement with an empty `retired_in` still counts in the rule `requirements-wired`. When its `mvp` is `1`, it counts in the gate `G-TRACE` too. The rule `slices-closed` leaves out a slice with a closed status, and also a slice with a value in `retired_in`. No rule of the engine reads that cell of a phase. For a risk, the status alone is not enough either. Ask the operator which state of the risk is true: `retired`, `mitigated` or `accepted`. In the same change, write that state in `risk_state`. Or, when an entity discharges the risk, write a link to it in `discharged_by`. The blocking rule `risks-discharged` reads `risk_state` and `discharged_by`, and not the status. An `Obsolete` risk still fails it when `risk_state` is `open` or `materialized` and `discharged_by` is empty. With `mitigated`, `retired` or `accepted` in `risk_state`, or with a link in `discharged_by`, the risk does not fail it. Eight tables have no `lifecycle_status`, so never add that row to them. In `progress_entries` and `audit_verdicts`, the old record stays and a new record corrects it. In `waivers`, write a date before today in `expires`, as `YYYY-MM-DD`, and the waiver has no effect. For five tables the engine has no way at all to retire a record: `milestones`, `execution_gates`, `conventions`, `diagrams` and `glossary_terms`. In those five tables and in `scope_changes`, leave the file where it is and tell the operator. You can still correct its other cells. Then rebuild the built text by the rebuild rule of `guide/format.md`.",
       "example": {
         "fixture": "full",
         "steps": [
@@ -2079,24 +2213,84 @@
                   "type": "risk",
                   "id": "RISK-777",
                   "title": "The mail server stops"
+                },
+                {
+                  "type": "acceptance-criterion",
+                  "requirement_id": "FR-001",
+                  "title": "An old criterion",
+                  "id": "AC-901",
+                  "lifecycle_status": "Superseded"
+                },
+                {
+                  "type": "acceptance-criterion",
+                  "requirement_id": "FR-001",
+                  "title": "An old criterion",
+                  "id": "AC-902",
+                  "lifecycle_status": "Approved",
+                  "disposition": "void",
+                  "disposition_reason_ref": "DEC-001"
+                },
+                {
+                  "type": "acceptance-criterion",
+                  "requirement_id": "FR-001",
+                  "title": "An old criterion",
+                  "id": "AC-903",
+                  "lifecycle_status": "Superseded",
+                  "retired_in": 2
+                },
+                {
+                  "type": "requirement",
+                  "kind": "functional",
+                  "title": "An old rule",
+                  "source_kind": "brief",
+                  "source_span": "p. 1",
+                  "mvp": 1,
+                  "lifecycle_status": "Superseded",
+                  "id": "FR-901"
+                },
+                {
+                  "type": "requirement",
+                  "kind": "functional",
+                  "title": "An old rule",
+                  "source_kind": "brief",
+                  "source_span": "p. 1",
+                  "mvp": 1,
+                  "lifecycle_status": "Superseded",
+                  "id": "FR-902",
+                  "retired_in": 2
+                },
+                {
+                  "type": "risk",
+                  "title": "An old risk",
+                  "lifecycle_status": "Obsolete",
+                  "id": "RISK-901",
+                  "risk_state": "open"
+                },
+                {
+                  "type": "risk",
+                  "title": "An old risk",
+                  "lifecycle_status": "Obsolete",
+                  "id": "RISK-902",
+                  "risk_state": "materialized"
+                },
+                {
+                  "type": "risk",
+                  "title": "An old risk",
+                  "lifecycle_status": "Obsolete",
+                  "id": "RISK-903",
+                  "risk_state": "retired"
                 }
               ]
+            }
+          },
+          {
+            "tool": "readiness_check",
+            "args": {
+              "scope": "package"
             }
           }
         ],
         "before": [
-          {
-            "table": "entity_index",
-            "where": {
-              "id": "RISK-777"
-            },
-            "count": 0
-          }
-        ],
-        "expect": {
-          "ok": true
-        },
-        "after": [
           {
             "table": "entity_index",
             "where": {
@@ -2108,6 +2302,93 @@
           },
           {
             "table": "risks",
+            "where": {
+              "id": "RISK-777"
+            },
+            "count": 1
+          },
+          {
+            "table": "g_progress_failures",
+            "where": {
+              "id": "AC-901"
+            },
+            "count": 1
+          },
+          {
+            "table": "g_progress_failures",
+            "where": {
+              "id": "AC-902"
+            },
+            "count": 1
+          },
+          {
+            "table": "g_progress_failures",
+            "where": {
+              "id": "AC-903"
+            },
+            "count": 0
+          },
+          {
+            "table": "g_trace_failures",
+            "where": {
+              "id": "FR-901"
+            },
+            "count": 1
+          },
+          {
+            "table": "g_trace_failures",
+            "where": {
+              "id": "FR-902"
+            },
+            "count": 0
+          },
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-901"
+            },
+            "has": {
+              "lifecycle_status": "Obsolete",
+              "discharged_by": null
+            }
+          }
+        ],
+        "expect": {
+          "ok": true,
+          "result": {
+            "ready": false,
+            "rules": [
+              {
+                "rule": "risks-discharged",
+                "severity": "blocking",
+                "status": "fail",
+                "entities": [
+                  "RISK-901",
+                  "RISK-902"
+                ]
+              },
+              {
+                "rule": "acs-met",
+                "severity": "blocking",
+                "status": "fail",
+                "entities": [
+                  "AC-901",
+                  "AC-902"
+                ]
+              },
+              {
+                "rule": "requirements-wired",
+                "status": "fail",
+                "entities": [
+                  "FR-901"
+                ]
+              }
+            ]
+          }
+        },
+        "after": [
+          {
+            "table": "entity_index",
             "where": {
               "id": "RISK-777"
             },
@@ -2124,7 +2405,7 @@
         "audit_verdicts"
       ],
       "statement": "`audit_record` gives each verdict its id, `AV-` and a number. The number is one more than the highest number in the family. It has three digits at least. The engine compares the numbers, not the texts, and it never fills a gap.",
-      "builder_step": "List the files of `data/audit_verdicts/`. Take the highest number after `AV-`, as a number, and add one. So `AV-1000` comes after `AV-999`. Write the id in the cell `id`, in the heading and in the file name.",
+      "builder_step": "List the files of `data/audit_verdicts/`. Take the highest number after `AV-`, as a number, and add one. Write the number with three digits at least, so `AV-003` comes after `AV-002`. And `AV-1000` comes after `AV-999`. Write the id in the cell `id`, in the heading and in the file name. Nothing refuses a shorter id such as `AV-3`, because the pattern of the schema admits it. But the readiness rule `prose-ids-resolve` takes the smallest width of a family from the stored ids. So one short id changes what that rule reports.",
       "example": {
         "fixture": "trial",
         "steps": [
@@ -2138,31 +2419,22 @@
                 }
               ]
             }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "audit-verdict",
+                  "id": "AV-3",
+                  "ac_id": "AC-003",
+                  "verdict": "Pending"
+                }
+              ]
+            }
           }
         ],
         "before": [
-          {
-            "table": "audit_verdicts",
-            "where": {},
-            "count": 2
-          },
-          {
-            "table": "audit_verdicts",
-            "where": {
-              "id": "AV-003"
-            },
-            "count": 0
-          }
-        ],
-        "expect": {
-          "ok": true,
-          "result": {
-            "ids": [
-              "AV-<n>"
-            ]
-          }
-        },
-        "after": [
           {
             "table": "audit_verdicts",
             "where": {},
@@ -2172,6 +2444,23 @@
             "table": "audit_verdicts",
             "where": {
               "id": "AV-003"
+            },
+            "count": 1
+          }
+        ],
+        "expect": {
+          "ok": true
+        },
+        "after": [
+          {
+            "table": "audit_verdicts",
+            "where": {},
+            "count": 4
+          },
+          {
+            "table": "audit_verdicts",
+            "where": {
+              "id": "AV-3"
             },
             "count": 1
           }
@@ -2635,10 +2924,32 @@
         "progress_entries"
       ],
       "statement": "The engine gives each journal row that a tool appends its id, `PE-` and a number. The number is one more than the highest number in the family. It has three digits at least. The engine compares the numbers, not the texts, and it never fills a gap.",
-      "builder_step": "List the files of `data/progress_entries/`. Take the highest number after `PE-`, as a number, and add one. So `PE-1000` comes after `PE-999`. Write the id in the cell `id`, in the heading and in the file name.",
+      "builder_step": "List the files of `data/progress_entries/`. Take the highest number after `PE-`, as a number, and add one. Write the number with three digits at least, so `PE-003` comes after `PE-002`. And `PE-1000` comes after `PE-999`. Write the id in the cell `id`, in the heading and in the file name. Nothing refuses a shorter id such as `PE-3`, because the pattern of the schema admits it. But the readiness rule `prose-ids-resolve` takes the smallest width of a family from the stored ids. So one short id changes what that rule reports.",
       "example": {
         "fixture": "empty",
         "steps": [
+          {
+            "tool": "progress_update",
+            "args": {
+              "entries": [
+                {
+                  "entry": "The first row."
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "progress-entry",
+                  "id": "PE-7",
+                  "entry": "A short id."
+                }
+              ]
+            }
+          },
           {
             "tool": "entity_upsert",
             "args": {
@@ -2671,7 +2982,21 @@
           {
             "table": "progress_entries",
             "where": {},
-            "count": 2
+            "count": 4
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "id": "PE-001"
+            },
+            "count": 1
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "id": "PE-7"
+            },
+            "count": 1
           },
           {
             "table": "progress_entries",
@@ -2688,7 +3013,7 @@
           {
             "table": "progress_entries",
             "where": {},
-            "count": 3
+            "count": 5
           },
           {
             "table": "progress_entries",
@@ -2753,7 +3078,7 @@
       "families": [
         "*"
       ],
-      "statement": "Each family has the column `last_referenced`. The engine itself fills it only in `work_bind`. `entity_upsert` accepts a value from a caller, but it never asks for one. A later write that omits the column keeps the time.",
+      "statement": "Each family with a folder under `data/` has the column `last_referenced`. The edges, the omissions, the package record and the registry do not have it. The engine itself fills it only in `work_bind`. `entity_upsert` accepts a value from a caller, but it never asks for one. A later write that omits the column keeps the time.",
       "builder_step": "Leave the cell `last_referenced` empty in a new entity file. When you change another cell of the file, leave this one as it is. Write it only for a binding.",
       "example": {
         "fixture": "full",
@@ -2778,6 +3103,26 @@
                 }
               ]
             }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "omission",
+                  "entity_type": "poc",
+                  "reason": "No proof is needed.",
+                  "last_referenced": "2026-12-24T06:00:00Z"
+                },
+                {
+                  "type": "trace-edge",
+                  "from_id": "FR-001",
+                  "to_id": "DEC-001",
+                  "relation": "relates_to",
+                  "last_referenced": "2026-12-24T06:00:00Z"
+                }
+              ]
+            }
           }
         ],
         "before": [
@@ -2787,13 +3132,17 @@
               "id": "RISK-001"
             },
             "has": {
-              "title": "Personal data leaks",
+              "title": "Personal data gets out",
               "last_referenced": "<time>"
             }
           }
         ],
         "expect": {
-          "ok": true
+          "ok": false,
+          "error_has": [
+            "unknown columns for omission: ['last_referenced']",
+            "unknown columns for trace-edge: ['last_referenced']"
+          ]
         },
         "after": [
           {
@@ -3144,7 +3493,7 @@
     {
       "id": "declaration-no-custom-attributes",
       "engine_source": "server/tamheed_server.py:978:15",
-      "reason": "The site fires for a family whose table has no column `custom_attributes`. Each family of the registry has that column, so no call reaches the site."
+      "reason": "The site fires for a family whose table has no column `custom_attributes`. Each family that the engine writes to the registry has that column. The site also fires for a registry row whose type the engine does not know. No tool of this engine adds such a row. An edit of the stored file can, and `package_open` accepts it. The entry `declaration-known-family` tells a builder never to add a record there."
     },
     {
       "id": "declaration-database-failure",

@@ -26,6 +26,10 @@ from tamheed_md import export, facts, guide, product, validate  # noqa: E402
 import tamheed_server as srv  # noqa: E402  (the import of `export` put the engine on the path)
 
 STATIC = REPO / "tamheed_md" / "guide_static"
+# The pages of `guide/` that are files of `guide_static/`. They carry their census entries themselves.
+WRITTEN_BY_A_PERSON = frozenset({"guide/format.md", "guide/builders.md", "guide/workflows.md", "guide/method.md"})
+# A generated page that holds its entries itself (FORMAT.md, section 1).
+ONE_PAGE = frozenset({"guide/not-in-this-export.md"})
 GUIDE = ("format.md", "builders.md", "workflows.md", "method.md", "operations.md", "gates.md",
          "readiness.md", "coverage.md", "not-in-this-export.md")
 
@@ -94,9 +98,17 @@ class PagesTest(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.tmp.cleanup()
 
-    def test_the_pages_are_the_index_and_the_guide(self) -> None:
+    def test_the_pages_are_the_index_the_guide_and_one_page_for_each_rule(self) -> None:
         families = {f"guide/families/{family['table']}.md" for family in facts.rules()["families"]}
-        self.assertEqual(set(self.pages), {"index.md", *(f"guide/{name}" for name in GUIDE), *families})
+        named = {"index.md", *(f"guide/{name}" for name in GUIDE), *families}
+        # An entry that names a generated page has a page of its own, in the folder of that name.
+        own = {f"{entry['page'][:-len('.md')]}/{entry['id']}.md"
+               for content in guide.load_census().values() for entry in content["entries"]
+               if entry.get("page") and entry["page"] not in WRITTEN_BY_A_PERSON | ONE_PAGE}
+        self.assertTrue(own)
+        self.assertEqual(set(self.pages), named | own)
+        for name in own:
+            self.assertIn(posixpath.basename(name)[:-len(".md")].encode("utf-8"), self.pages[name], name)
 
     def test_three_static_pages_are_copied_as_they_are(self) -> None:
         for name in ("format.md", "builders.md", "method.md"):

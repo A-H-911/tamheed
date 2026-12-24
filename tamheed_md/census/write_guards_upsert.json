@@ -353,7 +353,7 @@
         "*"
       ],
       "statement": "The engine refuses a `substitute` on the `id` column. The id is the identity of the row.",
-      "builder_step": "Never edit the `id` cell of a stored record, and never rename its file. Links in other files point to that name. If an id is wrong, create a new record and change the status of the old one.",
+      "builder_step": "Never edit the `id` cell of a stored record, and never rename its file. Links in other files point to that name. If an id is wrong, create a new record. Then retire the old one by the entry `one-id-one-entity`. Some families have no status, and there the old record stays.",
       "example": {
         "fixture": "full",
         "steps": [
@@ -1082,10 +1082,25 @@
         "*"
       ],
       "statement": "`NaN`, `Infinity` and `-Infinity` are not JSON values for the engine. It refuses JSON text that holds one in the same places as a key that is there two times.",
-      "builder_step": "In a cell of the field table, write a number with digits only. For a number that you do not know, write `null` or leave the field out.",
+      "builder_step": "In a cell of the field table, write a number as JSON does, such as `7`, `-7` or `-1.5`. Never write `NaN`, `Infinity` or `-Infinity`. For a number that you do not know, write `null` or leave the field out.",
       "example": {
         "fixture": "full",
         "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "id": "RISK-001",
+                  "merge_attributes": {
+                    "review": null,
+                    "weight": -1.5
+                  }
+                }
+              ]
+            }
+          },
           {
             "tool": "entity_upsert",
             "args": {
@@ -1101,7 +1116,17 @@
             }
           }
         ],
-        "before": [],
+        "before": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-001"
+            },
+            "has": {
+              "custom_attributes": "{\"owner_team\": \"ops\", \"weight\": -1.5}"
+            }
+          }
+        ],
         "expect": {
           "ok": false,
           "error_has": [
@@ -2162,7 +2187,7 @@
         "*"
       ],
       "statement": "A merge changes some keys of `custom_attributes` and keeps the others. A null removes the key. An object merges into the stored object, and a list replaces the whole list. The result is then a normal write. A merge that changes nothing writes nothing.",
-      "builder_step": "To change one custom field, change only its row in the field table. Leave each other row as it is. To remove a field, remove its row and its value block. Obey the entry `merge-needs-an-object`.",
+      "builder_step": "To change one custom field, change only its row in the field table. Leave each other row as it is. To remove a field, remove its row and its value block. Obey the entry `merge-needs-an-object`. An old row can still break a declaration, and then the engine refuses the change. So check the whole field table by the entry `family-declared-fields`. For a register entry, use the entry `entry-judged-whole`.",
       "example": {
         "fixture": "full",
         "steps": [
@@ -2378,7 +2403,7 @@
         "trace_edges"
       ],
       "statement": "Only an edge can be removed, and only by its exact three values. The engine refuses the removal of an edge that does not exist, and of a row of each other family. The relation rules do not apply to a removal.",
-      "builder_step": "Find the one row of `data/trace-edges.md` with the exact two links and the relation. If it is not there, stop: your record of the edge is wrong. Never remove an entity file. Change its status in place of that.",
+      "builder_step": "Find the one row of `data/trace-edges.md` with the exact two links and the relation. If it is not there, stop: your record of the edge is wrong. Never remove an entity file. The entry `one-id-one-entity` says how to retire an entity, and which families give you no way to do it.",
       "example": {
         "fixture": "trial",
         "steps": [
@@ -2391,6 +2416,11 @@
                   "from_id": "TEST-002",
                   "to_id": "FR-002",
                   "relation": "tests",
+                  "retire": true
+                },
+                {
+                  "type": "test",
+                  "id": "TEST-002",
                   "retire": true
                 }
               ]
@@ -2407,7 +2437,8 @@
         "expect": {
           "ok": false,
           "error_has": [
-            "nothing to retire"
+            "nothing to retire",
+            "retire applies to trace-edge items only (got 'test')"
           ]
         },
         "after": [
@@ -2422,6 +2453,13 @@
               "event_type": "correction"
             },
             "count": 0
+          },
+          {
+            "table": "tests",
+            "where": {
+              "id": "TEST-002"
+            },
+            "count": 1
           }
         ]
       }
@@ -2707,38 +2745,130 @@
       "families": [
         "*"
       ],
-      "statement": "A family can declare fields for its rows. When a write sets `custom_attributes`, the value must be an object that obeys the declaration. Keys with no declaration are free, and a missing required field passes. A write that retires a row and keeps its stored fields is not checked.",
-      "builder_step": "Read `fields` in the record of the family in `data/registry.md`. Check each declared field that you write in the field table against its `values` or `refs`. When you see that a required field is missing, tell the operator.",
+      "statement": "A family can declare fields for its rows. When a write sets `custom_attributes`, the value must be null, or an object that obeys the declaration. The engine checks each declared field of the value that the write leaves, also after a merge of one key. So an old bad field refuses a write that changes another field. A write that does not set `custom_attributes` is not checked. Keys with no declaration are free, and a missing required field passes. A write that retires a row and keeps its stored fields is not checked.",
+      "builder_step": "Read `fields` in the record of the family in `data/registry.md`. When you change one field, check the whole field table and not only your row. Test each declared field against its `values` or `refs`. If an old field breaks the declaration, correct it in the same change. If you do not know the right value, leave the whole field table as it was and tell the operator. A change of the other cells only needs no such check. When you see that a required field is missing, tell the operator.",
       "example": {
-        "fixture": "full",
+        "fixture": "trial",
         "steps": [
           {
             "tool": "entity_upsert",
             "args": {
               "entities": [
                 {
-                  "type": "risk",
-                  "id": "RISK-900",
-                  "title": "A new risk",
+                  "type": "decision",
+                  "id": "DEC-001",
+                  "merge_attributes": {
+                    "area": "q"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "entity-type",
+                  "type_id": "decision",
+                  "operator_confirm": true,
+                  "custom_attributes": {
+                    "fields": [
+                      {
+                        "name": "area",
+                        "values": [
+                          "a"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "decision",
+                  "id": "DEC-001",
+                  "title": "A person reads each reply",
+                  "lifecycle_status": "Approved"
+                },
+                {
+                  "type": "decision",
+                  "id": "DEC-002",
+                  "title": "No fields",
+                  "lifecycle_status": "Proposed",
+                  "custom_attributes": null
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "decision",
+                  "id": "DEC-001",
+                  "merge_attributes": {
+                    "note": "x"
+                  }
+                },
+                {
+                  "type": "decision",
+                  "id": "DEC-003",
+                  "title": "A list",
+                  "lifecycle_status": "Proposed",
                   "custom_attributes": "[1]"
                 }
               ]
             }
           }
         ],
-        "before": [],
+        "before": [
+          {
+            "table": "decisions",
+            "where": {
+              "id": "DEC-001"
+            },
+            "has": {
+              "title": "A person reads each reply",
+              "custom_attributes": "{\"area\": \"q\"}"
+            }
+          },
+          {
+            "table": "decisions",
+            "where": {
+              "id": "DEC-002",
+              "custom_attributes": null
+            },
+            "count": 1
+          }
+        ],
         "expect": {
           "ok": false,
           "error_has": [
-            "breaks what the risk family declares",
-            "custom_attributes is not a JSON object"
+            "DEC-001: custom_attributes breaks what the decision family declares. `area` 'q' is not one of: a",
+            "DEC-003: custom_attributes breaks what the decision family declares. custom_attributes is not a JSON object"
           ]
         },
         "after": [
           {
-            "table": "risks",
+            "table": "decisions",
             "where": {
-              "id": "RISK-900"
+              "id": "DEC-001"
+            },
+            "has": {
+              "custom_attributes": "{\"area\": \"q\"}"
+            }
+          },
+          {
+            "table": "decisions",
+            "where": {
+              "id": "DEC-003"
             },
             "count": 0
           }
@@ -2799,11 +2929,40 @@
         "phases",
         "slices"
       ],
-      "statement": "When a phase or a slice changes to `Implemented`, the engine runs the readiness rules of that scope. It refuses the change when a blocking rule fails and the caller sends no `force`. A waived rule does not stop it. A rule with the result `indeterminate` does not stop it, although the readiness report then says not ready. No other status has this check.",
+      "statement": "When a phase or a slice changes to `Implemented`, the engine runs the readiness rules of that scope. It refuses the change when a blocking rule fails and the caller sends no `force`. A waived rule does not stop it. A rule with the result `indeterminate` does not stop it, although the readiness report then says not ready. An execution gate does not stop it, whatever its `outcome` is. The report of a phase or a slice only lists the gates whose `applies_to` names it, and no gate changes `ready`. No other status has this check.",
       "builder_step": "Before you write `Implemented` in the `lifecycle_status` cell of a phase or slice, open `guide/readiness.md`. Test each blocking rule for that phase or slice by hand. If one fails, leave the cell and tell the operator which rows fail. Go past a failure only on the explicit word of the operator, and then do the step `forced-close-journal`.",
       "example": {
         "fixture": "trial",
         "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "execution-gate",
+                  "id": "GATE-001",
+                  "gate_kind": "approval",
+                  "definition": "The operator says go.",
+                  "applies_to": "SL-001",
+                  "outcome": "Hold"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "slice",
+                  "id": "SL-001",
+                  "title": "Intake",
+                  "phase_id": "PH-1",
+                  "lifecycle_status": "Implemented"
+                }
+              ]
+            }
+          },
           {
             "tool": "entity_upsert",
             "args": {
@@ -2819,7 +2978,34 @@
             }
           }
         ],
-        "before": [],
+        "before": [
+          {
+            "table": "execution_gates",
+            "where": {
+              "id": "GATE-001"
+            },
+            "has": {
+              "applies_to": "SL-001",
+              "outcome": "Hold"
+            }
+          },
+          {
+            "table": "slices",
+            "where": {
+              "id": "SL-001"
+            },
+            "has": {
+              "lifecycle_status": "Implemented"
+            }
+          },
+          {
+            "table": "progress_entries",
+            "where": {
+              "event_type": "forced-override"
+            },
+            "count": 0
+          }
+        ],
         "expect": {
           "ok": false,
           "error_has": [
@@ -3252,8 +3438,8 @@
       "families": [
         "*"
       ],
-      "statement": "For each other family, the engine inserts the row when its key is new and updates it when the key exists. On a new row, a column that the caller omits takes the default of the schema, or stays empty. On a stored row, such a column keeps its value. An update must still send each `NOT NULL` column that has no default. A column that the caller sends as null becomes empty. This write fills no time and does not change `last_referenced`.",
-      "builder_step": "For a new record, create `data/<table>/<id>.md` with a row for each column. Copy each `default` from `columns` in `reference/rules.json`, and leave the other cells empty. For a stored record, change only the cells you mean to change. Leave `last_referenced` as it is. The id of a record never changes.",
+      "statement": "For each other family, the engine inserts the row when its key is new and updates it when the key exists. On a new row, a column that the caller omits takes the default of the schema, or stays empty. On a stored row, such a column keeps its value. An update must still send each `NOT NULL` column that has no default. A column that the caller sends as null becomes empty. The engine refuses a null in a `NOT NULL` column, also when the column has a default. This write does not change `last_referenced`. It fills no time and no status, except in `feedback`. The entry `feedback-journal` gives what it fills there.",
+      "builder_step": "For a new record, create `data/<table>/<id>.md` with a row for each column. Find the `default` of each column under `columns` in `reference/rules.json`. There, a text default is an SQL text between two `'` marks. Write it without those two marks: `'Draft'` becomes `Draft`. Inside such a text, `''` stands for one `'`. Write a default that is a number, such as `0`, as it is. When the `default` is `null`, the column has no default. Then fill the cell if `notnull` is `true`, and leave it empty if you have no value and `notnull` is `false`. The schema has no other form of default. An SQL expression would be no value to copy. For a stored record, change only the cells you mean to change. Leave `last_referenced` as it is. The id of a record never changes.",
       "example": {
         "fixture": "full",
         "steps": [
@@ -3270,50 +3456,41 @@
                   "type": "risk",
                   "id": "RISK-001",
                   "title": "Personal data leaks out"
+                },
+                {
+                  "type": "feedback",
+                  "id": "FB-900",
+                  "kind": "local-tool",
+                  "title": "A script",
+                  "tool_path": "tools/a.py",
+                  "lifecycle_status": "Rejected",
+                  "confirmed_by": "human:lead",
+                  "operator_confirm": true
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "title": "A new risk",
+                  "id": "RISK-901",
+                  "lifecycle_status": "'Draft'"
+                },
+                {
+                  "type": "risk",
+                  "title": "A new risk",
+                  "id": "RISK-902",
+                  "lifecycle_status": null
                 }
               ]
             }
           }
         ],
         "before": [
-          {
-            "table": "risks",
-            "where": {
-              "id": "RISK-900"
-            },
-            "count": 0
-          },
-          {
-            "table": "risks",
-            "where": {
-              "id": "RISK-001"
-            },
-            "has": {
-              "title": "Personal data leaks",
-              "impact": "high"
-            }
-          }
-        ],
-        "expect": {
-          "ok": true,
-          "result": {
-            "applied": 2,
-            "items": [
-              {
-                "write": "inserted"
-              },
-              {
-                "write": "updated",
-                "changed_columns": [
-                  {
-                    "column": "title"
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        "after": [
           {
             "table": "risks",
             "where": {
@@ -3337,6 +3514,39 @@
               "probability": "low",
               "last_referenced": null
             }
+          },
+          {
+            "table": "feedback",
+            "where": {
+              "id": "FB-900"
+            },
+            "has": {
+              "lifecycle_status": "Confirmed",
+              "confirmed_at": "2026-12-24"
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "`lifecycle_status` \"'Draft'\" is not one of",
+            "NOT NULL constraint failed: risks.lifecycle_status"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-901"
+            },
+            "count": 0
+          },
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-902"
+            },
+            "count": 0
           }
         ]
       }
@@ -4010,7 +4220,7 @@
         "*"
       ],
       "statement": "The schema of the store refuses a row that breaks one of its constraints. A column with a fixed list takes only a value of the list. A `NOT NULL` column needs a value. A reference must name a row that exists already, and an id must match the pattern of its family. The id of a journal row or a verdict is never used again. A family must have its record in the registry. A change of a frozen cell, such as the decision of an approved ADR, fails here too.",
-      "builder_step": "Before you save a record, check each cell in `reference/rules.json`. Look at `allowed_values`, at `notnull` under `columns`, and at `id_patterns`. For each link, open the target file: it must exist, so create the target first. Then read the `CHECK` lines of the table in `reference/schema.sql`, which hold the other conditions. If the family has no record in `data/registry.md`, write no row of it.",
+      "builder_step": "Before you save a record, check each cell in `reference/rules.json`. Look at `allowed_values`, at `notnull` under `columns`, and at `id_patterns`. For each link, open the target file: it must exist, so create the target first. Then read the `CHECK` lines of the table in `reference/schema.sql`, which hold the other conditions. These entries give such conditions in words: `omission-reason-text`, `requirement-source-text`, `requirement-kind-and-prefix`, `disposition-needs-reference`, `source-span-needs-kind`, `waiver-needs-three-texts` and `local-tool-needs-path`. If the family has no record in `data/registry.md`, write no row of it.",
       "example": {
         "fixture": "full",
         "steps": [
@@ -4043,6 +4253,706 @@
             "table": "risks",
             "where": {
               "id": "RISK-900"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "omission-reason-text",
+      "engine_source": "unseen:db/schema.sql:70",
+      "page": "guide/operations.md",
+      "families": [
+        "omissions"
+      ],
+      "statement": "An omission needs a `reason`. The engine refuses null and the empty text. One space passes the write, and the gate `G-SET` passes too, because it does not read the reason.",
+      "builder_step": "In each record of `data/omissions.md`, fill the `reason` cell with the real reason. No check of the engine finds a cell that holds only a space.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "omission",
+                  "entity_type": "kpi",
+                  "reason": " "
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "omission",
+                  "entity_type": "poc",
+                  "reason": ""
+                },
+                {
+                  "type": "omission",
+                  "entity_type": "poc",
+                  "reason": null
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "omissions",
+            "where": {
+              "entity_type": "kpi"
+            },
+            "has": {
+              "reason": " "
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "CHECK constraint failed: reason <> ''",
+            "NOT NULL constraint failed: omissions.reason"
+          ]
+        },
+        "after": [
+          {
+            "table": "omissions",
+            "where": {
+              "entity_type": "poc"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "requirement-source-text",
+      "engine_source": "unseen:db/schema.sql:95",
+      "page": "guide/families/requirements.md",
+      "families": [
+        "requirements"
+      ],
+      "statement": "A requirement needs a `source_span`. The engine refuses null and the empty text. One space passes the write, and then the gate `G-REQ-SRC` fails for that requirement.",
+      "builder_step": "In the `source_span` cell of `data/requirements/<id>.md`, write where the requirement comes from. Never write only spaces: the entry `gate-g-req-src` gives the test of the gate.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "requirement",
+                  "kind": "functional",
+                  "title": "A new rule",
+                  "source_kind": "brief",
+                  "source_span": " ",
+                  "id": "FR-900"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "requirement",
+                  "kind": "functional",
+                  "title": "A new rule",
+                  "source_kind": "brief",
+                  "source_span": "",
+                  "id": "FR-901"
+                },
+                {
+                  "type": "requirement",
+                  "kind": "functional",
+                  "title": "A new rule",
+                  "source_kind": "brief",
+                  "source_span": null,
+                  "id": "FR-902"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-900"
+            },
+            "has": {
+              "source_span": " "
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "CHECK constraint failed: source_span <> ''",
+            "NOT NULL constraint failed: requirements.source_span"
+          ]
+        },
+        "after": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-901"
+            },
+            "count": 0
+          },
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-902"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "requirement-kind-and-prefix",
+      "engine_source": "unseen:db/schema.sql:100",
+      "page": "guide/families/requirements.md",
+      "families": [
+        "requirements"
+      ],
+      "statement": "The `kind` of a requirement and the start of its id go together. The kind `functional` needs an `FR-` id, and the kind `non-functional` needs an `NFR-` id. The engine refuses each other pair and each other kind.",
+      "builder_step": "Choose the kind first, and then the id. In `data/requirements/<id>.md`, write `functional` or `non-functional` in the `kind` cell. To change the kind of a stored requirement, create a new requirement, because its id cannot change.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "requirement",
+                  "kind": "non-functional",
+                  "title": "A new rule",
+                  "source_kind": "brief",
+                  "source_span": "p. 1",
+                  "id": "NFR-900"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "requirement",
+                  "kind": "functional",
+                  "title": "A new rule",
+                  "source_kind": "brief",
+                  "source_span": "p. 1",
+                  "id": "NFR-901"
+                },
+                {
+                  "type": "requirement",
+                  "kind": "non-functional",
+                  "title": "A new rule",
+                  "source_kind": "brief",
+                  "source_span": "p. 1",
+                  "id": "FR-902"
+                },
+                {
+                  "type": "requirement",
+                  "kind": "business",
+                  "title": "A new rule",
+                  "source_kind": "brief",
+                  "source_span": "p. 1",
+                  "id": "FR-903"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "NFR-900"
+            },
+            "has": {
+              "kind": "non-functional"
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "CHECK constraint failed: (kind = 'functional' AND id GLOB 'FR-[0-9]*')"
+          ]
+        },
+        "after": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "NFR-901"
+            },
+            "count": 0
+          },
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-902"
+            },
+            "count": 0
+          },
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-903"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "disposition-needs-reference",
+      "engine_source": "unseen:db/schema.sql:102",
+      "page": "guide/operations.md",
+      "families": [
+        "requirements",
+        "constraints",
+        "invariants",
+        "assumptions",
+        "dependencies",
+        "open_questions",
+        "decisions",
+        "adrs",
+        "risks",
+        "hypotheses",
+        "experiments",
+        "pocs",
+        "tests",
+        "kpis",
+        "stakeholders",
+        "phases",
+        "slices",
+        "wbs_items",
+        "acceptance_criteria",
+        "prompts",
+        "*"
+      ],
+      "statement": "In each family with the column `disposition`, a value there needs a `disposition_reason_ref`. The engine refuses the row when that cell is null. The reference can name an entity of any family.",
+      "builder_step": "When you fill the `disposition` cell of a record, fill `disposition_reason_ref` in the same change. Write a link to the entity that gives the reason, such as a decision. The entity must exist already.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "title": "A new risk",
+                  "id": "RISK-900",
+                  "disposition": "void",
+                  "disposition_reason_ref": "DEC-001"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "requirement",
+                  "kind": "functional",
+                  "title": "A new rule",
+                  "source_kind": "brief",
+                  "source_span": "p. 1",
+                  "id": "FR-901",
+                  "disposition": "void"
+                },
+                {
+                  "type": "risk",
+                  "title": "A new risk",
+                  "id": "RISK-901",
+                  "disposition": "void"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-900"
+            },
+            "has": {
+              "disposition": "void",
+              "disposition_reason_ref": "DEC-001"
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "CHECK constraint failed: disposition IS NULL OR disposition_reason_ref IS NOT NULL"
+          ]
+        },
+        "after": [
+          {
+            "table": "requirements",
+            "where": {
+              "id": "FR-901"
+            },
+            "count": 0
+          },
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-901"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "source-span-needs-kind",
+      "engine_source": "unseen:db/schema.sql:118",
+      "page": "guide/operations.md",
+      "families": [
+        "constraints",
+        "invariants",
+        "assumptions",
+        "dependencies",
+        "open_questions",
+        "decisions",
+        "adrs",
+        "risks",
+        "hypotheses",
+        "experiments",
+        "pocs",
+        "tests",
+        "kpis",
+        "stakeholders",
+        "phases",
+        "wbs_items",
+        "acceptance_criteria",
+        "deferred_work",
+        "glossary_terms",
+        "prompts",
+        "registers",
+        "*"
+      ],
+      "statement": "In each family with the column `source_span`, a value there needs a `source_kind`. The engine refuses the row when that cell is null. The empty text counts as a value. A `source_kind` with no `source_span` passes. A requirement always needs the two cells.",
+      "builder_step": "When you fill the `source_span` cell of a record, fill `source_kind` in the same change. Take the word from `allowed_values` in `reference/rules.json`. When you have no source, leave the two cells empty, except in a requirement.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "title": "A new risk",
+                  "id": "RISK-900",
+                  "source_kind": "brief"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "risk",
+                  "title": "A new risk",
+                  "id": "RISK-901",
+                  "source_span": "p. 1"
+                },
+                {
+                  "type": "risk",
+                  "title": "A new risk",
+                  "id": "RISK-902",
+                  "source_span": ""
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-900"
+            },
+            "has": {
+              "source_kind": "brief",
+              "source_span": null
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "CHECK constraint failed: source_span IS NULL OR source_kind IS NOT NULL"
+          ]
+        },
+        "after": [
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-901"
+            },
+            "count": 0
+          },
+          {
+            "table": "risks",
+            "where": {
+              "id": "RISK-902"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "waiver-needs-three-texts",
+      "engine_source": "unseen:db/schema.sql:573",
+      "page": "guide/families/waivers.md",
+      "families": [
+        "waivers"
+      ],
+      "statement": "A waiver needs a `rule`, a `justification` and an `approver`. The engine refuses null and the empty text in each of the three, and one space passes. It does not check that the `rule` names a real rule. It does not check that the `approver` is a person, or that the operator agreed.",
+      "builder_step": "Ask the operator before you write a waiver, because the engine does not stop you. In `data/waivers/<id>.md`, fill the three cells. Take the name of the rule from its page under `guide/readiness/`. It is the last part of the line `Name in the engine`, such as `acs-met`. In `approver`, write the person who agreed, and never yourself.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "waiver",
+                  "rule": "no-such-rule",
+                  "justification": " ",
+                  "approver": "agent:me",
+                  "id": "WVR-900"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "waiver",
+                  "rule": "",
+                  "justification": "The defect is small.",
+                  "approver": "human:lead",
+                  "id": "WVR-901"
+                },
+                {
+                  "type": "waiver",
+                  "rule": null,
+                  "justification": "The defect is small.",
+                  "approver": "human:lead",
+                  "id": "WVR-902"
+                },
+                {
+                  "type": "waiver",
+                  "rule": "acs-met",
+                  "justification": "",
+                  "approver": "human:lead",
+                  "id": "WVR-903"
+                },
+                {
+                  "type": "waiver",
+                  "rule": "acs-met",
+                  "justification": null,
+                  "approver": "human:lead",
+                  "id": "WVR-904"
+                },
+                {
+                  "type": "waiver",
+                  "rule": "acs-met",
+                  "justification": "The defect is small.",
+                  "approver": "",
+                  "id": "WVR-905"
+                },
+                {
+                  "type": "waiver",
+                  "rule": "acs-met",
+                  "justification": "The defect is small.",
+                  "approver": null,
+                  "id": "WVR-906"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "waivers",
+            "where": {
+              "id": "WVR-900"
+            },
+            "has": {
+              "rule": "no-such-rule",
+              "justification": " ",
+              "approver": "agent:me"
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "CHECK constraint failed: rule <> ''",
+            "NOT NULL constraint failed: waivers.rule",
+            "CHECK constraint failed: justification <> ''",
+            "NOT NULL constraint failed: waivers.justification",
+            "CHECK constraint failed: approver <> ''",
+            "NOT NULL constraint failed: waivers.approver"
+          ]
+        },
+        "after": [
+          {
+            "table": "waivers",
+            "where": {
+              "id": "WVR-901"
+            },
+            "count": 0
+          },
+          {
+            "table": "waivers",
+            "where": {
+              "id": "WVR-902"
+            },
+            "count": 0
+          },
+          {
+            "table": "waivers",
+            "where": {
+              "id": "WVR-903"
+            },
+            "count": 0
+          },
+          {
+            "table": "waivers",
+            "where": {
+              "id": "WVR-904"
+            },
+            "count": 0
+          },
+          {
+            "table": "waivers",
+            "where": {
+              "id": "WVR-905"
+            },
+            "count": 0
+          },
+          {
+            "table": "waivers",
+            "where": {
+              "id": "WVR-906"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "local-tool-needs-path",
+      "engine_source": "unseen:db/migrations/005_feedback.sql:43",
+      "page": "guide/families/feedback.md",
+      "families": [
+        "feedback"
+      ],
+      "statement": "Feedback of the kind `local-tool` needs a `tool_path`. The engine refuses the row when that cell is null. The empty text passes, and no check looks for the file. Feedback of the other kinds needs no path.",
+      "builder_step": "In `data/feedback/<id>.md`, write the path of the file of the tool in `tool_path` when the `kind` is `local-tool`. Make sure that the file exists. The entry `feedback-needs-operator` says when to ask the operator.",
+      "example": {
+        "fixture": "full",
+        "steps": [
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "feedback",
+                  "kind": "local-tool",
+                  "title": "A script",
+                  "confirmed_by": "human:lead",
+                  "operator_confirm": true,
+                  "id": "FB-900",
+                  "tool_path": ""
+                },
+                {
+                  "type": "feedback",
+                  "id": "FB-901",
+                  "kind": "question",
+                  "title": "A question"
+                }
+              ]
+            }
+          },
+          {
+            "tool": "entity_upsert",
+            "args": {
+              "entities": [
+                {
+                  "type": "feedback",
+                  "kind": "local-tool",
+                  "title": "A script",
+                  "confirmed_by": "human:lead",
+                  "operator_confirm": true,
+                  "id": "FB-902"
+                }
+              ]
+            }
+          }
+        ],
+        "before": [
+          {
+            "table": "feedback",
+            "where": {
+              "id": "FB-900"
+            },
+            "has": {
+              "kind": "local-tool",
+              "tool_path": ""
+            }
+          },
+          {
+            "table": "feedback",
+            "where": {
+              "id": "FB-901"
+            },
+            "has": {
+              "tool_path": null
+            }
+          }
+        ],
+        "expect": {
+          "ok": false,
+          "error_has": [
+            "CHECK constraint failed: kind <> 'local-tool' OR tool_path IS NOT NULL"
+          ]
+        },
+        "after": [
+          {
+            "table": "feedback",
+            "where": {
+              "id": "FB-902"
             },
             "count": 0
           }

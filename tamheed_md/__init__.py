@@ -29,8 +29,8 @@ MARK = "<!-- tamheed:"
 LEFT_OUT_TABLE = "standup_reports"
 # FORMAT.md, "Characters": a value that holds one of these is never written as raw text.
 # C0 without tab and newline, C1, the two Unicode line breaks, the surrogates. U+007F is
-# not in the set: Python's `json.dumps` never writes an escape for it, and no tool reads it
-# as a line end.
+# not in the set: `json.dumps(..., ensure_ascii=False)` writes no escape for it, and no tool
+# reads it as a line end. The all-ASCII form of `json.dumps` does escape it.
 CONTROL = re.compile("[\x00-\x08\x0b-\x1f\x80-\x9f\u2028\u2029\ud800-\udfff]")
 # The engine's id order (`_by_id` in tamheed_server.py). A test holds the two equal.
 ID_ORDER_SQL = ("SUBSTR(id, 1, INSTR(id, '-')),"
