@@ -29,7 +29,9 @@ PACKAGE = REPO / "tamheed_md"
 
 
 def _key(filename: str) -> str:
-    return os.path.normcase(os.path.abspath(filename))
+    # One file can have two spellings: a short name on Windows, a link on macOS. The real
+    # path is the same for both.
+    return os.path.normcase(os.path.realpath(filename))
 
 
 def executable_lines(path: Path) -> set[int]:

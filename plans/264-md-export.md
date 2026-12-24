@@ -983,3 +983,44 @@ T7 wrote 53 of its 54 tests after its code, and I had accepted that):
 The scripts are in `plans/evidence/scripts-264/seed-validate/`, `fuzz_validate.py` and
 `deep_rules.py`. Not covered by that agent: symbolic links, a file system that knows letter
 case, two faults at one time, a store of field size.
+
+### 11.13 The field-size export in Obsidian, measured before the M1 stop (2026-12-24)
+
+Obsidian 1.16.2, a second instance with its own profile, on a copy of the export of the field
+copy (`ob_size.js`, `ob_unres.js`, `ob_gsize.js`; counts only).
+
+| Point | Result |
+|---|---|
+| The index | 6,612 Markdown files and 36,221 resolved links, ready after 15 s. |
+| Links that the tool writes (reference cells, edges, built blocks) | **Each one resolves.** 0 unresolved in a table row and 0 in a built block. |
+| Unresolved links | 212, all inside value blocks: the stored prose of the field links to files of its own repository. 193 of them are in `document_sections`. 9 are wikilinks. This follows the rule that long text is rendered. |
+| Names | No encoded file name in this store. |
+
+| Graph filter | Nodes | Lines | Lines with a journal end | Busiest node |
+|---|---|---|---|---|
+| None | 6,736 | 18,051 | 7,006 | 3,666 lines (a hub file) |
+| `path:/^data\/[a-z_]+\//` | 6,693 | 8,549 | 4,076 | 915 lines (a slice) |
+| The same with `-path:data/progress_entries/` | 3,837 | 4,473 | 0 | 280 lines (a slice) |
+
+The journal is 2,856 of the nodes and near half of the lines, so the second filter line is
+the useful one at this size. 124 nodes of each filtered graph are targets that do not exist
+(the links of the stored prose). The graph setting "Existing files only" removes them.
+
+### 11.14 The first CI run, and the tracer's own bug (2026-12-24)
+
+| Run | Result |
+|---|---|
+| `51584056416` on `7d940b6` (the first run of this code off this machine) | The four Linux legs, the server smoke and the two browser jobs passed. The four Windows legs and the two macOS legs failed, each on one test: `test_cover.test_a_module_imported_before_the_run_is_measured_after_forget`. |
+
+**Cause:** `cover.py` (mine, T0) matched the file of a running frame by `abspath`, and the
+files to watch by their real path. A CI runner on Windows gives the temporary folder a
+short name, and macOS puts it behind a link. One file then has two spellings, the tracer
+does not match them, and each line reads as missed. The fault is loud: it can report a line
+as missed, never as run.
+
+**Why this machine did not show it:** its temporary folder has one spelling. The clean clone
+of the commit passed here for the same reason.
+
+**Fix:** the key of a file is its real path. A new test builds a linked folder (a symbolic
+link, or a junction on Windows with no right to make one), so each machine sees the two
+spellings. It failed here with the same lines as CI (`[1, 4, 5]`) before the fix.

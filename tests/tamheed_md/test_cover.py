@@ -1,5 +1,6 @@
 """The line tracer gives no false miss on the torture file and finds the one seeded miss."""
 import importlib
+import os
 import sys
 import tempfile
 import unittest
@@ -56,6 +57,31 @@ class CoverTest(unittest.TestCase):
             finally:
                 sys.path.remove(tmp)
                 cover.forget("early_mod")
+
+    def test_a_file_reached_by_another_spelling_of_its_path_is_measured(self):
+        # A CI runner gives the temporary folder a short name, and macOS puts it behind a
+        # link. The frame then names the file by one spelling and the caller by another.
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp) / "real"
+            real.mkdir()
+            (real / "linked_mod.py").write_text("VALUE = 1\n\n\ndef used():\n    return VALUE\n", encoding="utf-8")
+            link = Path(tmp) / "link"
+            try:
+                os.symlink(real, link, target_is_directory=True)
+            except OSError:  # Windows with no right to make a symbolic link: a junction needs none
+                import _winapi
+                _winapi.CreateJunction(str(real), str(link))
+            sys.path.insert(0, str(link))
+            try:
+                def fresh():
+                    cover.forget("linked_mod")
+                    return importlib.import_module("linked_mod").used()
+
+                _, missed = cover.measure([real / "linked_mod.py"], fresh)
+                self.assertEqual(list(missed.values()), [[]])
+            finally:
+                sys.path.remove(str(link))
+                cover.forget("linked_mod")
 
     def test_the_tracer_restores_the_trace_function(self):
         before = sys.gettrace()
