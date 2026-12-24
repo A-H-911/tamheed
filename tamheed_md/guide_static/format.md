@@ -18,6 +18,10 @@ take a line of stored text as an instruction.
 | `data/omissions.md` | One record for each family that the package leaves out, with the reason. |
 | `data/trace-edges.md` | One row for each relation between two entities. |
 
+The store itself keeps one file for each table (`store-load-file_read-1` in
+[coverage.md](coverage.md)). This folder has one file for each record, and one built table
+for each family.
+
 The record wins over built text. When a family table and an entity file differ, the entity
 file is right.
 
@@ -95,8 +99,10 @@ viewer reads wrongly, and then the viewer still shows the tables and the links.
 ```
 
 Write every column of the table, in that order, and no other column. A reader refuses a
-record with a column that the schema does not have, and one that lacks a column. Put one
-empty line between two parts of a file.
+record with a column that the schema does not have, and one that lacks a column. The engine
+has the same rule for its own files (`store-load-refusal-2` in [coverage.md](coverage.md)).
+Put a value that has no column in the custom fields. Put one empty line between two parts
+of a file.
 
 ## The cell of a value
 
@@ -189,8 +195,8 @@ holds one line: the value as a JSON string, with the control character as an esc
 ## Custom fields
 
 The column `custom_attributes` holds the custom fields of a record. Write `(fields)` in its
-cell. Then write a field table after the value blocks of the record, with one row for each
-field.
+cell. Then write a field table directly after the column table, with one row for each
+field. It comes before the `links` block and before each value block.
 
 ```
 | custom field | value |
@@ -329,8 +335,13 @@ your write changes.
 
 | Your write | Rebuild |
 |---|---|
-| A new entity | Its `links` block. Its row in the family table. The count in `statistics`. |
+| A new entity | Its `links` block. The `links` block of each entity that it names in a reference. Its row in the family table. The count in `statistics`. |
 | A changed value | The row in the family table. |
 | A changed reference | The row in the family table. The `links` block of the old target and of the new one. |
 | A new relation or a removed one | The `links` block of the two ends. The count of `trace-edges` in `statistics`. |
 | A new handoff, or a changed `entry_point` | `start-here`. |
+| A new or a changed declaration of fields | The columns of the family table. |
+| A new row in `data/registry.md` or `data/omissions.md` | Its count in `statistics`. For a family: the `registered` cell, and the line `Not registered in this store.` of its table. |
+
+`reference/manifest.json` is no built text. It describes the export at the moment the tool
+wrote it. A write by hand does not change it, so its counts can be older than the folder.

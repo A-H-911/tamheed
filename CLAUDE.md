@@ -34,6 +34,7 @@ evals/                                # behavioral eval scenarios (skill-level, 
 lab/                                  # the permanent mock lab project (v4 acceptance harness)
 generated-samples/  tests/            # demo package, test suites
 docs/guide/                           # the user-guide generator (extract.py, render.py, diagrams.py, content.py)
+tamheed_md/                           # the Markdown export tool: a store as a folder of Markdown files (plan 264)
 index.html                            # GENERATED bilingual user guide — never hand-edit; rebuild with docs/guide/build.py
 .github/workflows/                    # CI (job 1 runs exactly `python check.py`; browser jobs check the standup and slate pages) + scheduled eval-spec lint
 SECURITY.md                           # trust model, untrusted-content posture, reporting
@@ -61,6 +62,10 @@ python tests/test_migrate_v3to4.py
 
 # MCP server selftest (PEP 723: uv fetches the mcp SDK)
 uv run plugins/tamheed/server/tamheed_server.py --selftest
+
+# The Markdown export tool (tamheed_md/README.md; its contract is tamheed_md/FORMAT.md)
+python tamheed_md export <package-dir> <out-dir>      # validate <out-dir> <package-dir> checks it
+python tests/tamheed_md/cover.py                      # its suites, and every line of tamheed_md/*.py
 ```
 
 > Windows note: `tamheed_server.py` reconfigures stdout/stderr to UTF-8 at startup, so its output
@@ -98,7 +103,9 @@ per-stage spec: `plugins/tamheed/references/workflow.md`.
   Superseded / Deferred → Implemented` (+ `Review` = done-claimed, wbs/slices only, and `Obsolete`).
   A *proposed* decision is never rendered as *approved*. `Review` never counts as done.
 - **A new entity family** = DDL table + `ENTITY_TABLES` + `BASELINE_ENTITY_TYPES` + catalog row +
-  governance row (the check.py sync lints catch a partial add).
+  governance row (the check.py sync lints catch a partial add). No lint asks for the last step.
+  Add a row of the family to `full()`, and its table to `FULL_TABLES`, in
+  `tests/tamheed_md/fixtures.py`. The Markdown export is then tested on it.
 - **Immutable-after-approval** artifacts (ADRs including `confirmation`, approved acceptance criteria)
   are *superseded*, never edited. Trigger-enforced.
 - **The user guide is generated.** `index.html` is a byte-twin of `docs/guide/build.py`'s output
@@ -137,8 +144,9 @@ Above the gates sits `readiness_check(scope)`, the semantic layer. It has blocki
 decisions/ADRs, ACs not latest-Met, open critical/high defects, undischarged risks, open
 slices/work including `Review`. It adds advisory liveness rules, operator-approved `WVR-` waivers
 (reported `waived`, never silent), and `human_required` execution gates. The phase/slice →
-`Implemented` transition is guarded by the same blocking rules. `force` is operator-words-only
-and self-audited.
+`Implemented` transition is guarded by the same blocking rules: a `fail` stops it. A blocking
+rule that is `indeterminate` makes `ready` false and does not stop the transition
+(`references/quality-gates.md`). `force` is operator-words-only and self-audited.
 
 When changing the engine, run `python check.py`. Suites, lints, the canonical round-trip, and
 the eval fixtures are the merge bar.

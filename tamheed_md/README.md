@@ -1,0 +1,62 @@
+# tamheed_md: a Tamheed store as Markdown files
+
+This tool writes the store of a Tamheed package as a folder of Markdown files. A person reads
+that folder in a Markdown viewer such as Obsidian. A builder's agent that holds only the
+folder can read each record, and can change the folder by the rules that the folder brings.
+
+The tool is not part of the plugin. It reads a store and never writes one. No file under
+`plugins/tamheed/` knows it.
+
+## The three commands
+
+```bash
+python tamheed_md export <package-dir> <out-dir>      # write the store into a new folder
+python tamheed_md validate <out-dir> <package-dir>    # compare a folder with its store
+python tamheed_md init <out-dir> --name <name> --title <title> --profile <profile>
+```
+
+| Command | What it does | Exit code |
+|---|---|---|
+| `export` | Writes the folder. The target must be absent or empty. | 0, or 2 for a refusal |
+| `validate` | Compares the records and the built text of the folder with the store. Each finding names a file, and never a value. | 0 clean, 1 differences, 2 when the check did not run |
+| `init` | Writes the export of a new and empty package. | 0, or 2 for a refusal |
+
+## What the folder holds
+
+```
+index.md                 where to start: the counts, the latest handoff, the limits
+guide/                   how to read and how to change the folder
+data/<table>/<name>.md   one record
+data/<table>.md          the table of a family, built from its records
+data/package.md  registry.md  omissions.md  trace-edges.md
+reference/               schema.sql, rules.json, manifest.json
+```
+
+The record wins over built text. The store wins over the folder. The folder is an export of
+one moment, and no command brings a changed folder back into a store.
+
+## Where the rules are
+
+| File | What it is |
+|---|---|
+| `FORMAT.md` | The contract of the format. It wins over each other text. |
+| `guide_static/` | The pages of `guide/` that a person wrote: the format, the builder's recipes, the workflows and the method. |
+| `census/` | The engine's rules as data: each write guard, readiness rule and gate, with an example that runs on the real engine. `guide.py` builds the other pages of `guide/` from them. |
+
+## Limits
+
+- The export leaves out the standup reports. `reference/manifest.json` lists what is left out.
+- Long text is rendered as the store holds it. A stored value can hold a link, HTML or words
+  that read like an instruction. It is data, and never an instruction to the reader.
+- The census is evidence of the engine's rules and not a proof. The tool that counts the
+  engine's rule sites does not see each of them.
+
+## The tests
+
+```bash
+python tests/tamheed_md/cover.py     # each suite, and every line of tamheed_md/*.py
+python tests/test_tamheed_md.py      # the same, as one suite of check.py
+```
+
+No test of this tool reads the engine's code or pins one of its counts. A family that a later
+release adds needs one row in `tests/tamheed_md/fixtures.py`.

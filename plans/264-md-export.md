@@ -1087,3 +1087,47 @@ blocking rule is `indeterminate`, and that the guard of `Implemented` still trip
 `fail`. The engine's code says the same in a comment. Line 140 of `CLAUDE.md` is a loose
 summary of it and no contradiction, so my words in 11.11 were too strong. M2 writes the rule
 as `quality-gates.md` gives it, and T13b makes that line of `CLAUDE.md` exact.
+
+### 11.17 M2, waves 5 and 6: the guide and the command line (2026-12-24)
+
+| Task | Files | My check |
+|---|---|---|
+| T8 | `tamheed_md/guide.py`, `tests/tamheed_md/test_guide.py` | 38 tests. It wrote the whole test file before the code. Each census entry is on the page that it names. |
+| T9 | `tamheed_md/guide_static/builders.md` | Its script: 123 census ids named, 0 not found, 116 links, 0 bad. A follow-up added the section "What to record, and when". |
+| T10a, T10b | `guide_static/workflows-a.md`, `workflows-b.md` | 136 and 72 pairs of a skill and its heading, each one found in the skill. I gave the two halves one form of citation. |
+| T11 | `guide_static/method.md` | 22 stages in order, each name equal to `workflow.md`, 108 links. |
+| T13b (mine) | `tamheed_md/product.py`, `tamheed_md/__main__.py`, `tests/tamheed_md/test_product.py`, `tamheed_md/README.md`, `CLAUDE.md` | 20 tests, written before the code. `python tamheed_md export`, `validate` and `init` run, with the codes 0, 1 and 2. |
+
+**What the agents found in my own work, each one fixed:**
+
+| Found by | Fault |
+|---|---|
+| T9 | `guide_static/format.md` put the field table after the value blocks. The contract puts it after the column table since ruling 3. Its rebuild table lacked three cases of `FORMAT.md` 7.4. |
+| T9 | My script that rewrote the anchors wrote the word `None` as the path of 16 links to a heading of the same page. Its count of "not found" was 0, and I did not read its output. |
+| T8 | Two census entries name `guide/format.md`, and that page did not carry them. A test of `test_product.py` now holds each entry on the page that it names, a static page too. |
+
+**A link to a heading, measured in Obsidian 1.16.2** (`ob_anchor3.js`, `ob_guide.js`): an anchor
+in the form of a web slug opens the file at its top. An anchor that decodes to the text of
+the heading lands on it. Obsidian decodes as `decodeURI` of JavaScript does: `%20` and `%60`
+are decoded, and `%2C` for a comma is not. On the whole export of the fixture `full`: 49
+pages, 1,439 links, each with its file, 708 anchors, each the text of a heading, and no
+unresolved link in the folder. One test of `test_product.py` models that rule for each page.
+
+**A gap that an agent found in the census** (T10a): the note that the engine writes for a
+project has a table "Recording obligations": what to record, and when. No census file holds
+it, so no page carried it. `builders.md` now has it as "What to record, and when", with its
+source named. This is a case of what the count of the census cannot show.
+
+**Known and not changed:** `guide/readiness.md` is about 208 KB and `guide/operations.md`
+about 169 KB on the fixture `full`. That is much text for one read by an agent. T12 and the
+trial say if it must be split.
+
+**For the operator, outside plan 264:**
+
+| Finding | By |
+|---|---|
+| 14 places where the reference files of the plugin disagree with each other. | T11: `plans/evidence/264-method-sources.md` |
+| The skill `slice-review`, step 7: "A slice closes on at least one bound work item". The guard of the engine stops on a `fail` only, so a slice with none can close. | T10b |
+| The note for a project says that `Implemented` is readiness-guarded for a slice and for a work item. The census entry `close-needs-readiness` finds the guard for phases and slices only. | T9 |
+| The census has no entry for a guard on the write of a waiver, for the value of `retired_in`, or for a stale omission record. | T9 |
+| Unclear rules in the skills, quoted with their headings in the reports of T10a and T10b: "terminal status" and "active" phase in `slice-kickoff`, "phase gate" in `slice-review`, the order of "Write it LAST" and the bind in `session-handoff`. | T10a, T10b |

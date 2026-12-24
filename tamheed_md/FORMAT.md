@@ -623,6 +623,9 @@ The manifest has exactly these keys:
 | `counts` | `{<table>: <count of exported rows>}` for the 43 tables. |
 | `left_out` | `[{"table", "key", "column", "reason"}]`, in the order of `Snapshot.left_out`. |
 
+The manifest is no built text. It describes the export at the moment the tool wrote it. A
+write by hand to the folder does not change it.
+
 ## 11. The shared types
 
 `tamheed_md/__init__.py` defines them. No other module defines a type of the same name.
@@ -785,6 +788,7 @@ Measured on Obsidian 1.16.2, on the export of the golden store (plan 264, sectio
 | The files that are not entities | `index.md`, the family tables and `trace-edges.md` gave 62 of the 87 lines of the graph. | The export writes no viewer file. `index.md` prints the filter of the graph, and the Excluded files setting as an option. |
 | A value that a viewer reads wrongly | Five things show the rest of the page as code, or hide it. They are an open code fence, `<pre>`, `<script>`, a `$$` block, and a line of `%%`. | The tables and `links` come first (5). A value that ends in an open code fence is fenced (5.2, row 8). |
 | The limit of 120 characters | In one field store, 59 of 100 titles are longer. A family table of 17 columns is narrow at the default width. | The limit stays. A family table shows the token and a preview of 60 characters for a long title (7.2). |
+| A link to a heading of another page | The anchor in the form of a web slug (`format.md#the-rebuild-rule`) opens the file at its top. The text of the heading, with `%20` for each space, lands on the heading (`format.md#The%20rebuild%20rule`). | Each anchor of a guide page is the text of its heading, percent-encoded. A comma and each other reserved character of a URL stay as they are: the viewer does not decode `%2C`. |
 | The journal in the graph | In one field store the journal is 2,856 of 6,693 nodes and near half of the lines. | `index.md` gives the filter with the journal left out first. |
 | A link of stored prose to a file that the folder does not hold | 124 such targets are nodes of the graph of that store. The switch "Existing files only" removes them and nothing else. | `index.md` names the switch: on to read, off to check the links after an edit. |
 
