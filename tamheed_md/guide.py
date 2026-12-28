@@ -10,9 +10,8 @@ import posixpath
 import re
 from pathlib import Path
 from typing import Iterable, Iterator
-from urllib.parse import quote
 
-from tamheed_md import MARK, Census, Files, Snapshot, fields_of, file_name, is_simple, link_target
+from tamheed_md import MARK, Census, Files, Snapshot, anchor, fields_of, file_name, is_simple, link_target
 
 _CENSUS = Path(__file__).resolve().parent / "census"
 # The order of the entries on a page: the rules of a write come first.
@@ -32,8 +31,6 @@ _VERDICT = re.compile(r"\b(?:passes|fails) (?:only )?(?:when|with|for)\b")
 # The census writes this before the place of a rule that the counting tool of the census cannot see.
 _UNSEEN = "unseen:"
 _NOT_FOUND = "a rule that the counting tool does not find by itself"
-# A viewer decodes an anchor as `decodeURI` does, so these characters stay (FORMAT.md, section 14).
-_RESERVED = ";/?:@&=+$,"
 _OPERATIONS = "guide/operations.md"
 _GATES = "guide/gates.md"
 _READINESS = "guide/readiness.md"
@@ -176,8 +173,8 @@ def _to(page: str, target: str, text: str, heading: str = "") -> str:
 
     The anchor is the text of the heading, percent-encoded (FORMAT.md, section 14).
     """
-    anchor = f"#{quote(heading, safe=_RESERVED)}" if heading else ""
-    return f"[{text}]({posixpath.relpath(target, posixpath.dirname(page) or '.')}{anchor})"
+    place = f"#{anchor(heading)}" if heading else ""
+    return f"[{text}]({posixpath.relpath(target, posixpath.dirname(page) or '.')}{place})"
 
 
 def _code(text: str) -> str:

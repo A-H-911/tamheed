@@ -109,10 +109,15 @@ record. The parts of a record come in this order:
 2. A table with one row for each column, in the order of `reference/schema.sql`.
 3. The field table, when the record has custom fields.
 4. In an entity file: the `links` block.
-5. The value blocks of the columns, and then the value blocks of the fields.
+5. The line `## Long texts`, when the record has a value block.
+6. The value blocks of the columns, and then the value blocks of the fields.
 
 The tables and the `links` block come before each value block. A value can hold text that a
 viewer reads wrongly, and then the viewer still shows the tables and the links.
+
+`data/registry.md` and `data/omissions.md` hold more than one record. There the tables of
+each record come first. Then the line `## Long texts` comes one time, and then the value
+blocks of each record. So a value of one record cannot hide the table of the next record.
 
 This is the whole file `data/requirements/FR-001.md`:
 
@@ -126,7 +131,7 @@ This is the whole file `data/requirements/FR-001.md`:
 | id | FR-001 |
 | kind | functional |
 | title | Triage each email |
-| statement | (long) |
+| statement | [The system triages **each** incoming email. - It reads the subject. - It reads the sender.…](FR-001.md#statement%20of%20FR-001) |
 | rationale |  |
 | priority |  |
 | verification_method | Test |
@@ -153,7 +158,9 @@ This is the whole file `data/requirements/FR-001.md`:
 
 <!-- tamheed:end-built name=links -->
 
-**column: statement**
+## Long texts
+
+### statement of FR-001
 
 <!-- tamheed:value column=statement -->
 The system triages **each** incoming email.
@@ -184,8 +191,8 @@ Use the first row that matches.
 | A reference to a record that this export leaves out | The id and the words `(left out)`: `RPT-001 (left out)`. |
 | Custom fields | `(fields)`, and a field table after the column table. |
 | Simple text | The text. |
-| Text that holds `<!-- tamheed:` or a control character, or that ends in an open code fence | `(fenced)`, and a fenced block. |
-| Other text | `(long)`, and a value block. |
+| Text that holds `<!-- tamheed:` or a control character, or that ends in an open code fence | A link with the text `(fenced)`, and a fenced block. |
+| Other text | A link with the start of the text, and a value block. |
 
 `reference/rules.json` lists the reference columns under `references`, and the type of each
 column under `columns`.
@@ -229,14 +236,62 @@ its lines from the first to the last:
 When a fence is still open after the last line, the value ends in an open code fence. By rule
 1, a line that starts with the code span ```` ```run --all``` ```` opens nothing.
 
+### The cell of a long text
+
+A value with a block has a link in its cell. The link leads to the heading of the block, in
+the same file. So a person sees the start of the text in the table, and a click opens the
+whole text.
+
+| Block | Cell |
+|---|---|
+| A value block | `[<preview>…](<file>#<anchor>)` |
+| A fenced block | `[(fenced)](<file>#<anchor>)` |
+
+`<file>` is the name of the file itself, as [a link](format.md#A%20link) writes it:
+`FR-001.md`. `<anchor>` is the heading of the block. In it, write each character as its
+UTF-8 bytes, each byte as `%` and two hexadecimal digits in upper case. Keep the letters,
+the digits and these characters as they are: `_.-~;/?:@&=+$,`. So a space is `%20`, and a
+`%` is `%25`.
+
+Make the preview in five steps:
+
+1. Write each line break as one space.
+2. Write one space for each tab and for each control character. Do the same for each of
+   these characters: `|`, `` ` ``, `<`, `[`, `]` and `\`.
+3. Write one space for each run of two or more `%`, and for each run of two or more `$`.
+4. Write each run of spaces as one space, and remove the spaces at the two ends.
+5. Take the first 120 characters, and remove the spaces at the end.
+
+Then write the character `…` after the preview, also when the whole text fits. The cut
+does not look at words, so it can fall inside one.
+
+The preview is not the value. The block holds the value, and the block wins. When you write
+a preview by hand, do not count to 120. A preview is right when two things are true. The
+text starts with it, after steps 1 to 4. And it has 40 characters at least, or it is the
+whole text after those steps. So a change that leaves the start of a text alone changes no
+cell. `python tamheed_md validate` reports a preview that is not right, and
+`python tamheed_md rebuild` writes each one again.
+
+The word `(long)` is no cell: a reader refuses it.
+
 ## A value block
 
-Text that is not simple goes in a value block. The block starts with a label line that a
+Text that is not simple goes in a value block. The block starts with a heading line that a
 person can see, and one empty line. Then the value sits between two hidden lines that name
-the column. The blocks come in the order of the columns.
+the column. The blocks come in the order of the columns, after the line `## Long texts`.
+
+| Block | Heading line |
+|---|---|
+| Of a column | `### <column> of <record>` |
+| Of a field | `### field <key> of <record>`, with the key by the rule for file names |
+
+`<record>` is the first value of the record, by
+[the rule for file names](format.md#The%20name%20of%20an%20entity%20file). For an entity
+it is the name of its file with no `.md`. The link in the cell of the value leads to this
+heading.
 
 ```
-**column: statement**
+### statement of FR-001
 
 <!-- tamheed:value column=statement -->
 The system triages **each** incoming email.
@@ -247,7 +302,10 @@ The system triages **each** incoming email.
 ```
 
 The value is every line between the two hidden lines. Do not add an empty line at the
-start or at the end: it becomes part of the value. The label line is not part of the value.
+start or at the end: it becomes part of the value. The heading line is not part of the value.
+
+In `data/registry.md` and `data/omissions.md` the two hidden lines also name the record,
+after the name of the column: `<!-- tamheed:value column=reason record=experiment -->`.
 
 ## A fenced block
 
@@ -259,7 +317,7 @@ and three at least. The closing fence is a line with the same count of backticks
 more. No empty line stands between a fence and the two hidden lines.
 
 ````
-**column: statement**
+### statement of FR-001
 
 <!-- tamheed:value column=statement -->
 ```text
@@ -272,7 +330,7 @@ A value that holds a control character goes in a fence with the word `json`. The
 holds one line: the value as a JSON string, with the control character as an escape.
 
 ````
-**column: title**
+### title of NFR-1
 
 <!-- tamheed:value column=title -->
 ```json
@@ -321,8 +379,8 @@ is part of the value, so keep it.
 | urgent | true |
 | reviewer | null |
 | tags | ["mail", "triage"] |
-| notes | (long) |
-| history | (fenced) |
+| notes | [Call the vendor before each release. Then record the answer.…](FR-001.md#field%20notes%20of%20FR-001) |
+| history | [(fenced)](FR-001.md#field%20history%20of%20FR-001) |
 ```
 
 The value of a field is a JSON value. Use the first row that matches.
@@ -330,8 +388,8 @@ The value of a field is a JSON value. Use the first row that matches.
 | Value | Cell |
 |---|---|
 | A value whose cell has 120 characters at most. When it is a string, it has no newline. | [The JSON text](format.md#The%20JSON%20text%20of%20a%20value), with each bar as `\u007c`. |
-| Another string that is [plain text](format.md#Plain%20text) | `(long)`, and a value block. |
-| Each other value | `(fenced)`, and a fenced block with the word `json`. |
+| Another string that is [plain text](format.md#Plain%20text) | [A link with the start of the text](format.md#The%20cell%20of%20a%20long%20text), and a value block. |
+| Each other value | A link with the text `(fenced)`, and a fenced block with the word `json`. |
 
 More rules for the table above:
 
@@ -339,17 +397,17 @@ More rules for the table above:
   change. A JSON text of 117 characters with one bar gives a cell of 122, so it does not fit.
 - The third row takes each string that does not fit the first row and is not plain. Such a
   string ends in an open code fence, holds `<!-- tamheed:`, or holds a control character. Look
-  for a carriage return: a reader refuses a file that holds one in a `(long)` block.
+  for a carriage return: a reader refuses a file that holds one in a value block.
 - The type is part of the value. `1`, `true` and `1.0` are three values.
-- A value block of a field names the field, not a column. Its label is
-  `**field: review notes**`, with the key as it is. Its hidden lines hold the key by the
+- A value block of a field names the field, not a column. Its heading is
+  `### field review%20notes of FR-001`. The heading and the hidden lines hold the key by the
   rule for file names: `field=review%20notes`.
 - In a fenced block, a string or a number is one line. A list or an object has each item on
   its own line, with two spaces for each level. An empty one stays `[]` or `{}`. A `|` stays
   as it is there.
 
 ````
-**field: history**
+### field history of FR-001
 
 <!-- tamheed:value field=history -->
 ```json
@@ -472,8 +530,10 @@ has one row for each entity, in id order.
 | The id | A link to the entity file. |
 | A reference | The same link, with the path from `data/`. A cell with `(left out)` stays the same. |
 | A cell with no block | The same cell. |
-| `(long)`, `(fenced)` or `(fields)` | That text as a link to the entity file: `[(long)](requirements/FR-001.md)`. |
-| A declared field that the record holds | The cell of the field, by the two rows above. |
+| A cell with a value block | `[<preview>…](<link>#<anchor>)`: the first 60 characters of the text, as a link to the text. |
+| A cell with a fenced block | `[(fenced)](<link>#<anchor>)`. |
+| `(fields)` | That text as a link to the entity file: `[(fields)](requirements/FR-001.md)`. |
+| A declared field that the record holds | The cell of the field, by the four rows above. |
 | A declared field that the record does not hold | Empty. |
 
 A family declares fields in the key `fields` of its record in `data/registry.md`. A
@@ -491,29 +551,23 @@ with the registers in id order. A name has a column when it obeys all of these r
 When `data/registry.md` has no record for the family, the line `Not registered in this store.`
 and one empty line come before the table, inside the block.
 
-### A long title in the family table
+### A long text in the family table
 
-The `title` column is the one exception. When the record holds `(long)` for its title, the
-family table shows the start of that title after the token. The first line of this title is
-`Triage each email that arrives in the shared inbox within two minutes of its arrival`:
+A cell of a family table shows the first 60 characters of a long text, and then `…`. Make
+the preview by the five steps of [the cell of a long text](format.md#The%20cell%20of%20a%20long%20text),
+with 60 in place of 120. The link leads to the text in the entity file:
 
 ```
-[(long) Triage each email that arrives in the shared inbox within tw…](requirements/FR-001.md)
+[The system triages **each** incoming email. - It reads the s…](requirements/FR-001.md#statement%20of%20FR-001)
 ```
 
-That text is a preview and not the value. The record holds the title, and the record wins.
-Make the preview in four steps:
+The rule is the same for each column and for each declared field. That text is a preview
+and not the value. The record holds the value, and the record wins.
 
-1. Take the first line of the title.
-2. Write each tab as one space. Do the same for each of these characters: `|`, `` ` ``, `<`,
-   `[`, `]` and `\`.
-3. Write each run of spaces as one space, and remove the spaces at the two ends.
-4. Take the first 60 characters, and remove the spaces at the end.
-
-The cut does not look at words, so it can fall inside one, as in the example.
-
-Then write `(long)`, one space, the preview and the character `…`. When the preview is
-empty, write the token alone. A title in a fenced block keeps `(fenced)` alone.
+In a family table the preview is exact: `python tamheed_md validate` compares the whole
+table with the records. So after a change in the first 60 characters of a long text, make
+the preview of its row again by the five steps. Step 5 can give fewer than 60 characters,
+when a space stands at the cut. Or run `python tamheed_md rebuild`.
 
 ### The blocks of `index.md`
 
@@ -545,12 +599,16 @@ entry in id order.
 ### The rebuild rule
 
 Built text does not change by itself. After you write to a record, rebuild each block that
-your write changes.
+your write changes. When you can run a program, `python tamheed_md rebuild <folder>` does
+each rebuild of this table. It writes each file as a fresh export of the records of the
+folder writes it. It writes nothing when a file is not in the format. After a release of
+the plugin, run it first: `validate` refuses a folder that another version wrote.
 
 | Your write | Rebuild |
 |---|---|
 | A new entity | Its `links` block. The `links` block of each entity that it names in a reference. Its row in the family table. The count in `statistics`. |
-| A changed value | The row in the family table. |
+| A changed value | The row in the family table. For a long text, that row holds a preview: make it again by the five steps. In the record, change the preview in the cell only when the text no longer starts with it. |
+| A value that now has a block, or that has none now | Its cell, its heading and its block. The line `## Long texts`. The row in the family table. |
 | A changed reference | The row in the family table. The `links` block of the old target and of the new one. |
 | A new relation or a removed one | The `links` block of the two ends. The count of `trace-edges` in `statistics`. |
 | A new handoff, or a changed `entry_point` | `start-here`. |

@@ -6,9 +6,9 @@
 | --- | --- |
 | id | NFR-1 |
 | kind | non-functional |
-| title | (fenced) |
-| statement | (fenced) |
-| rationale | (long) |
+| title | [(fenced)](NFR-1.md#title%20of%20NFR-1) |
+| statement | [(fenced)](NFR-1.md#statement%20of%20NFR-1) |
+| rationale | [Run the gate: python check.py…](NFR-1.md#rationale%20of%20NFR-1) |
 | priority |  |
 | verification_method |  |
 | mvp | 0 |
@@ -30,7 +30,9 @@ No links.
 
 <!-- tamheed:end-built name=links -->
 
-**column: title**
+## Long texts
+
+### title of NFR-1
 
 <!-- tamheed:value column=title -->
 ```json
@@ -38,7 +40,7 @@ No links.
 ```
 <!-- tamheed:end column=title -->
 
-**column: statement**
+### statement of NFR-1
 
 <!-- tamheed:value column=statement -->
 ```text
@@ -48,7 +50,7 @@ The line above is part of the value.
 ```
 <!-- tamheed:end column=statement -->
 
-**column: rationale**
+### rationale of NFR-1
 
 <!-- tamheed:value column=rationale -->
 Run the gate:

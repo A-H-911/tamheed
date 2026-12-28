@@ -1,6 +1,6 @@
 """Export a Tamheed store to Markdown data and instructions (plan 264).
 
-The tool has three commands: export, validate and init. `FORMAT.md` in this folder is the
+The tool has four commands: export, validate, rebuild and init. `FORMAT.md` in this folder is the
 contract that every module follows. This file holds the code that more than one module
 needs: the shared types, the file-name rule, the id order and the custom-field rule.
 """
@@ -16,10 +16,11 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 from typing import Iterable, NamedTuple
+from urllib.parse import quote
 
 # The one typed constant of the tool (plan 264, section 9.2). Every other value that an
 # export carries is read from the engine at export time.
-TOOL_VERSION = "1"
+TOOL_VERSION = "2"  # the number of this format, and no version of the plugin
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -62,6 +63,16 @@ class Snapshot(NamedTuple):
     registry_status: dict[str, str]
 
 
+class Block(NamedTuple):
+    """One value block of a record file, as `mdparse.blocks` gives it."""
+    file: str
+    line: int      # the line of the cell
+    heading: str
+    form: str      # `marked` or `fenced`
+    shown: str     # the text of the link in the cell, with no `…`
+    text: str      # the value of a marked block, or the lines of a fenced one
+
+
 class Written(NamedTuple):
     """The one written form of a value. `form` is `inline`, `marked` or `fenced`."""
     form: str
@@ -92,17 +103,40 @@ def is_simple(text: str) -> bool:
             and text not in TOKENS)
 
 
-PREVIEW_MAX = 60
-_NOT_IN_A_PREVIEW = re.compile(f"[\\t|`<\\[\\]\\\\]|{CONTROL.pattern}")
+# --------------------------------------------------------------------------- the cell of a long text
+
+PREVIEW_RECORD = 120  # the characters of a preview in a record
+PREVIEW_TABLE = 60    # the characters of a preview in a family table
+PREVIEW_MIN = 40      # the characters that `validate` asks of a preview that a person wrote
+_NOT_IN_A_PREVIEW = re.compile(f"[\\n\\t|`<\\[\\]\\\\]|{CONTROL.pattern}|%{{2,}}|\\${{2,}}")
+_ANCHOR_SAFE = ";/?:@&=+$,"  # Obsidian does not decode these characters (FORMAT.md, section 14)
 
 
-def preview(text: str) -> str:
-    """Give the start of a long title for a family table (FORMAT.md, section 7.2).
+def preview(text: str, limit: int) -> str:
+    """Give the start of a text for a cell (FORMAT.md, section 5.2).
 
     The result has one line and no character that simple text forbids. It can be empty.
     """
-    line = _NOT_IN_A_PREVIEW.sub(" ", text.split("\n", 1)[0])
-    return re.sub(" +", " ", line).strip(" ")[:PREVIEW_MAX].rstrip(" ")
+    return re.sub(" +", " ", _NOT_IN_A_PREVIEW.sub(" ", text)).strip(" ")[:limit].rstrip(" ")
+
+
+def preview_fits(shown: str, text: str) -> bool:
+    """Tell if a preview that a cell shows is a true start of its text, and long enough."""
+    whole = preview(text, len(text))
+    return (whole.startswith(shown) and (len(shown) >= PREVIEW_MIN or shown == whole)
+            and len(shown) <= PREVIEW_RECORD)
+
+
+def block_heading(kind: str, name: str, record: str) -> str:
+    """Give the heading of a value block (FORMAT.md, section 5.3). `record` is the first value as it is."""
+    if kind not in ("column", "field"):
+        raise ValueError(f"a block is of a column or of a field, and not of {kind!r}")
+    return f"{name if kind == 'column' else 'field ' + file_name(name)} of {file_name(record)}"
+
+
+def anchor(heading: str) -> str:
+    """Give the part of a link after `#` that lands on this heading in Obsidian."""
+    return quote(heading, safe=_ANCHOR_SAFE)
 
 
 # --------------------------------------------------------------------------- the folder

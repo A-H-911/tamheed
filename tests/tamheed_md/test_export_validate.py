@@ -21,13 +21,17 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import fixtures  # noqa: E402
-from tamheed_md import (LEFT_OUT_TABLE, MARK, Files, Snapshot, codec, export, facts, file_name,  # noqa: E402
-                        source, validate)
+from tamheed_md import (LEFT_OUT_TABLE, MARK, PREVIEW_RECORD, Files, Snapshot, anchor, block_heading,  # noqa: E402
+                        codec, export, facts, file_name, link_target, preview, product, rebuild, source, validate)
 
 srv = fixtures.srv
 PAGES: Files = {"index.md": b"# Index\n", "guide/families/adrs.md": b"# ADRs\n"}
 NOT_COMPARED = "data: the rows and the built blocks were not compared"
 SECRET = "Kestrel" # a word that a test writes into a value, and that no finding can hold
+# What each fixture gives as notes. A fixture that is not here gives none.
+NOTES = {"hostile": [
+    'data/requirements/FR-043.md: a link to "field owner of FR-043" lands on another heading',
+    'data/requirements/FR-044.md: a link to "rationale of FR-044" lands on another heading']}
 
 _TMP: tempfile.TemporaryDirectory
 PACKAGES: dict[str, Path] = {}
@@ -57,6 +61,11 @@ def pages_for(snapshot: Snapshot) -> Files:
     return dict(PAGES)
 
 
+def long_cell(file: str, heading: str, shown: str) -> str:
+    """Give the cell of a value that has a block with this heading."""
+    return f"[{shown}]({link_target(file)}#{anchor(heading)})"
+
+
 def make_link(case: unittest.TestCase, target: Path, link: Path) -> None:
     """Make a symbolic link. On a system that gives no right for that, make a junction."""
     try:
@@ -77,6 +86,13 @@ class FolderCase(unittest.TestCase):
         self.tmp = Path(holder.name)
         self.out = self.tmp / "out"
 
+    def write(self, snapshot: Snapshot, change: Callable[[str, str], str]) -> validate.Report:
+        """Write the export of a snapshot with a change to the text of each file, and validate it."""
+        for name, content in export.expected_files(snapshot, facts.rules(), None).items():
+            (self.out / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.out / name).write_bytes(change(name, content.decode("utf-8")).encode("utf-8"))
+        return validate.validate_snapshot(self.out, snapshot)
+
     def no_value(self, finding: str, snapshot: Snapshot) -> None:
         """Hold that a finding has no text of a row. An id is a place and not a text."""
         self.assertNotIn(SECRET, finding)
@@ -95,7 +111,8 @@ class CleanTest(FolderCase):
     def test_each_fixture_is_clean(self) -> None:
         for name, package in PACKAGES.items():
             with self.subTest(name):
-                self.assertEqual(validate.validate(EXPORTS[name], package), validate.Report(0, []))
+                self.assertEqual(validate.validate(EXPORTS[name], package),
+                                 validate.Report(0, [], NOTES.get(name, [])))
 
     def test_two_exports_give_the_same_bytes(self) -> None:
         for name, package in PACKAGES.items():
@@ -177,9 +194,10 @@ class FaultTest(FolderCase):
         name = f"data/{table}/{row['id']}.md"
         written = codec.encode(str(row[column]), "INTEGER")
         self.assertEqual(written.form, "marked")
-        self.cell(name, column, "(long)")
+        heading = block_heading("column", column, row["id"])
+        self.cell(name, column, long_cell(f"{row['id']}.md", heading, f"{written.text}\u2026"))
         with (self.out / name).open("ab") as file:
-            file.write(f"\n**column: {column}**\n\n{MARK}value column={column} -->\n{written.text}\n"
+            file.write(f"\n## Long texts\n\n### {heading}\n\n{MARK}value column={column} -->\n{written.text}\n"
                        f"{MARK}end column={column} -->\n".encode("utf-8"))
         self.findings(f"{name}: table {table}, id {row['id']}, column {column}: the value differs")
 
@@ -315,13 +333,19 @@ class FaultTest(FolderCase):
         found = {**self.snapshot.tables, "omissions": rows}
         lines = [*validate._rows(found, self.snapshot.tables, facts.rules())]
         self.assertEqual(lines[1], "data/omissions.md: table omissions, id \\ud800: a row that the store does not hold")
-        self.edit("data/omissions.md", r"^\| entity_type \| [^\n]* \|$", "| entity_type | (fenced) |")
+        heading = block_heading("column", "entity_type", "x")  # the value itself can have no heading
+        cell = long_cell("omissions.md", heading, "(fenced)")
+        self.edit("data/omissions.md", r"^\| entity_type \| [^\n]* \|$", f"| entity_type | {cell} |")
         with (self.out / "data/omissions.md").open("ab") as file:
-            file.write(f'\n**column: entity_type**\n\n{MARK}value column=entity_type -->\n```json\n"\\ud800"\n```\n'
-                       f"{MARK}end column=entity_type -->\n".encode("ascii"))
+            file.write(f'\n## Long texts\n\n### {heading}\n\n'
+                       f'{MARK}value column=entity_type record=x -->\n```json\n"\\ud800"\n```\n'
+                       f"{MARK}end column=entity_type record=x -->\n".encode("ascii"))
         report = validate.validate_snapshot(self.out, self.snapshot)
         self.assertEqual(report.code, 1)
-        self.assertTrue(all(found.startswith(("data/omissions.md", NOT_COMPARED)) for found in report.findings))
+        self.assertEqual(len(report.findings), 2)
+        self.assertTrue(report.findings[0].startswith("data/omissions.md, line "))
+        self.assertTrue(report.findings[0].endswith("(link)"))
+        self.assertTrue(report.findings[1].startswith(NOT_COMPARED))
 
     def test_a_long_cell_takes_no_time(self) -> None:
         """A pattern with two stars took cubic time here."""
@@ -480,15 +504,9 @@ class LinkTest(FolderCase):
 class SameContentTest(FolderCase):
     """A folder that a person wrote in another way, with the same content, is clean."""
 
-    def write(self, snapshot: Snapshot, change: Callable[[str, str], str]) -> validate.Report:
-        for name, content in export.expected_files(snapshot, facts.rules(), None).items():
-            (self.out / name).parent.mkdir(parents=True, exist_ok=True)
-            (self.out / name).write_bytes(change(name, content.decode("utf-8")).encode("utf-8"))
-        return validate.validate_snapshot(self.out, snapshot)
-
     def test_carriage_returns(self) -> None:
         report = self.write(SNAPSHOTS["hostile"], lambda _, text: text.replace("\n", "\r\n"))
-        self.assertEqual(report, validate.Report(0, []))
+        self.assertEqual(report, validate.Report(0, [], NOTES["hostile"]))
 
     def test_no_empty_line_between_the_tables(self) -> None:
         """The names of the fields here are names of reference columns."""
@@ -507,7 +525,7 @@ class SameContentTest(FolderCase):
             with self.subTest(name):
                 report = self.write(SNAPSHOTS[name], lambda path, text: text.replace("\n\n", "\n\n\n", 1)
                                     if path.startswith("data/") else text)
-                self.assertEqual(report, validate.Report(0, []))
+                self.assertEqual(report, validate.Report(0, [], NOTES.get(name, [])))
                 shutil.rmtree(self.out)
 
     def test_a_table_that_runs_to_the_end_of_the_file(self) -> None:
@@ -523,6 +541,298 @@ class SameContentTest(FolderCase):
         tables = {**snapshot.tables, "packages": [{**snapshot.tables["packages"][0], "mvp_definition": value}],
                   "decisions": [{**row, "decision": value} for row in snapshot.tables["decisions"]]}
         self.assertEqual(self.write(snapshot._replace(tables=tables), lambda _, text: text), validate.Report(0, []))
+
+
+class PreviewTest(FolderCase):
+    """The cell of a long text: its preview must fit the text."""
+
+    FILE = "data/requirements/FR-002.md"
+    TEXT = "The system drafts one reply for each email that a person sends to the team. " * 3 + "It ends here."
+
+    def store(self, text: str) -> Snapshot:
+        """Give the snapshot of `full` with this statement in FR-002."""
+        tables = SNAPSHOTS["full"].tables
+        rows = [{**row, "statement": text} if row["id"] == "FR-002" else row for row in tables["requirements"]]
+        return SNAPSHOTS["full"]._replace(tables={**tables, "requirements": rows})
+
+    def check(self, text: str, old: str, new: str, *starts: str) -> None:
+        """Replace one place of the file, and hold the start of each finding. No case gives a note."""
+        def change(name: str, content: str) -> str:
+            if name != self.FILE:
+                return content
+            self.assertEqual(content.count(old), 1)
+            return content.replace(old, new)
+
+        report = self.write(self.store(text), change)
+        self.assertEqual((report.code, report.notes), (1 if starts else 0, []))
+        self.assertEqual(len(report.findings), len(starts), report.findings)
+        for found, start in zip(report.findings, starts):
+            self.assertTrue(found.startswith(start), found)
+            self.no_value(found, self.store(text))
+
+    def finding(self) -> str:
+        """Give the finding for the cell of the statement, with the line where the cell now is."""
+        lines = export.expected_files(self.store(self.TEXT), facts.rules(), None)[self.FILE].decode("utf-8").split("\n")
+        line = next(at for at, text in enumerate(lines, 1) if text.startswith("| statement |"))
+        return f"{self.FILE}, line {line}: the preview of statement of FR-002 does not fit its text"
+
+    VALUE = f"{FILE}: table requirements, id FR-002, column statement: the value differs"
+
+    def test_a_text_that_changes_at_its_end(self) -> None:
+        self.check(self.TEXT, "It ends here.", "It ends there.", self.VALUE)
+
+    def test_a_text_that_changes_at_its_start(self) -> None:
+        self.check(self.TEXT, f"\n{self.TEXT}\n", f"\n{SECRET}{self.TEXT}\n", self.VALUE, self.finding())
+
+    def test_the_length_of_a_preview(self) -> None:
+        full = f"[{preview(self.TEXT, PREVIEW_RECORD)}\u2026]"
+        for shown, starts in ((self.TEXT[:40], ()), (self.TEXT[:39], (self.finding(),)), ("", (self.finding(),)),
+                              (self.TEXT[:39] + "X", (self.finding(),))):
+            with self.subTest(len(shown)):
+                self.check(self.TEXT, full, f"[{shown}\u2026]", *starts)
+
+    def test_a_short_text(self) -> None:
+        """A short text with two lines has a block. Its whole preview is enough, and a part of it is not."""
+        self.check("One.\nTwo.", "[One. Two.\u2026]", "[One. Two.\u2026]")
+        self.check("One.\nTwo.", "[One. Two.\u2026]", "[One.\u2026]", self.finding())
+
+
+class LostLinkTest(FolderCase):
+    """A link that lands on another heading gives a note, and the code stays."""
+
+    def notes(self, *headings: str, **values: str) -> None:
+        """Hold the headings of FR-002 that a note names, for these values of its columns."""
+        tables = SNAPSHOTS["full"].tables
+        rows = [{**row, **values} if row["id"] == "FR-002" else row for row in tables["requirements"]]
+        snapshot = SNAPSHOTS["full"]._replace(tables={**tables, "requirements": rows})
+        self.assertEqual(self.write(snapshot, lambda _, text: text), validate.Report(0, [], [
+            f'data/requirements/FR-002.md: a link to "{heading}" lands on another heading' for heading in headings]))
+
+    def test_a_stored_heading_that_equals_a_generated_one(self) -> None:
+        for line in ("### rationale of FR-002", "# RATIONALE of fr-002", "######\trationale of FR-002  ",
+                     "   ### rationale of FR-002", "### rationale of FR-002 ###", "# \trationale of FR-002\t# ",
+                     "```\n# rationale of FR-002\n```"):
+            with self.subTest(line):
+                self.notes("rationale of FR-002", statement=f"a\n{line}\nb", rationale="c\nd")
+
+    def test_a_line_that_is_no_such_heading(self) -> None:
+        for line in ("rationale of FR-002", "###rationale of FR-002", "####### rationale of FR-002",
+                     "### rationale of FR-001", "### the rationale of FR-002", "### title of FR-002",
+                     "    ### rationale of FR-002", "\t### rationale of FR-002", "### rationale of FR-002###",
+                     "### rationale of FR-002 ### x", "###", "### ###", ""):
+            with self.subTest(line):
+                self.notes(statement=f"a\n{line}\nb", rationale="c\nd")
+
+    def test_a_heading_line_after_the_heading_of_the_block(self) -> None:
+        """The heading of the block comes first, so the link lands on it."""
+        self.notes(statement="a\n### statement of FR-002\nb")
+        self.notes(statement="a\nb", rationale="c\n### statement of FR-002\n### rationale of FR-002")
+
+    def test_a_long_line_takes_no_time(self) -> None:
+        for line in ("#" * 200_000, "# " + "# " * 200_000 + "x", "# " + " \t" * 200_000 + "x"):
+            self.assertNotEqual(validate._heading_text(line), "x of y")
+
+    def test_a_heading_in_a_fenced_block(self) -> None:
+        """The value holds marker text, so a fence holds it, and a viewer shows its lines as code."""
+        self.notes(statement=f"{MARK}\n### rationale of FR-002", rationale="c\nd")
+
+    def test_two_keys_that_differ_in_letter_case(self) -> None:
+        """The first heading wins, so the note names each later one."""
+        fields = {"Owner": "a\nb", "owner": "c\nd", "OWNER": "e\nf", "other": "g\nh"}
+        self.notes("field owner of FR-002", "field OWNER of FR-002", custom_attributes=json.dumps(fields))
+
+    def test_two_causes_give_one_note(self) -> None:
+        fields = {"Owner": "### field owner of FR-002\n### field owner of FR-002", "owner": "a\nb"}
+        self.notes("field owner of FR-002", custom_attributes=json.dumps(fields))
+
+    def test_a_heading_of_another_file(self) -> None:
+        self.notes(statement="### statement of FR-001\nb")
+
+
+class AloneTest(FolderCase):
+    """A folder with no store is compared with its own records."""
+
+    FILE = "data/requirements/FR-001.md"
+    RULES, MANIFEST = "reference/rules.json", "reference/manifest.json"
+    OLD = f"{MANIFEST}: older than the folder, and rebuild writes it again"
+    pages: Files
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.pages = product.pages_for(SNAPSHOTS["full"])
+
+    def setUp(self) -> None:
+        super().setUp()
+        shutil.copytree(EXPORTS["full"], self.out)
+        for name, content in self.pages.items():
+            (self.out / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.out / name).write_bytes(content)
+
+    def edit(self, name: str, old: str, new: str) -> None:
+        text = (self.out / name).read_bytes().decode("utf-8")
+        self.assertEqual(text.count(old), 1, name)
+        (self.out / name).write_bytes(text.replace(old, new).encode("utf-8"))
+
+    def versions(self) -> None:
+        """Give the folder the engine version of another release."""
+        for name in (self.RULES, self.MANIFEST):
+            value = json.loads((self.out / name).read_bytes())
+            value["versions"]["engine"] = "0.0.1"
+            (self.out / name).write_text(json.dumps(value), encoding="utf-8")
+
+    def check(self, code: int, *findings: str, notes: tuple[str, ...] = ()) -> None:
+        before = contents(self.out)
+        report = validate.validate(self.out, pages_for=product.pages_for)
+        self.assertEqual(report, validate.Report(code, list(findings), list(notes)))
+        for line in (*report.findings, *report.notes):
+            self.assertNotIn(SECRET, line)
+            self.assertTrue(line.isascii() and line.isprintable())
+        self.assertTrue(contents(self.out) == before, "the check changed the folder")
+
+    def rebuilt(self) -> None:
+        """Hold that the folder is clean after a rebuild."""
+        self.assertEqual(rebuild.rebuild(self.out, product.pages_for).code, 0)
+        self.check(0)
+
+    def test_a_fresh_export(self) -> None:
+        for name, folder in EXPORTS.items():
+            with self.subTest(name):
+                self.assertEqual(validate.validate(folder), validate.Report(0, [], NOTES.get(name, [])))
+        self.check(0)
+
+    def test_a_value_that_changes_at_its_end(self) -> None:
+        end = f"\n{MARK}end column=statement -->"
+        self.edit(self.FILE, end, f"\n{SECRET}{end}")
+        self.check(0)
+        report = validate.validate(self.out, PACKAGES["full"], product.pages_for)
+        self.assertEqual((report.code, report.notes), (1, []))
+        self.assertEqual(report.findings, [
+            f"{self.FILE}: table requirements, id FR-001, column statement: the value differs from the store"])
+
+    def test_a_value_that_changes_at_its_start(self) -> None:
+        start = f"{MARK}value column=statement -->\n"
+        self.edit(self.FILE, start, f"{start}{SECRET} ")
+        lines = (self.out / self.FILE).read_text(encoding="utf-8").split("\n")
+        line = next(at for at, text in enumerate(lines, 1) if text.startswith("| statement |"))
+        self.check(1, "data/requirements.md: the built block table is stale",
+                   f"{self.FILE}, line {line}: the preview of statement of FR-001 does not fit its text")
+        self.rebuilt()
+
+    def test_a_new_record(self) -> None:
+        text = (self.out / "data/risks/RISK-001.md").read_text(encoding="utf-8")
+        (self.out / "data/risks/RISK-777.md").write_bytes(text.replace("RISK-001", "RISK-777").encode("utf-8"))
+        self.check(1, "index.md: the file differs from a fresh export", "data/risks.md: the built block table is stale",
+                   notes=(self.OLD,))
+        self.rebuilt()
+
+    def test_a_manifest_that_differs(self) -> None:
+        """Alone it gives a note and the code 0. With a store it is a finding."""
+        self.edit(self.MANIFEST, '"risks": 1', '"risks": 7')
+        self.check(0, notes=(self.OLD,))
+        self.assertEqual(validate.validate(self.out, PACKAGES["full"], product.pages_for), validate.Report(
+            1, [f"{self.MANIFEST}: the file differs from a fresh export"]))
+
+    def test_a_left_out_reference_that_a_person_replaced(self) -> None:
+        """The note of `folder_snapshot` is a note of the report."""
+        name = "data/defects/DEF-002.md"
+        text = (self.out / name).read_text(encoding="utf-8")
+        text, count = re.subn(r"^\| found_in \| [^\n]* \|$", "| found_in |  |", text, flags=re.MULTILINE)
+        self.assertEqual(count, 1)
+        (self.out / name).write_bytes(text.encode("utf-8"))
+        own = rebuild.folder_snapshot(self.out)[1]
+        self.assertEqual(len(own), 1)
+        report = validate.validate(self.out, pages_for=product.pages_for)
+        self.assertEqual(report.notes, [*own, self.OLD])
+
+    def cell(self, name: str, column: str, new: str) -> str:
+        """Write a cell. Give the finding for a reference there that names no record."""
+        text = (self.out / name).read_text(encoding="utf-8")
+        text, count = re.subn(rf"^\| {column} \| [^\n]* \|$", lambda _: f"| {column} | {new} |", text,
+                              flags=re.MULTILINE)
+        self.assertEqual(count, 1, name)
+        (self.out / name).write_bytes(text.encode("utf-8"))
+        table, entity_id = name[:-len(".md")].split("/")[1:]
+        return f"{name}: table {table}, id {entity_id}, column {column}: the link has no file"
+
+    def test_a_reference_that_names_no_record(self) -> None:
+        (self.out / ".viewer").mkdir()
+        notes = (".viewer: not checked (a folder whose name starts with a dot), 0 files",)
+        one = self.cell("data/acceptance_criteria/AC-001.md", "requirement_id", "[FR-404](../requirements/FR-404.md)")
+        self.check(1, one, validate._NOT_COMPARED, notes=notes)
+        two = self.cell("data/defects/DEF-001.md", "found_in", "[SL-404](../slices/SL-404.md)")
+        self.check(1, one, two, validate._NOT_COMPARED, notes=notes)
+
+    def test_a_reference_to_a_record_of_another_family(self) -> None:
+        """The folder has the id, and not in the family that the column asks for."""
+        found = self.cell("data/acceptance_criteria/AC-001.md", "requirement_id", "[SL-001](../requirements/SL-001.md)")
+        self.check(1, found, validate._NOT_COMPARED)
+
+    def test_an_edge_that_names_no_record(self) -> None:
+        name = "data/trace-edges.md"
+        text = (self.out / name).read_text(encoding="utf-8")
+        old = next(line for line in text.split("\n") if "(decisions/DEC-001.md)" in line)
+        self.edit(name, old, old.replace("DEC-001", "DEC-404"))
+        column = "from_id" if old.startswith("| [DEC-001]") else "to_id"
+        found = (f"{name}, line {text.split(chr(10)).index(old) + 1}: table trace_edges, column {column}:"
+                 " the link has no file")
+        self.check(1, found, validate._NOT_COMPARED)
+        content = (self.out / name).read_bytes()
+        (self.out / name).write_bytes(content.replace(b"\n", b"\r\n"))
+        self.check(1, found, validate._NOT_COMPARED)
+
+    def test_a_left_out_cell_that_the_manifest_does_not_list(self) -> None:
+        """The cell of DEF-002 is a left-out reference that the manifest lists, so it gives no finding."""
+        self.assertIn(("defects", "DEF-002", "found_in"), {item[:3] for item in SNAPSHOTS["full"].left_out})
+        self.check(1, self.cell("data/defects/DEF-001.md", "found_in", "RPT-9 (left out)"), validate._NOT_COMPARED)
+
+    def test_a_reference_that_names_no_record_and_other_versions(self) -> None:
+        self.versions()
+        self.cell("data/defects/DEF-001.md", "found_in", "RPT-9 (left out)")
+        self.check(2, f"the check could not run: the versions in {self.RULES} are not the versions of this build")
+
+    def test_a_malformed_file(self) -> None:
+        (self.out / ".viewer").mkdir()
+        self.edit(self.FILE, "# FR-001\n\n", f"# {SECRET}\n\n")
+        self.check(1, f"{self.FILE}, line 1: the file is not in the format (heading)", validate._NOT_COMPARED,
+                   notes=(".viewer: not checked (a folder whose name starts with a dot), 0 files",))
+
+    def test_a_folder_with_a_link(self) -> None:
+        (self.tmp / "away").mkdir()
+        make_link(self, self.tmp / "away", self.out / "near")
+        self.check(2, "the check could not run: near: a symbolic link or a junction, and an export holds none")
+
+    def test_a_folder_with_a_dot(self) -> None:
+        (self.out / ".viewer").mkdir()
+        self.check(0, notes=(".viewer: not checked (a folder whose name starts with a dot), 0 files",))
+
+    def test_another_engine_version(self) -> None:
+        self.versions()
+        self.check(2, f"the check could not run: the versions in {self.RULES} are not the versions of this build")
+        self.rebuilt()
+
+    def test_another_engine_version_and_a_malformed_file(self) -> None:
+        """The versions come before each other comparison, as with a store."""
+        self.versions()
+        self.edit(self.FILE, "# FR-001\n\n", f"# {SECRET}\n\n")
+        self.check(2, f"the check could not run: the versions in {self.RULES} are not the versions of this build")
+
+    def test_a_folder_that_is_refused(self) -> None:
+        (self.out / self.MANIFEST).unlink()
+        self.check(2, f"the check could not run: {self.MANIFEST}: the file is absent")
+        self.assertEqual(validate.validate(self.tmp / "absent"), validate.Report(
+            2, ["the check could not run: the target is not a folder"]))
+
+    def test_a_fault_of_the_system(self) -> None:
+        with mock.patch.object(facts, "rules", side_effect=PermissionError("no access")):
+            self.check(2, "the check could not run: no access")
+
+    def test_a_text_with_no_utf_8_form(self) -> None:
+        (self.out / ".viewer").mkdir()
+        manifest = json.loads((self.out / self.MANIFEST).read_bytes())
+        manifest["left_out"][0]["reason"] = "\ud800"
+        (self.out / self.MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
+        self.check(2, "the check could not run: a text of the folder has no UTF-8 form",
+                   notes=(".viewer: not checked (a folder whose name starts with a dot), 0 files",))
 
 
 class StoppedTest(FolderCase):

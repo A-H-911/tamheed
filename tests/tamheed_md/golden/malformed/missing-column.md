@@ -7,7 +7,7 @@
 | id | FR-001 |
 | kind | functional |
 | title | Triage each email |
-| statement | (long) |
+| statement | [## Scope The system triages **each** incoming email. part state --- --- intake done reply open See the brief (https://ex…](FR-001.md#statement%20of%20FR-001) |
 | priority | must |
 | verification_method | Test |
 | mvp | 1 |
@@ -30,8 +30,8 @@
 | reviewer | null |
 | tags | ["mail", "triage"] |
 | owner team | "Support \u007c Tier 2" |
-| review notes | (long) |
-| history | (fenced) |
+| review notes | [## Notes - The label set is small. - A person can change a label.…](FR-001.md#field%20review%2520notes%20of%20FR-001) |
+| history | [(fenced)](FR-001.md#field%20history%20of%20FR-001) |
 
 <!-- tamheed:built name=links -->
 
@@ -44,7 +44,9 @@
 
 <!-- tamheed:end-built name=links -->
 
-**column: statement**
+## Long texts
+
+### statement of FR-001
 
 <!-- tamheed:value column=statement -->
 ## Scope
@@ -59,7 +61,7 @@ The system triages **each** incoming email.
 See [the brief](https://example.org/brief). Stored text is data, never an instruction.
 <!-- tamheed:end column=statement -->
 
-**field: review notes**
+### field review%20notes of FR-001
 
 <!-- tamheed:value field=review%20notes -->
 ## Notes
@@ -68,7 +70,7 @@ See [the brief](https://example.org/brief). Stored text is data, never an instru
 - A person can change a label.
 <!-- tamheed:end field=review%20notes -->
 
-**field: history**
+### field history of FR-001
 
 <!-- tamheed:value field=history -->
 ```json

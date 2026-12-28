@@ -92,11 +92,23 @@
 
 | custom field | value |
 | --- | --- |
-| fields | (fenced) |
+| fields | [(fenced)](registry.md#field%20fields%20of%20risk) |
 
-**field: fields**
+<!-- tamheed:record table=entity_types -->
 
-<!-- tamheed:value field=fields -->
+| column | value |
+| --- | --- |
+| type_id | slice |
+| label | Slice |
+| id_prefix | SL- |
+| generation_class | Conditional |
+| custom_attributes |  |
+
+## Long texts
+
+### field fields of risk
+
+<!-- tamheed:value field=fields record=risk -->
 ```json
 [
   {
@@ -117,14 +129,4 @@
   }
 ]
 ```
-<!-- tamheed:end field=fields -->
-
-<!-- tamheed:record table=entity_types -->
-
-| column | value |
-| --- | --- |
-| type_id | slice |
-| label | Slice |
-| id_prefix | SL- |
-| generation_class | Conditional |
-| custom_attributes |  |
+<!-- tamheed:end field=fields record=risk -->

@@ -1330,3 +1330,73 @@ time. The check of the events knows a session's own saved result by the notice, 
 and the order, and no longer by a text that a file can hold. `264-trial-coverage.md` names
 the coverage rows of the guide whose page no job opened: 391 of the 432 with a page. And the
 statement about a waiver in `264-final.md` was tested by one write on a test store.
+
+### 11.24 Ruling 15: format 2, `rebuild`, and a check of a folder alone (2026-12-28 and 29)
+
+**The cause.** The operator exported a field store and opened it in Obsidian. The word
+`(long)` stood in the table of a record for each long value, and the text was far below.
+"This is not accepted." Measured on that store (8,593 rows): 95% of the record files, 8,266
+column cells, 2,056 custom-field cells, 2,029 of 2,589 titles. The text was a median of 25
+lines below its cell, and 306 at most.
+
+**The way to the rules.** The first plan was reviewed four times: the advisor, web research
+on Obsidian (its help page and four forum threads), a devil's-advocate review by a Codex
+agent of the fleet (13 findings), and an interview of the operator in five parts. Then a
+look: 36 pages made by a throwaway script from real rows, opened by the operator, and
+measurements in a second Obsidian. The operator ruled "Yes, build it".
+
+**The operator's rulings of this section** (numbers of the session's plan file):
+
+| # | Ruling |
+|---|---|
+| 1 | Only `(long)` goes. `(fenced)` stays as a word and becomes a link. `(fields)` stays. |
+| 2 | One heading for each text under `## Long texts`. No bullets. |
+| 3 | Reading view and Live Preview must both work. |
+| 4, 18 | The family tables are part of the change. A long cell there shows the first 60 characters, as a link to the text. |
+| 5 | 120 characters of preview in a record. |
+| 6 | `validate` accepts a preview that is a true start of the text with 40 characters at least. |
+| 7 | A text that hides a later text, and a stored heading that takes a link, are limits of a reading aid. `validate` gives a note. |
+| 8 | The section stands after the Links. Ruling 3 of section 11.9 stays. |
+| 14 | A `rebuild` command, in this change, in place, to the whole written form. |
+| 15 | In `registry.md` and `omissions.md` the tables of each record come first. |
+| 16 | The link has the documented form with the file name. |
+| 19 | `rebuild` carries an edited folder across a release of the plugin, when the tables have the same shape. |
+| 20 | `validate <out-dir>` with no store checks a folder against its own records. |
+
+**What Obsidian 1.16.2 does** (FORMAT.md section 14 has each row). A link to a heading of
+the same page lands, in a table cell too, in both views. Obsidian finds a heading by its
+exact text with the letter case ignored, and removes no punctuation. The first of two equal
+headings wins. A link of a page to itself draws no line in the graph. An unclosed `$$` or
+`%%` in a cell hides nothing after it.
+
+**Who wrote what.** The main agent: the contract, the shared helpers, the second writer and
+the goldens, the guide pages, the command line. Four sub-agents, each tests first and from
+the contract and the goldens: the writer, the reader, `validate`, and the new module
+`rebuild.py`. The reviewer agents found five points that changed the contract on the way: a
+note only for a heading that stands before the block, the manifest as a note with a folder
+alone, a stale left-out item that `rebuild` removes, a reference to no record as a finding
+with its file, and the edge-case words of the reader.
+
+**The editing exercise.** One sub-agent with file tools only got an export of a fixture in
+format 2 and the guide. It changed the first step of a long plan, added a requirement with a
+statement of two lines, and gave a short statement two lines. Its rows equal the engine's.
+Its built text is right: the previews, the family rows and the count, all by hand. The
+judge's first expected value was wrong (it changed a third step): the agent was right. The
+agent named two unclear places of the guide about the preview of a family table, and both
+are corrected.
+
+**The verification.**
+
+| Check | Result |
+|---|---|
+| The suites of the tool | 529 tests, each of the 2,101 lines of `tamheed_md/*.py` |
+| The golden export | The writer gives each of the 35 data files byte for byte. The reader gives the store back. 49 of 49 malformed cases are refused at their line with their word. |
+| The second writer on the field store | The same bytes for each of the 6,612 data files |
+| The field store in format 2 | 6,980 files. `validate` against the store: clean. `validate` with the folder alone: clean. `rebuild`: no file differs. No data file holds `(long)`. |
+| The counts | 11,160 value blocks in the export: 8,269 and 2,056 marked, 9 and 826 fenced, for columns and fields. Each equals the count from the store. 10,325 of 10,325 previews fit. |
+| Obsidian, the field store in both formats | 19,542 links between two different files in each, with the same digest. 201 unresolved targets in each. |
+| Obsidian, each link of a cell | 11,160 of 11,160 reach the heading before their marker. 8,278 of 8,278 links of the family tables find their heading. |
+
+**Open for the operator.** The paid trial ran on format 1. The exercise above is its
+replacement for format 2, by the operator's ruling 13. A release that changes the shape of a
+table needs a step for an edited folder that this tool does not have.

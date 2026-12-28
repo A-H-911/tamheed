@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import unquote
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
@@ -146,61 +147,117 @@ class FamilyTableTest(unittest.TestCase):
         declare(self.snapshot, "requirement", [{"name": name} for name in names])
         header, *rows = table_rows(mdrender.render(self.snapshot, RULES), "requirements")
         cells = {row[0]: row[header.index("owner"):] for row in rows}
-        target = "(requirements/FR-001.md)"
-        self.assertEqual(cells[f"[FR-001]{target}"], ['"ops"', f"[(long)]{target}", f"[(fenced)]{target}", "null", ""])
-        self.assertEqual({tuple(row) for name, row in cells.items() if name != f"[FR-001]{target}"}, {("",) * 5})
+        first, page = "[FR-001](requirements/FR-001.md)", "requirements/FR-001.md"
+        self.assertEqual(cells[first], [
+            '"ops"',
+            "[## Notes - The label set is small. - A person can change a l\u2026]"
+            f"({page}#field%20review%2520notes%20of%20FR-001)",
+            f"[(fenced)]({page}#field%20history%20of%20FR-001)", "null", ""])
+        other = "[FR-004](requirements/FR-004.md)"  # it holds `owner`, and `Owner` is another field
+        self.assertEqual(cells[other], [
+            "[The second of two keys that differ only in letter case. It h\u2026]"
+            "(requirements/FR-004.md#field%20owner%20of%20FR-004)", "", "", "", ""])
+        self.assertEqual({tuple(row) for name, row in cells.items() if name not in (first, other)}, {("",) * 5})
 
 
-class TitlePreviewTest(unittest.TestCase):
-    """A family table shows the start of a long title (FORMAT.md, section 7.2)."""
+class LongTextTest(unittest.TestCase):
+    """The cell of a value with a block, its heading and its place (FORMAT.md, sections 5 and 7.2)."""
 
     def setUp(self) -> None:
         self.snapshot = golden_snapshot()
+        self.row = self.snapshot.tables["risks"][0]
+        self.name = file_name(self.row["id"])
 
-    def cell(self, table: str, column: str, rules: dict = RULES) -> str:
-        """Give one cell of the first record of a family table, with the target of its link cut off."""
-        header, first, *_ = table_rows(mdrender.render(self.snapshot, rules), table)
-        name = file_name(self.snapshot.tables[table][0]["id"])
-        return first[header.index(column)].replace(f"]({table}/{name}.md)", "]")
+    def text(self, path: str) -> str:
+        return mdrender.render(self.snapshot, RULES)[f"data/{path}.md"].decode("utf-8")
 
-    def test_the_cell_of_a_title(self) -> None:
+    def cells(self, column: str) -> tuple[str, str]:
+        """Give the cell of a column in the record and in the family table, with no target of its own block."""
+        anchor = f"#{column}%20of%20{self.name})"
+        line = next(line for line in self.text(f"risks/{self.name}").split("\n") if line.startswith(f"| {column} | "))
+        header, first, *_ = table_rows(mdrender.render(self.snapshot, RULES), "risks")
+        return (line[len(f"| {column} | "):-2].replace(f"]({self.name}.md{anchor}", "]"),
+                first[header.index(column)].replace(f"](risks/{self.name}.md{anchor}", "]"))
+
+    def test_the_two_cells_of_each_form(self) -> None:
         cases = {
-            "word " * 40 + "end": "[(long) " + ("word " * 12).strip() + "\u2026]",
-            "The first line\nThe second line": "[(long) The first line\u2026]",
-            "Use `code` here": "[(long) Use code here\u2026]",
-            "Less < more": "[(long) Less more\u2026]",
-            "\nOnly a second line": "[(long)]",
-            "a\rb": "[(fenced)]",
-            "```\nno closing fence": "[(fenced)]",
-            "A short title": "A short title",
-            "(long)": "[(long) (long)\u2026]",
+            "word " * 40 + "end": ("[" + ("word " * 24).strip() + "\u2026]", "[" + ("word " * 12).strip() + "\u2026]"),
+            "x" * 121: ("[" + "x" * 120 + "\u2026]", "[" + "x" * 60 + "\u2026]"),
+            "One\nTwo": ("[One Two\u2026]",) * 2,           # the mark stands when the whole text fits
+            "Use `code` here": ("[Use code here\u2026]",) * 2,
+            "\n`|`\n": ("[\u2026]",) * 2,                    # an empty preview
+            "(long)": ("[(long)\u2026]",) * 2,
+            "(fenced)": ("[(fenced)\u2026]",) * 2,
+            "(fields)": ("[(fields)\u2026]",) * 2,
+            "a\rb": ("[(fenced)]",) * 2,
+            "```\nno closing fence": ("[(fenced)]",) * 2,
+            "A short text": ("A short text",) * 2,
+            "": ('""',) * 2,
         }
-        for n, (title, want) in enumerate(cases.items()):
-            with self.subTest(case=n):
-                self.snapshot.tables["risks"][0]["title"] = title
-                self.assertTrue(self.cell("risks", "title") == want, "the cell differs")
+        for column in ("title", "description"):
+            for n, (value, want) in enumerate(cases.items()):
+                with self.subTest(column, case=n):
+                    self.row[column] = value
+                    self.assertTrue(self.cells(column) == want, "a cell differs")
 
-    def test_the_record_does_not_change(self) -> None:
-        row = self.snapshot.tables["risks"][0]
-        row["title"] = "The first line\nThe second line"
-        record = mdrender.render(self.snapshot, RULES)[f"data/risks/{file_name(row['id'])}.md"].decode("utf-8")
-        self.assertTrue("\n| title | (long) |\n" in record)
-        self.assertFalse("\u2026" in record)
+    def test_a_name_that_needs_an_encoded_form(self) -> None:
+        row = {column["name"]: None for column in RULES["columns"]["risks"]}
+        self.snapshot.tables["risks"].append({**row, "id": "RISK-9/x", "title": "One\nTwo"})
+        self.snapshot.tables["risks"].append({**row, "id": "RISK-9y", "custom_attributes": json.dumps({"a/b": "1\n2"})})
+        declare(self.snapshot, "risk", [{"name": "a/b"}])
+        record = self.text("risks/RISK-9%2Fx")
+        target = "RISK-9%252Fx.md#title%20of%20RISK-9%252Fx"
+        self.assertTrue(f"\n| title | [One Two\u2026]({target}) |\n" in record)
+        self.assertTrue("\n### title of RISK-9%2Fx\n\n<!-- tamheed:value column=title -->\nOne\nTwo\n" in record)
+        self.assertTrue(f" | [One Two\u2026](risks/{target}) | " in self.text("risks"))
+        target = "RISK-9y.md#field%20a%252Fb%20of%20RISK-9y"
+        record = self.text("risks/RISK-9y")
+        self.assertTrue(f"\n| a/b | [1 2\u2026]({target}) |\n" in record)
+        self.assertTrue("\n### field a%2Fb of RISK-9y\n\n<!-- tamheed:value field=a%2Fb -->\n1\n2\n" in record)
+        self.assertTrue(f" | [1 2\u2026](risks/{target}) |\n" in self.text("risks"))
 
-    def test_another_column_has_no_preview(self) -> None:
-        self.snapshot.tables["risks"][0].update(title="The first line\nThe second line", description="One\nTwo")
-        self.assertEqual(self.cell("risks", "description"), "[(long)]")
+    def test_the_section_comes_one_time_after_the_links(self) -> None:
+        self.row.update(title="One\nTwo", description="Three\nFour", custom_attributes=json.dumps({"note": "5\n6"}))
+        record = self.text(f"risks/{self.name}")
+        self.assertEqual(record.count("\n## Long texts\n"), 1)
+        places = [record.index(part) for part in (
+            "\n| custom field | value |\n", "<!-- tamheed:end-built name=links -->\n\n## Long texts\n\n### title of ",
+            "\n### description of ", "\n### field note of ")]
+        self.assertEqual(places, sorted(places))
 
-    def test_a_family_with_no_title_column(self) -> None:
-        row = self.snapshot.tables["risks"][0]
-        row["description"] = "One\nTwo"
-        # A declared field can then have the name `title`, and it has no preview.
-        row["custom_attributes"] = json.dumps({"title": "One long line " * 20})
-        declare(self.snapshot, "risk", [{"name": "title"}])
-        columns = [column for column in RULES["columns"]["risks"] if column["name"] != "title"]
-        rules = {**RULES, "columns": {**RULES["columns"], "risks": columns}}
-        self.assertEqual(self.cell("risks", "description", rules), "[(long)]")
-        self.assertEqual(self.cell("risks", "title", rules), "[(long)]")
+    def test_a_file_with_no_block_has_no_section(self) -> None:
+        for row in self.snapshot.tables["omissions"]:
+            row["reason"] = "Short."
+        self.snapshot.tables["packages"][0]["mvp_definition"] = None
+        self.assertFalse("## Long texts" in self.text("omissions"))
+        self.assertFalse("## Long texts" in self.text("package"))
+
+    def test_the_tables_of_all_records_come_before_the_blocks(self) -> None:
+        first, second = self.snapshot.tables["omissions"][:2]
+        first["reason"], second["reason"] = "<pre>\nopen", "a\rb"
+        self.snapshot.tables["omissions"] = [first, second]
+        a, b = first["entity_type"], second["entity_type"]
+
+        def table(name: str, cell: str) -> str:
+            return ("<!-- tamheed:record table=omissions -->\n\n| column | value |\n| --- | --- |\n"
+                    f"| entity_type | {name} |\n| reason | [{cell}](omissions.md#reason%20of%20{name}) |\n\n")
+
+        def block(name: str, body: str) -> str:
+            mark = f"column=reason record={name} -->"
+            return f"### reason of {name}\n\n<!-- tamheed:value {mark}\n{body}\n<!-- tamheed:end {mark}\n"
+
+        want = ("# Omissions\n\n" + table(a, "pre> open\u2026") + table(b, "(fenced)") + "## Long texts\n\n"
+                + block(a, "<pre>\nopen") + "\n" + block(b, '```json\n"a\\rb"\n```'))
+        self.assertTrue(self.text("omissions") == want, "the file differs")
+
+    def test_a_field_block_of_the_registry_names_its_record(self) -> None:
+        row = next(row for row in self.snapshot.tables["entity_types"] if row["type_id"] == "requirement")
+        row["custom_attributes"] = json.dumps({"a note": "One\nTwo"})
+        text = self.text("registry")
+        self.assertTrue("\n| a note | [One Two\u2026](registry.md#field%20a%2520note%20of%20requirement) |\n" in text)
+        self.assertTrue("\n### field a%20note of requirement\n\n"
+                        "<!-- tamheed:value field=a%20note record=requirement -->\nOne\nTwo\n"
+                        "<!-- tamheed:end field=a%20note record=requirement -->\n" in text)
 
 
 class RefusalTest(unittest.TestCase):
@@ -404,13 +461,17 @@ class FixtureTest(unittest.TestCase):
                 content = self.files[name][f"data/{table}/{file_name(entity_id)}.md"].decode("utf-8")
                 self.assertTrue(block in content, (name, file_name(entity_id)))
 
-    def test_each_link_of_a_family_table_has_its_file(self) -> None:
+    def test_each_link_of_a_family_table_has_its_file_and_its_heading(self) -> None:
         for name, files in self.files.items():
             for family in self.rules["families"]:
                 for row in table_rows(files, family["table"])[1:]:
-                    for target in re.findall(r"^\[.*\]\((.*)\)$", "\n".join(row), re.MULTILINE):
+                    for link in re.findall(r"^\[.*\]\((.*)\)$", "\n".join(row), re.MULTILINE):
+                        target, _, anchor = link.partition("#")
                         path = posixpath.join("data", target.replace("%25", "%"))
                         self.assertTrue(path in files, (name, path))
+                        if anchor:
+                            heading = f"\n### {unquote(anchor)}\n\n".encode("utf-8")
+                            self.assertTrue(heading in files[path], (name, path, anchor))
 
 
 class ImportTest(unittest.TestCase):

@@ -21,7 +21,7 @@ sys.path.insert(0, str(HERE))
 
 import fixtures  # noqa: E402
 from tamheed_md import __main__ as cli  # noqa: E402
-from tamheed_md import export, facts, guide, product, validate  # noqa: E402
+from tamheed_md import export, facts, guide, product, rebuild, validate  # noqa: E402
 
 import tamheed_server as srv  # noqa: E402  (the import of `export` put the engine on the path)
 
@@ -268,6 +268,72 @@ class CommandTest(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as stop:
                 runpy.run_module("tamheed_md", run_name="__main__")
         self.assertEqual(stop.exception.code, 0)
+
+
+class FolderAloneTest(unittest.TestCase):
+    """`validate <out-dir>` with no store, and `rebuild <out-dir>` (FORMAT.md, sections 12 and 15)."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.package = fixtures.full(Path(self.tmp.name) / "store")
+        self.out = Path(self.tmp.name) / "out"
+        self.assertEqual(run("export", self.package, self.out)[0], 0)
+
+    def edit_the_start_of_a_text(self) -> None:
+        """Change the first line of a long value in its block, and leave its cell as it is."""
+        record = self.out / "data" / "requirements" / "FR-001.md"
+        text = record.read_text(encoding="utf-8")
+        self.assertEqual(text.count("-->\n## Scope\n"), 1)
+        record.write_bytes(text.replace("-->\n## Scope\n", "-->\n## Another start of this text\n").encode("utf-8"))
+
+    def test_validate_with_the_folder_alone_is_clean_on_what_export_wrote(self) -> None:
+        code, said, errors = run("validate", self.out)
+        self.assertEqual((code, errors, said.strip().split("\n")[-1]), (0, "", "clean"))
+
+    def test_an_edit_by_hand_then_rebuild_then_clean(self) -> None:
+        self.edit_the_start_of_a_text()
+        code, said, errors = run("validate", self.out)
+        lines = said.strip().split("\n")
+        self.assertEqual((code, errors, lines[-1]), (1, "", "the folder differs from its own records"))
+        self.assertTrue(any("the preview of statement of FR-001 does not fit its text" in line for line in lines), lines)
+        code, said, errors = run("rebuild", self.out)
+        self.assertEqual((code, errors), (0, ""))
+        self.assertRegex(said.strip().split("\n")[-1], r"^rebuilt: [1-9][0-9]* files$")
+        self.assertEqual(run("validate", self.out)[0::2], (0, ""))
+        self.assertEqual(run("rebuild", self.out), (0, "rebuilt: no file differs\n", ""))
+
+    def test_the_same_edit_with_the_store_says_that_the_folder_differs_from_the_store(self) -> None:
+        self.edit_the_start_of_a_text()
+        code, said, _ = run("validate", self.out, self.package)
+        self.assertEqual((code, said.strip().split("\n")[-1]), (1, "the folder differs from the store"))
+
+    def test_rebuild_refuses_a_file_that_is_not_in_the_format_and_writes_nothing(self) -> None:
+        record = self.out / "data" / "requirements" / "FR-001.md"
+        record.write_bytes(record.read_bytes().replace(b"| id | FR-001 |", b"| id | FR-003 |"))
+        before = {path: path.read_bytes() for path in self.out.rglob("*") if path.is_file()}
+        code, said, errors = run("rebuild", self.out)
+        self.assertEqual((code, said), (2, ""))
+        self.assertTrue(errors.startswith("refused: "), errors)
+        self.assertEqual(len(errors.strip().split("\n")), 1)
+        self.assertEqual({path: path.read_bytes() for path in self.out.rglob("*") if path.is_file()}, before)
+        self.assertEqual(run("validate", self.out)[0], 1)
+
+    def test_rebuild_prints_each_note_before_its_last_line(self) -> None:
+        (self.out / ".settings").mkdir()
+        (self.out / ".settings" / "a.json").write_text("{}", encoding="utf-8")
+        (self.out / "notes.md").write_text("mine\n", encoding="utf-8")
+        code, said, errors = run("rebuild", self.out)
+        lines = said.strip().split("\n")
+        self.assertEqual((code, errors, lines[-1]), (0, "", "rebuilt: no file differs"))
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(any(".settings" in line for line in lines[:-1]) and any("notes.md" in line for line in lines[:-1]))
+        self.assertEqual((self.out / "notes.md").read_text(encoding="utf-8"), "mine\n")
+
+    def test_a_fault_of_the_system_in_rebuild_is_a_refusal(self) -> None:
+        with mock.patch.object(rebuild, "rebuild", side_effect=OSError("the disk is full")):
+            code, _, errors = run("rebuild", self.out)
+        self.assertEqual((code, errors), (2, "refused: the disk is full\n"))
 
 
 class InitTest(unittest.TestCase):

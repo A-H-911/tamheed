@@ -647,7 +647,9 @@ class ExportTest(unittest.TestCase):
             with self.subTest(name):
                 out = Path(_TMP.name) / f"{name}-out"
                 export.export_data(package, out, self.pages_for)
-                self.assertEqual(validate.validate(out, package, self.pages_for), validate.Report(0, []))
+                report = validate.validate(out, package, self.pages_for)
+                # `hostile` gives two notes: a note is no finding, and the code stays 0
+                self.assertEqual((report.code, report.findings), (0, []))
 
     def test_a_changed_count_in_the_statistics_is_found(self) -> None:
         out = Path(_TMP.name) / "changed"

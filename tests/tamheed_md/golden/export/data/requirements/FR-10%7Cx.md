@@ -4,7 +4,7 @@
 
 | column | value |
 | --- | --- |
-| id | (long) |
+| id | [FR-10 x…](FR-10%257Cx.md#id%20of%20FR-10%257Cx) |
 | kind | functional |
 | title | An id that is not simple text |
 | statement |  |
@@ -30,7 +30,9 @@
 
 <!-- tamheed:end-built name=links -->
 
-**column: id**
+## Long texts
+
+### id of FR-10%7Cx
 
 <!-- tamheed:value column=id -->
 FR-10|x

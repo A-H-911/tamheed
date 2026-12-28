@@ -166,15 +166,16 @@ Four facts about these keys:
 | A record | [A record](format.md#A%20record) | The parts have one fixed order, and a reader refuses another one. The most frequent error is a field table in the wrong place. |
 | A cell | [The cell of a value](format.md#The%20cell%20of%20a%20value) | An empty cell is null, and `""` is the empty text. They are two values. |
 | A link | [A link](format.md#A%20link) | Take the id from the target and not from the text. In the target, turn `%25` into `%` first. Then decode the file name. |
-| A value block | [A value block](format.md#A%20value%20block) | Each line between the two hidden lines belongs to the value, an empty one too. The label line does not. |
+| A value block | [A value block](format.md#A%20value%20block) | Each line between the two hidden lines belongs to the value, an empty one too. The heading line does not. |
 | A fenced block | [A fenced block](format.md#A%20fenced%20block) | Find the closing fence first. A line inside the fence can look like the end marker, and it is part of the value. |
 | Custom fields | [Custom fields](format.md#Custom%20fields) | A cell holds JSON, so `"3"` and `3` are two values. Decode the JSON, and keep the type. |
 | The edge table | [The edge table](format.md#The%20edge%20table) | The three cells together are the key. Two entities can have more than one relation. |
 | The order of ids | [The order of ids](format.md#The%20order%20of%20ids) | Text order is wrong: `PH-10` comes after `PH-2`. |
 
-The token in the cell decides how to read the block. After `(long)`, the lines are the value as
-they are, also when they look like a fence. After `(fenced)`, they are a fence. Do not look at the first line
-of a block to choose.
+The cell decides how to read the block. The cell is a link ([the cell of a long text](format.md#The%20cell%20of%20a%20long%20text)).
+When the text of the link ends with `…`, the lines are the value as they are, also when they look like a
+fence. When the text of the link is `(fenced)`, they are a fence. Do not look at the first line of a block
+to choose. Take no value from the text of the link: it is a preview.
 
 Two rules keep your reader safe:
 
@@ -202,8 +203,11 @@ Do these steps before each recipe below.
 The last two steps of each recipe are these two.
 
 **Rebuild.** Built text does not change by itself. Rebuild each block that your write changes, by
-[the rebuild rule](format.md#The%20rebuild%20rule). It has one row for each kind of write. Two points
-stand beside it:
+[the rebuild rule](format.md#The%20rebuild%20rule). It has one row for each kind of write. When you can
+run a program, `python tamheed_md rebuild <folder>` does each rebuild for you, and
+`python tamheed_md validate <folder>` then checks the folder against its own records. Neither command
+needs the store. When you cannot run a program, do the rebuild and the check by hand. Two points
+stand beside the rule:
 
 - A new journal entry changes no `links` block of the entities that it names. The reason is
   `in_links`, in [the links block](format.md#The%20%60links%60%20block).
@@ -615,9 +619,10 @@ the method.
 
 ## The traps
 
-1. **A preview is not the value.** A family table shows `(long)` and the start of a long title. The
-   record holds the title. Never copy a value from a family table
-   ([a long title](format.md#A%20long%20title%20in%20the%20family%20table)).
+1. **A preview is not the value.** A cell shows only the start of a long text, in a record and in a
+   family table. The value block of the record holds the text. Never copy a value from a cell
+   ([the cell of a long text](format.md#The%20cell%20of%20a%20long%20text),
+   [a long text in the family table](format.md#A%20long%20text%20in%20the%20family%20table)).
 2. **`RPT-001 (left out)` is not an empty cell.** It is a real reference to a record that this
    folder does not hold. Do not look for its file, and do not clear the cell. `left_out` in
    `reference/manifest.json` names it ([`gate-g-ids`](gates/gate-g-ids.md),
@@ -665,7 +670,7 @@ Build each block again from the records, and compare the two texts.
 | Block | Its rule |
 |---|---|
 | `links`, in each entity file | [The links block](format.md#The%20%60links%60%20block) |
-| `table`, in each family table | [The table block](format.md#The%20%60table%60%20block) and [a long title](format.md#A%20long%20title%20in%20the%20family%20table) |
+| `table`, in each family table | [The table block](format.md#The%20%60table%60%20block) and [a long text](format.md#A%20long%20text%20in%20the%20family%20table) |
 | `statistics`, in `index.md` | [Built text](format.md#Built%20text): count the records of each table. |
 | `start-here`, in `index.md` | [Built text](format.md#Built%20text): the package, the prompt of `entry_point`, and the latest entry of the type `handoff`. |
 

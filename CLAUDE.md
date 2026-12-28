@@ -65,6 +65,7 @@ uv run plugins/tamheed/server/tamheed_server.py --selftest
 
 # The Markdown export tool (tamheed_md/README.md; its contract is tamheed_md/FORMAT.md)
 python tamheed_md export <package-dir> <out-dir>      # validate <out-dir> <package-dir> checks it
+python tamheed_md rebuild <out-dir>                   # writes the derived text of an edited folder again
 python tests/tamheed_md/cover.py                      # its suites, and every line of tamheed_md/*.py
 ```
 

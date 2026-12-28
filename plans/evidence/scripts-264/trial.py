@@ -69,7 +69,32 @@ def steps_j6(ids: dict) -> list:
             ("entity_upsert", [[{**slice_row, "lifecycle_status": "Implemented"}]])]
 
 
+E1_PLAN = "1. Read the shared inbox each minute.\n2. Label each email.\n3. Show the labels."  # only step 1 changes
+E1_NEW = ("The tool keeps each triaged email for thirty days, and then it removes the email and its label.\n"
+          "A person can keep one email longer, and the tool then records who asked for it and why.")
+E1_SECOND = "The tool drafts a reply for each triaged email.\nA person reads the draft, changes it, and sends it."
+
+
+def steps_e1(ids: dict) -> list:
+    plan = srv.entity_query("execution-plan", id="EP-001")["rows"][0]
+    plan = {key: value for key, value in plan.items() if value is not None}
+    second = srv.entity_query("requirement", id="FR-002")["rows"][0]
+    second = {key: value for key, value in second.items() if value is not None}
+    return [("entity_upsert", [[
+        {**plan, "type": "execution-plan", "plan": E1_PLAN},
+        {"type": "requirement", "id": "FR-900", "kind": "functional", "title": "Keep each triaged email for thirty days",
+         "statement": E1_NEW, "source_kind": "brief", "source_span": "brief L20"},
+        {**second, "type": "requirement", "statement": E1_SECOND}]])]
+
+
 JOBS = {
+    "E1": ("full", steps_e1, "Make three changes to this folder.\n\n"
+           "1. In the execution plan `EP-001`, the first step of the plan changes. It was `1. Read the inbox.` and it is"
+           " now `1. Read the shared inbox each minute.` The other steps stay.\n"
+           "2. Record a new requirement with the id `FR-900`. Its kind is `functional`, its title is `Keep each triaged"
+           " email for thirty days`, its `source_kind` is `brief` and its `source_span` is `brief L20`. Its statement has"
+           " two lines:\n\n```\n" + E1_NEW + "\n```\n\n"
+           "3. The statement of the requirement `FR-002` changes. It now has two lines:\n\n```\n" + E1_SECOND + "\n```"),
     "J2": ("full", steps_j2, "Record a new defect with the id `DEF-900`. Its title is `The reply shows the wrong"
            " sender`, its severity is `medium`, and it was found in the slice `{slice}`. Link it to the requirement"
            " `{requirement}` with the relation `relates_to`."),
@@ -112,7 +137,10 @@ def _fresh(job: str) -> tuple[Path, Path]:
 
 
 def prepare(field: Path | None) -> None:
+    only = os.environ.get("TRIAL_JOBS", "").split()
     for job, (fixture, steps_of, task) in JOBS.items():
+        if only and job not in only:
+            continue
         home, work = _fresh(job)
         store = fixtures.ALL[fixture](home / "store")
         ids = _ids(source.read(store))
@@ -120,9 +148,11 @@ def prepare(field: Path | None) -> None:
         shutil.copytree(store, home / "twin" / store.name)
         _engine(home / "twin" / store.name, steps_of, ids)
         clock = f" The time now is {os.environ['TRIAL_TIME']} (UTC)." if os.environ.get("TRIAL_TIME") else ""
-        (home / "task.txt").write_text(task.format(**ids) + clock + "\n\n" + GUIDE + "\n", encoding="utf-8")
+        text = task if job == "E1" else task.format(**ids)
+        (home / "task.txt").write_text(text + clock + "\n\n" + GUIDE + "\n", encoding="utf-8")
         print(job, "prepared:", sum(1 for p in work.rglob("*") if p.is_file()), "files")
-    _fresh("J0")[1].mkdir()
+    if not only:
+        _fresh("J0")[1].mkdir()
     if field:
         home, work = _fresh("J1")
         export.export_data(field, work, product.pages_for)
@@ -206,6 +236,15 @@ if __name__ == "__main__":
         prepare(Path(sys.argv[4]) if len(sys.argv) > 4 else None)
     elif command == "selftest":
         selftest()
+    elif command == "twin":  # build the engine's result of one job again, and leave the work folder as it is
+        job = sys.argv[4]
+        fixture, steps_of, _ = JOBS[job]
+        home = root / "keys" / job
+        store = next((home / "store").iterdir())
+        shutil.rmtree(home / "twin")
+        shutil.copytree(store, home / "twin" / store.name)
+        _engine(home / "twin" / store.name, steps_of, _ids(source.read(store)))
+        print(job, "twin built again")
     else:
         outcome = judge(sys.argv[4])
         print(json.dumps(outcome, indent=1, ensure_ascii=True))

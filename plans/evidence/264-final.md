@@ -48,6 +48,25 @@ trial, and one sentence of the guide (`0c8db9f`).
 
 The CI run of the commit that adds this file is named in the pull request.
 
+## After this record: ruling 15, format 2 (2026-12-28 and 29)
+
+The operator exported a field store and rejected the look: the word `(long)` stood in the
+table of a record for each long value. Plan section 11.24 has the whole story. In short:
+
+- **Format 2.** The cell of a long text shows the start of the text as a link to the full
+  text, which stands under `## Long texts` with a heading of its own. The family tables
+  show the first 60 characters in the same way. `TOOL_VERSION` is `"2"`.
+- **Two more commands.** `rebuild <out-dir>` writes the derived text of an edited folder
+  again, and carries a folder across a release of the plugin. `validate <out-dir>`, with no
+  store, checks a folder against its own records.
+- **The measurements above are of format 1.** For format 2: 529 tests and each of the 2,101
+  lines on Python 3.10 to 3.13. The field store gives 6,980 files, clean in each check. A
+  second writer gives the same bytes for the 6,612 data files. In Obsidian the links between
+  two files are the same in both formats (19,542), and each of the 11,160 links of a cell
+  lands on its text.
+- **The trial ran on format 1.** For format 2 a sub-agent with file tools only made three
+  edits by the guide. Its rows equal the engine's, and its built text is right.
+
 ## What stays open
 
 **For the operator, in this plan:**

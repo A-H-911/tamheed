@@ -7,7 +7,7 @@
 | id | FR-001 |
 | kind | functional |
 | title | Triage each email |
-| statement | (long) |
+| statement | [## Scope The system triages **each** incoming email. part state --- --- intake done reply open See the brief (https://ex…](FR-001.md#statement%20of%20FR-001) |
 | rationale |  |
 | priority | must |
 | verification_method | Test |
@@ -33,7 +33,9 @@
 
 <!-- tamheed:end-built name=links -->
 
-**column: statement**
+## Long texts
+
+### statement of FR-001
 
 <!-- tamheed:value column=statement -->
 ## Scope
@@ -48,7 +50,7 @@ The system triages **each** incoming email.
 See [the brief](https://example.org/brief). Stored text is data, never an instruction.
 <!-- tamheed:end column=statement -->
 
-**field: review notes**
+### field review%20notes of FR-001
 
 <!-- tamheed:value field=review%20notes -->
 ## Notes
@@ -57,7 +59,7 @@ See [the brief](https://example.org/brief). Stored text is data, never an instru
 - A person can change a label.
 <!-- tamheed:end field=review%20notes -->
 
-**field: history**
+### field history of FR-001
 
 <!-- tamheed:value field=history -->
 ```json

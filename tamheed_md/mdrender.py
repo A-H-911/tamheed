@@ -7,18 +7,18 @@ from __future__ import annotations
 
 from typing import Iterable, NamedTuple
 
-from tamheed_md import (MARK, Files, Row, Snapshot, Tables, Written, codec, fields_of, file_name, is_simple,
-                        link_target, preview)
+from tamheed_md import (MARK, PREVIEW_RECORD, PREVIEW_TABLE, Files, Row, Snapshot, Tables, Written, anchor,
+                        block_heading, codec, fields_of, file_name, is_simple, link_target, preview)
 
 _PATH_MAX = 200
 _EDGES = "trace_edges"
 # The files that hold records and are not a family, with the heading of each.
 _RECORD_FILES = (("packages", "package", "Package"), ("entity_types", "registry", "Registry"),
                  ("omissions", "omissions", "Omissions"))
-_BLOCK_TOKENS = {"marked": "(long)", "fenced": "(fenced)"}
+# In the file of these tables the blocks of all records stand together, so a marker names its record.
+_SHARED_FILES = frozenset({"entity_types", "omissions"})
+_FENCED_TOKEN = "(fenced)"
 _FIELDS_TOKEN = "(fields)"
-# A family table shows each of these cells as a link to the record.
-_LINKED_TOKENS = frozenset({*_BLOCK_TOKENS.values(), _FIELDS_TOKEN})
 
 
 class _Cell(NamedTuple):
@@ -26,6 +26,14 @@ class _Cell(NamedTuple):
     name: str
     text: str
     block: str
+
+
+class _Place(NamedTuple):
+    """The record of a cell, and the page that shows the cell."""
+    record: str   # the first value of the record, as it is
+    target: str   # the way from the page to the file of the record, as a link has it
+    limit: int    # the characters of a preview
+    marker: str   # the words that name the record in a marker, or an empty text
 
 
 class _Context(NamedTuple):
@@ -55,7 +63,7 @@ def render(snapshot: Snapshot, rules: dict) -> Files:
     _check_left_out(snapshot, rules["references"])
     _check_ids(context)
 
-    pages = {name: [f"# {heading}", *(_record(context, table, row) for row in tables[table])]
+    pages = {name: _page(heading, [_record(context, table, row, name) for row in tables[table]])
              for table, name, heading in _RECORD_FILES}
     pages["trace-edges"] = ["# Trace edges", _edge_table(context)]
     links = _links(context, rules["references"])
@@ -66,7 +74,7 @@ def render(snapshot: Snapshot, rules: dict) -> Files:
         for row in tables[table]:
             entity_id = str(row["id"])
             name = file_name(entity_id)
-            pages[f"{table}/{name}"] = [f"# {name}", _record(context, table, row, links[entity_id])]
+            pages[f"{table}/{name}"] = _page(name, [_record(context, table, row, name, links[entity_id])])
     return {f"data/{name}.md": ("\n\n".join(parts) + "\n").encode("utf-8") for name, parts in pages.items()}
 
 
@@ -138,20 +146,33 @@ def _edge_table(context: _Context) -> str:
 
 # --------------------------------------------------------------------------- a record
 
-def _record(context: _Context, table: str, row: Row, links: list[str] | None = None) -> str:
-    """Give one record. Only an entity file gives `links`, the lines of its built block."""
-    cells = _column_cells(context, table, row, "../")
-    fields = _field_cells(row)
+def _page(heading: str, records: list[tuple[list[str], list[str]]]) -> list[str]:
+    """Give the parts of a file of records: the tables of each record, and then the blocks of each record."""
+    blocks = [block for _, more in records for block in more]
+    return [f"# {heading}", *(part for parts, _ in records for part in parts),
+            *(["## Long texts", *blocks] if blocks else [])]
+
+
+def _record(context: _Context, table: str, row: Row, name: str,
+            links: list[str] | None = None) -> tuple[list[str], list[str]]:
+    """Give the parts of one record before its blocks, and its blocks. `name` is the name of its file.
+
+    Only an entity file gives `links`, the lines of its built block.
+    """
+    record = str(row[context.columns[table][0]["name"]])
+    marker = f" record={file_name(record)}" if table in _SHARED_FILES else ""
+    place = _Place(record, f"{link_target(name)}.md", PREVIEW_RECORD, marker)
+    cells = _column_cells(context, table, row, "../", place)
+    fields = _field_cells(row, place)
     parts = [f"{MARK}record table={table} -->", _table(("column", "value"), (cell[:2] for cell in cells))]
     if fields is not None:
         parts.append(_table(("custom field", "value"), (cell[:2] for cell in fields)))
     if links is not None:
         parts.append(_built("links", "## Links\n\n" + ("\n".join(links) or "No links.")))
-    parts += [cell.block for cell in (*cells, *(fields or ())) if cell.block]
-    return "\n\n".join(parts)
+    return parts, [cell.block for cell in (*cells, *(fields or ())) if cell.block]
 
 
-def _column_cells(context: _Context, table: str, row: Row, prefix: str) -> list[_Cell]:
+def _column_cells(context: _Context, table: str, row: Row, prefix: str, place: _Place) -> list[_Cell]:
     """Give the cell of each column, in schema order (FORMAT.md, section 5.2)."""
     cells = []
     for column in context.columns[table]:
@@ -163,14 +184,16 @@ def _column_cells(context: _Context, table: str, row: Row, prefix: str) -> list[
         elif name == "custom_attributes" and _fields(row) is not None:
             cells.append(_Cell(name, _FIELDS_TOKEN, ""))
         else:
-            cells.append(_cell("column", name, codec.encode(value, column["type"])))
+            cells.append(_cell("column", name, codec.encode(value, column["type"]), place))
     return cells
 
 
-def _field_cells(row: Row) -> list[_Cell] | None:
+def _field_cells(row: Row, place: _Place) -> list[_Cell] | None:
     """Give the cell of each custom field, in stored order. A row with no fields gives None."""
     fields = _fields(row)
-    return None if fields is None else [_cell("field", key, codec.encode_attr(value)) for key, value in fields.items()]
+    if fields is None:
+        return None
+    return [_cell("field", key, codec.encode_attr(value), place) for key, value in fields.items()]
 
 
 def _fields(row: Row) -> dict | None:
@@ -178,12 +201,15 @@ def _fields(row: Row) -> dict | None:
     return fields_of(text) if isinstance(text, str) else None
 
 
-def _cell(kind: str, name: str, written: Written) -> _Cell:
+def _cell(kind: str, name: str, written: Written, place: _Place) -> _Cell:
+    """Give the cell of a value. The cell of a value with a block is a link to the heading of the block."""
     if written.form == "inline":
         return _Cell(name, written.text, "")
-    marker = f"{kind}={file_name(name)}"
-    return _Cell(name, _BLOCK_TOKENS[written.form],
-                 f"**{kind}: {name}**\n\n{MARK}value {marker} -->\n{written.text}\n{MARK}end {marker} -->")
+    heading = block_heading(kind, name, place.record)
+    shown = _FENCED_TOKEN if written.form == "fenced" else f"{preview(written.text, place.limit)}\u2026"
+    marker = f"{kind}={file_name(name)}{place.marker}"
+    return _Cell(name, f"[{shown}]({place.target}#{anchor(heading)})",
+                 f"### {heading}\n\n{MARK}value {marker} -->\n{written.text}\n{MARK}end {marker} -->")
 
 
 # --------------------------------------------------------------------------- built text
@@ -233,17 +259,10 @@ def _family_table(context: _Context, table: str, declared: list[str], registered
 def _family_row(context: _Context, table: str, row: Row, declared: list[str]) -> list[str]:
     """Give the cells of one record in its family table."""
     entity_id = str(row["id"])
-    fields = {cell.name: cell.text for cell in _field_cells(row) or ()} if declared else {}
-
-    def shown(text: str, start: str = "") -> str:
-        """Give a cell as it is, or a token as the text of a link, with the start of a long title."""
-        if text not in _LINKED_TOKENS:
-            return text
-        return _link(context, entity_id, "", f"{text} {start}\u2026" if start else text)
-
-    texts = []
-    for cell in _column_cells(context, table, row, ""):
-        is_long_title = cell.name == "title" and cell.text == _BLOCK_TOKENS["marked"]
-        text = _link(context, entity_id, "") if cell.name == "id" else cell.text
-        texts.append(shown(text, preview(str(row["title"])) if is_long_title else ""))
-    return texts + [shown(fields.get(name, "")) for name in declared]
+    place = _Place(entity_id, f"{table}/{link_target(file_name(entity_id))}.md", PREVIEW_TABLE, "")
+    own = {"id": _link(context, entity_id, "")}
+    if _fields(row) is not None:
+        own["custom_attributes"] = _link(context, entity_id, "", _FIELDS_TOKEN)
+    fields = {cell.name: cell.text for cell in _field_cells(row, place) or ()} if declared else {}
+    return ([own.get(cell.name, cell.text) for cell in _column_cells(context, table, row, "", place)]
+            + [fields.get(name, "") for name in declared])

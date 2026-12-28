@@ -139,11 +139,17 @@ A record is one row of a table. It has these parts, in this order:
 2. The column table.
 3. When a cell is `(fields)`: the field table.
 4. In an entity file only: the built block `links` (section 7.1).
-5. The value blocks of the column table, in column order.
-6. The value blocks of the field table, in row order.
+5. When the record has a value block: the line `## Long texts`.
+6. The value blocks of the column table, in column order.
+7. The value blocks of the field table, in row order.
 
 The tables and the `links` block come before each value block. So a value that a viewer
 reads wrongly cannot hide them: a viewer shows them, and it counts the links.
+
+`registry.md` and `omissions.md` hold more than one record. There the parts 1 to 3 of each
+record come first, in record order. Then the line `## Long texts` comes one time, when a
+record of the file has a value block. Then the value blocks of each record come, in record
+order. So a value of one record cannot hide the tables of the next record.
 
 One empty line separates two parts. A reader accepts any count of empty lines between two
 parts. A line that is not empty and belongs to no part is refused.
@@ -155,7 +161,7 @@ parts. A line that is not empty and belongs to no part is refused.
 | --- | --- |
 | id | FR-001 |
 | title | Triage email |
-| statement | (long) |
+| statement | [The system triages **each** incoming email. - It reads the subject. - It reads the sender.…](FR-001.md#statement%20of%20FR-001) |
 | rationale |  |
 ```
 
@@ -176,9 +182,9 @@ The first row that matches gives the one written form of a value.
 | 4 | A value that is not null, in a reference column | A link, or the left-out form (section 4) | none |
 | 5 | The text of `custom_attributes`, when `fields_of` gives its fields | `(fields)` | The field table (5.5) |
 | 6 | Simple text | The text | none |
-| 7 | Other plain text | `(long)` | A marked block (5.3) |
-| 8 | Text with no control character that is not plain: it holds marker text, or it ends in an open code fence | `(fenced)` | A fenced block with a `text` fence (5.4) |
-| 9 | Text with a control character | `(fenced)` | A fenced block with a `json` fence (5.4) |
+| 7 | Other plain text | A link with the preview of the text (see below) | A marked block (5.3) |
+| 8 | Text with no control character that is not plain: it holds marker text, or it ends in an open code fence | A link with the text `(fenced)` (see below) | A fenced block with a `text` fence (5.4) |
+| 9 | Text with a control character | A link with the text `(fenced)` (see below) | A fenced block with a `json` fence (5.4) |
 
 More rules for the table above:
 
@@ -195,10 +201,47 @@ More rules for the table above:
   The engine's `entity_upsert` accepts a float in an `INTEGER` column, so such a store can
   exist.
 
+**The cell of a value with a block** is a link to the heading of that block. The heading
+is in the same file. This is the operator's ruling of 2026-12-28.
+
+```
+[<preview>…](<file>#<anchor>)      for a marked block
+[(fenced)](<file>#<anchor>)        for a fenced block
+```
+
+| Part | Rule |
+|---|---|
+| `<file>` | The name of the file that holds the record, as `link_target` writes it: `FR-001.md`, `package.md`. |
+| `<anchor>` | `anchor(heading)` of `tamheed_md/__init__.py`, for the heading of the block (5.3). It is the heading with each character percent-encoded but the letters, the digits, `_.-~` and `;/?:@&=+$,`. |
+| `<preview>` | `preview(text, PREVIEW_RECORD)`: the start of the text, 120 characters at most. The character `…` (U+2026) always follows it. |
+
+**The preview of a text** is `preview(text, limit)` of `tamheed_md/__init__.py`:
+
+1. Write each newline as one space.
+2. Write one space for each tab, for each of the six characters that simple text forbids,
+   and for each control character.
+3. Write one space for each run of two or more `%`, and for each run of two or more `$`.
+4. Write each run of spaces as one space, and remove the spaces at the two ends.
+5. Take the first `limit` characters, and remove the spaces at the end. A character is a
+   code point.
+
+The preview is built text: the block holds the value, and the block wins. A preview can be
+empty, and the cell is then `[…](<file>#<anchor>)`. The `…` stands also when the whole text
+fits.
+
+`(long)` is no cell of this format. It stays one of `TOKENS`, so it is never simple text,
+and a reader refuses a cell `(long)`.
+
+A reader takes a cell as a link form when it starts with `[` and ends with `)`. Simple text
+holds no `[`, and the JSON text of a field never ends with `)`. The reader finds the last
+`](` of the cell. The text after it must be exactly `<file>#<anchor>)` for the block of
+that cell. The text before it is `(fenced)`, or it ends with `…`. A reader does not compare
+a preview with its value. `validate` does (section 12).
+
 ### 5.3 The marked block
 
 ```
-**column: statement**
+### statement of FR-001
 
 <!-- tamheed:value column=statement -->
 The system triages **each** incoming email.
@@ -208,24 +251,36 @@ The system triages **each** incoming email.
 <!-- tamheed:end column=statement -->
 ```
 
-A value block has four parts: the label line, one empty line, the opening marker with the
-lines of the value, and the end marker. The label line is `**column: <name>**` for a column
-and `**field: <key>**` for a field. A viewer hides the marker lines, so the label is the
-name that a person sees. The label is not part of the value. A reader refuses a block with
-no label, and a label that names another column or field.
+A value block has four parts: the heading line, one empty line, the opening marker with the
+lines of the value, and the end marker. The heading line is `### <heading>`. The heading is
+`block_heading(kind, name, record)` of `tamheed_md/__init__.py`:
+
+| Block | Heading |
+|---|---|
+| Of a column | `<column> of <record>` |
+| Of a field | `field <file_name(key)> of <record>` |
+
+`<record>` is `file_name` of the value of the first column of the record. That column is
+`id` for an entity and `name` in `package.md`. It is `type_id` in `registry.md` and
+`entity_type` in `omissions.md`. A viewer hides the marker lines, so the heading is the name that a person
+sees. The cell of the value is a link to it. The heading is not part of the value. A
+reader refuses a block with no heading line, and a block with the heading of another block.
 
 The value is the lines between the two marker lines, joined by a newline. No line is added
 and no line is removed. A value that ends with a newline shows one empty line before the
 end marker. A viewer shows the value as formatted Markdown, and the marker lines are HTML
 comments that a viewer hides.
 
-The marker of a field names the field in place of the column: `field=<file_name(key)>`. The
-label of a field holds the key as it is.
+The marker of a field names the field in place of the column: `field=<file_name(key)>`.
+
+In `registry.md` and `omissions.md` a marker also names its record, because the blocks of
+all records stand together there. The words ` record=<record>` come after the name:
+`<!-- tamheed:value column=reason record=experiment -->`. The end marker has the same words.
 
 ### 5.4 The fenced block
 
 ````
-**column: statement**
+### statement of FR-001
 
 <!-- tamheed:value column=statement -->
 ```text
@@ -277,8 +332,8 @@ escapes are not part of the record. The type and the order of the keys are. `1`,
 | --- | --- |
 | owner | "ops" |
 | weight | 3 |
-| notes | (long) |
-| history | (fenced) |
+| notes | [Call the vendor before each release. Then record the answer.…](FR-001.md#field%20notes%20of%20FR-001) |
+| history | [(fenced)](FR-001.md#field%20history%20of%20FR-001) |
 ```
 
 The field table has one row for each key, in stored order. The key cell is the key. An
@@ -289,8 +344,8 @@ The first row that matches gives the one written form of a value of a field.
 | # | Value | Cell | Block |
 |---|---|---|---|
 | 1 | A value whose cell has 120 characters at most. For a string: the string holds no newline. | The JSON text, with each `|` as `\u007c` | none |
-| 2 | Another string that is plain text | `(long)` | A marked block (5.3) |
-| 3 | Each other value | `(fenced)` | A fenced block with a `json` fence (5.4) |
+| 2 | Another string that is plain text | A link with the preview of the text (5.2) | A marked block (5.3) |
+| 3 | Each other value | A link with the text `(fenced)` (5.2) | A fenced block with a `json` fence (5.4) |
 
 The JSON text of a value is the text that `json.dumps(value, ensure_ascii=False)` gives.
 When that text, and not the value, still holds a control character, the JSON text is the
@@ -316,11 +371,16 @@ does not apply the two bounds of `fields_of`: `mdparse` applies them to the whol
 
 `mdparse` also refuses each of these:
 
-- A `(long)` or `(fenced)` cell with no block.
+- A cell `(long)`, and a link cell whose text is not `(fenced)` and does not end with `…`.
+- A link cell whose target is not the heading of its own block in its own file.
+- A link cell with no block.
 - A block with no such cell.
 - Two blocks for one cell.
 - A block that is out of order.
-- A block with no label line, or with the label of another column or field.
+- A block with no heading line, or with the heading of another block.
+- A first value block with no line `## Long texts` before it, and such a line with no block
+  after it.
+- In `registry.md` and `omissions.md`: a marker that names no record of the file.
 - The `links` block after a value block.
 - A field table with one key in two rows.
 - A field table whose fields `fields_of` does not give back from their normal form.
@@ -345,7 +405,9 @@ does not apply the two bounds of `fields_of`: `mdparse` applies them to the whol
 | A file or a folder of the export that is a symbolic link or a junction | Line 1 of that path | `place` |
 | A carriage return that no newline follows | The line of the character | `line` |
 | A cell that the codec refuses | The row of the cell | `form` |
-| A `(long)` or `(fenced)` cell with no block | The row of the cell | `block` |
+| A link cell with no block | The row of the cell | `block` |
+| A cell `(long)`, or a link cell whose text is not `(fenced)` and does not end with `…` | The row of the cell | `form` |
+| A link cell whose target is not `<file>#<anchor>` of its own block | The row of the cell | `link` |
 | A `(fields)` cell with no field table | The row of the cell | `field` |
 | A `custom_attributes` cell or block with text that `fields_of` reads as fields | The row of the cell, or the opening marker of the block | `form` |
 | An empty cell of a primary key, in a file that is not an entity file | The row of the cell | `key` |
@@ -353,28 +415,44 @@ does not apply the two bounds of `fields_of`: `mdparse` applies them to the whol
 | A field table with no `(fields)` cell | The header row of the field table | `field` |
 | A key in two rows of a field table | The second row | `key` |
 | Fields that `fields_of` does not give back | The header row of the field table | `field` |
-| A block with no label line, or with another label | The opening marker of the block | `label` |
+| A block with no heading line, or with another heading | The opening marker of the block | `label` |
+| A first value block with no line `## Long texts` before it | The opening marker of that block | `heading` |
+| A line `## Long texts` with no value block after it, or a second such line where one must be | That line | `heading` |
+| In `registry.md` or `omissions.md`: a marker with no `record=`, or with one that names no record of the file | The opening marker of the block | `record` |
+| In `registry.md` or `omissions.md`: a record after the line `## Long texts`, or after a value block | The marker line of that record | `record` |
+| A marker with `record=` in `package.md` or in an entity file | The opening marker of the block | `block` |
 | A block with no cell, or a second block for one cell | The opening marker of the block | `block` |
 | A block that is not the next one that the cells ask for | The opening marker of that block | `order` |
 | A block with no end marker | The opening marker of the block | `end` |
 | A block that the codec refuses | The opening marker of the block | `form` |
-| The `links` block after a value block | The first marker of the `links` block | `order` |
+| The `links` block after a value block, or after the line `## Long texts` | The first marker of the `links` block | `order` |
 | A second `links` block, one with no end marker, or a built block of another name | The first marker of that block | `built` |
 | Two rows of a table, or two records of a file, with one primary key | The second one | `key` |
 | A line that is not empty and belongs to no part | That line | `part` |
 
 When a file has more than one fault, the fault on the lowest line wins. Three faults come before each other fault of the file, on whatever line they are. They are bytes that are not UTF-8, a link, and a carriage return that no newline follows. The reader finds them before it reads the lines. When two faults fall
-on one line, the first of this list wins: the label, the cell of the block, the order, the
-codec.
+on one line, the first of this list wins. The list is: `label`, `heading`, `record`,
+`block`, `order`, `end`, `form`.
+
+Two more rules for the reader:
+
+- A marker in `registry.md` or `omissions.md` that names no record of the file is the fault
+  of that file: `record`, at the marker. The reader does not also report the cell of that
+  name as a cell with no block, though the cell is on a lower line.
+- A line can stand directly before an opening marker and not be the right heading. It is
+  a wrong heading when it starts with 1 to 6 `#`. A bold label of format 1 is one too. The
+  word is `label`, at the marker. Each other line there belongs to no part: `part`, at that
+  line.
 
 ### 5.7 More rules for a reader
 
-- **The cell decides the form of a block.** After a `(long)` cell the lines between the two
-  markers are the value, as they are. After a `(fenced)` cell they are a fence. The bytes
+- **The cell decides the form of a block.** After a cell with a preview the lines between
+  the two markers are the value, as they are. After a cell with the text `(fenced)` they
+  are a fence. The bytes
   can be the same in the two cases: a value can be text that looks like a fence. A reader
   never looks at the first line of a block to choose.
 - **Empty lines.** Between two parts a reader accepts any count of empty lines, and none.
-  That includes the place between a label line and its opening marker. Line 1 is the
+  That includes the place between a heading line and its opening marker. Line 1 is the
   heading: no line comes before it.
 - **A table.** Each row starts with `|` and ends with `|`. A reader splits a row at each
   `|` between them. The table ends at the first line that does not start with `|`. The field
@@ -416,6 +494,9 @@ More rules for the table above:
 - Every exported table has its file, with no row too. Then `registry.md` and `omissions.md`
   hold the heading line only, and a family has an empty family table and no entity file.
 - The column `entity_type` of `omissions` is not a reference column.
+- `registry.md` and `omissions.md` hold the tables of each record first, and the value
+  blocks of all records after them (section 5). `package.md` holds one record, with no
+  `links` block.
 - `trace-edges.md` with no edge holds the heading, the header row and the delimiter row.
 
 The edge table has one row for each edge. Each end is a link, and the reader takes the id
@@ -479,7 +560,7 @@ hundreds of journal rows.
 ```
 | id | title | statement | lifecycle_status | custom_attributes | owner |
 | --- | --- | --- | --- | --- | --- |
-| [FR-001](requirements/FR-001.md) | Triage email | [(long)](requirements/FR-001.md) | Approved | [(fields)](requirements/FR-001.md) | "ops" |
+| [FR-001](requirements/FR-001.md) | Triage email | [The system triages **each** incoming email. - It reads the s…](requirements/FR-001.md#statement%20of%20FR-001) | Approved | [(fields)](requirements/FR-001.md) | "ops" |
 ```
 
 The table has one column for each column of the family, in schema order, and then one for
@@ -490,21 +571,18 @@ each declared field. It has one row for each record, in id order.
 | The `id` column | A link to the entity file. |
 | A reference column | The link of section 4, or empty for null. |
 | A cell of the record that has no block | The same cell. |
-| A cell of the record that has a block or a field table | The token as the text of a link to the entity file: `[(long)](<target>)`. |
+| A cell of the record that has a marked block | `[<preview>…](<target>#<anchor>)`, with `preview(text, PREVIEW_TABLE)`: 60 characters at most. |
+| A cell of the record that has a fenced block | `[(fenced)](<target>#<anchor>)`. |
+| The `custom_attributes` cell of a record that has a field table | `[(fields)](<target>)`. |
 | A declared field that the record holds | The cell of the field, by the two rules above. |
 | A declared field that the record does not hold | empty |
-| The `title` cell of a record, when it has a marked block | The token, one space, the preview of the title and the character `…` (U+2026), as the text of that link: `[(long) Triage each email that…](<target>)`. When the preview is empty, the cell is the token alone. |
 
-**The preview of a title** is `preview(text)` of `tamheed_md/__init__.py`:
+`<target>` is the link to the entity file (section 4), and `<anchor>` is the anchor of the
+block (5.2). So a click opens the record at the text. The rule is the same for each column
+and for each declared field: a title has no rule of its own.
 
-1. Take the first line of the title.
-2. Write each tab as one space. Do the same for each of the six characters that simple
-   text forbids, and for each control character.
-3. Write each run of spaces as one space, and remove the spaces at the two ends.
-4. Take the first 60 characters, and remove the spaces at the end.
-
-The preview is built text: the record holds the title, and the record wins. A family with
-no `title` column has no preview. A fenced title keeps its token alone.
+The preview is built text: the record holds the value, and the record wins. In a family
+table the preview is exact, because `validate` compares the table as a whole.
 
 A family declares fields in `custom_attributes.fields` of its row in `registry.md`. A
 register declares the fields of its entries in the same key of its own record. For the
@@ -547,13 +625,17 @@ has the event type `handoff`: the last such row in id order.
 
 ### 7.4 The rebuild rule
 
+The command `rebuild` does each rebuild of this section (section 15). A builder who cannot
+run a program does them by hand.
+
 Built text does not change by itself. After a write to a record, the writer rebuilds each
 block that the write changes:
 
 | Write | Blocks to rebuild |
 |---|---|
 | A new entity | Its `links` block. The `links` block of each entity that it names in a reference column. Its row in the family table. The row count in `statistics`. |
-| A changed value | The row in the family table. |
+| A changed value | The row in the family table, with its exact preview for a value with a block. In the record: the preview in the cell, when the text no longer starts with it. |
+| A value that now has a block, or that has none now | Its cell, its heading and its block. The line `## Long texts`. The row in the family table. |
 | A changed reference | The row in the family table. The `links` block of the old target and of the new one. |
 | A new edge or a removed edge | The `links` block of the two ends. The row count of `trace-edges`. |
 | A new handoff, or a changed `entry_point` | `start-here`. |
@@ -635,7 +717,7 @@ no other fact about the engine. A table with no item under a key has no entry th
 | `server_only_events` | `{<event type>: <the engine's own words about what writes it>}`. The value is a phrase and can name two tools. |
 | `plugin_skills` | The sorted names that the column `plugin_skill` accepts. |
 | `plain_words` | The word list of the plain-English rule, as `ste_lint.load_vocabulary` gives it. A set in it becomes a sorted list. |
-| `versions` | `{"tool": TOOL_VERSION, "engine": <plugin version>, "schema": <migration head>}`. `export` refuses to write when the engine gives no plugin version. |
+| `versions` | `{"tool": TOOL_VERSION, "engine": <plugin version>, "schema": <migration head>}`. `export` refuses to write when the engine gives no plugin version. `TOOL_VERSION` is `"2"`: it is the number of this format, and no version of the plugin. Format 1 had the cell `(long)` and a bold label line. |
 
 The manifest has exactly these keys:
 
@@ -647,7 +729,7 @@ The manifest has exactly these keys:
 | `left_out` | `[{"table", "key", "column", "reason"}]`, in the order of `Snapshot.left_out`. |
 
 The manifest is no built text. It describes the export at the moment the tool wrote it. A
-write by hand to the folder does not change it.
+write by hand to the folder does not change it. `rebuild` writes it again (section 15).
 
 ## 11. The shared types
 
@@ -662,6 +744,7 @@ write by hand to the folder does not change it.
 | `Written` | A named tuple: `form` (`inline`, `marked` or `fenced`) and `text`. |
 | `Files` | `dict[str, bytes]`: a path to the bytes of the file. |
 | `Census` | `dict[str, dict]`: the stem of a census file to its content, `{"entries": [...], "exclusions": [...]}`. |
+| `Block` | A named tuple for one value block of a record file. It has six parts. `file` and `line` name the cell. `heading` is the heading of the block. `form` is `marked` or `fenced`. `shown` is the text of the link in the cell, with no `…`. `text` is the value of a marked block, or the lines of a fenced one. |
 
 The `text` of a `Written`:
 
@@ -670,6 +753,16 @@ The `text` of a `Written`:
 | `inline` | The cell. |
 | `marked` | The lines between the two marker lines, joined by a newline. |
 | `fenced` | The opening fence, the body and the closing fence, joined by a newline. |
+
+The shared code of the previews, in `tamheed_md/__init__.py`:
+
+| Name | Definition |
+|---|---|
+| `PREVIEW_RECORD`, `PREVIEW_TABLE`, `PREVIEW_MIN` | 120, 60 and 40. |
+| `preview(text: str, limit: int) -> str` | Section 5.2. |
+| `block_heading(kind: str, name: str, record: str) -> str` | Section 5.3. `kind` is `column` or `field`, and `record` is the value of the first column as it is. |
+| `anchor(heading: str) -> str` | Section 5.2. |
+| `preview_fits(shown: str, text: str) -> bool` | True when three things hold. The preview of the whole text starts with `shown`. `shown` has `PREVIEW_MIN` characters at least, or it is that whole preview. `shown` has `PREVIEW_RECORD` characters at most. |
 
 Two rows are equal when Python's `==` says so and each pair of values has one type. A row
 never holds `True`, `False` or a float, so `==` on two rows from this tool is enough.
@@ -695,6 +788,7 @@ never import the engine: they read `rules` only.
 | | `class Moved(Exception)`, made as `Moved(file)` |
 | `mdparse` | `parse(out_dir) -> Tables` |
 | | `built(out_dir) -> Files` |
+| | `blocks(out_dir) -> list[Block]` |
 | | `class Malformed(ValueError)`, made as `Malformed(file, line, reason)`, with those three attributes |
 | `mdrender` | `render(snapshot: Snapshot, rules: dict) -> Files` |
 | `export` | `PagesFor = Callable[[Snapshot], Files]` |
@@ -703,9 +797,13 @@ never import the engine: they read `rules` only.
 | | `read_store(package_dir) -> Snapshot` |
 | | `expected_files(snapshot: Snapshot, rules: dict, pages_for: PagesFor \| None) -> Files` |
 | | `class Refused(Exception)`, made as `Refused(reason)`. The text is one line. |
-| `validate` | `validate(out_dir, package_dir, pages_for: PagesFor \| None = None) -> Report` |
+| `validate` | `validate(out_dir, package_dir=None, pages_for: PagesFor \| None = None) -> Report` |
 | | `validate_snapshot(out_dir, snapshot: Snapshot, pages_for: PagesFor \| None = None) -> Report` |
 | | `Report`, a named tuple: `code` (0 clean, 1 differences, 2 the check did not run), `findings` and `notes`, each a list of lines |
+| | `walk(root: Path)`: the files of a folder, its links and its notes, as `validate` reads them |
+| `rebuild` | `rebuild(out_dir, pages_for: PagesFor \| None = None) -> Rebuilt` |
+| | `folder_snapshot(out_dir) -> tuple[Snapshot, list[str]]`: the snapshot of the records of a folder, and the notes |
+| | `Rebuilt`, a named tuple with four parts. `code` is 0 or 2. `written` holds the paths that it wrote, in name order. `notes` is a list of lines. `reason` is the line of a refusal, or the empty text. |
 | `guide` | `load_census() -> Census` |
 | | `pages(snapshot: Snapshot, rules: dict, census: Census) -> Files` |
 | `product` | `pages_for(snapshot: Snapshot) -> Files` |
@@ -770,6 +868,53 @@ More rules for the table above:
   an edge is its two ids and its relation, as the folder gives them.
 - `validate` compares built text exactly, with each carriage return and newline read as one newline. Other
   padding or one more empty line inside a built block makes the block stale.
+- **A folder alone** (the operator's ruling of 2026-12-28). With no `package_dir`,
+  `validate` compares the folder with its own records, and it needs no store. So a builder
+  who holds only the folder can check it after each write. `rebuild.folder_snapshot` gives
+  the snapshot, by the rules of section 15. The check then runs as `validate_snapshot`
+  runs. A file that is not in the format is a finding, as it is with a store. A refusal of
+  `folder_snapshot` gives the code 2. The notes of `folder_snapshot` are notes of the
+  report. A text of the folder with no UTF-8 form gives the code 2 too.
+- With a folder alone, a reference that names no record of the folder is a finding. It
+  has its file and its column:
+  `<file>: table <table>, id <id>, column <column>: the link has no file`. The same holds for the end of an edge. A reference with the words `(left out)`
+  that `left_out` of the manifest does not list is such a finding too. The check then says
+  that the rows and the built blocks were not compared: the writer cannot build a fresh
+  export of such records.
+- A folder alone can hold a file that is not in the format. The report then holds the
+  finding of that file, and the line that nothing was compared. No file outside `data/` is compared
+  then, because the check has no snapshot.
+- With a folder of other versions and a file that is not in the format, the code is 2, as
+  it is with a store.
+- With a folder alone, `reference/manifest.json` is not compared. A builder does not
+  change that file, so its counts are old after each new record. When it differs from a
+  fresh export, `validate` gives a note and no finding:
+  `reference/manifest.json: older than the folder, and rebuild writes it again`. `validate` imports `rebuild` inside that call, because `rebuild` imports
+  `validate`.
+- `rebuild.folder_snapshot` raises `export.Refused` for each refusal of section 15 that is
+  no fault of a record file. It lets a `mdparse.Malformed` pass, so that the caller chooses
+  its line.
+- `validate` reads `mdparse.blocks(out_dir)`. A marked block whose cell does not fit its
+  text is a finding: `<file>, line <n>: the preview of <heading> does not fit its text`.
+  `preview_fits` decides. So a builder who edits by hand counts no characters. A true
+  start of 40 characters is right. An edit that leaves the start alone changes no cell.
+- A link of a cell can fail to reach its own heading. That gives a note:
+  `<file>: a link to "<heading>" lands on another heading`. Obsidian takes the first
+  heading of a page with that text, letter case aside (section 14). So the note is for a
+  block that has an equal heading line before its own heading line in the file. That
+  earlier line is the heading of an earlier block, or a heading line inside the value of an
+  earlier marked block. A heading line inside the value of the block itself comes after its
+  heading, and gives no note. A block has one note at most. A note does not change the code.
+- A heading line of a value starts with 3 spaces at most. Then 1 to 6 `#` come, then a
+  space or a tab, then the text. Spaces and tabs at the two ends of the text do not count. A run of `#` at
+  the end does not count when a space or a tab stands before it. `validate` does not look
+  for a code fence in a value, so a `#` line inside one counts too.
+- The heading in a finding or in a note holds the `file_name` form of a field key. It is a
+  name, and no value of a column.
+- `mdparse.blocks` reads the same files as `parse`, with the same refusals. Each family
+  comes first, in the order of `families`, with its files in name order. Then `package.md`,
+  `registry.md` and `omissions.md` come. In a file the blocks come in their own order.
+  `shown` of a fenced block is `(fenced)`.
 - `validate` does not read a folder whose name starts with a dot, as the reader does not.
   A viewer can keep its settings there. It gives one note for each such folder, with the
   count of its files. An example of a note is
@@ -833,14 +978,30 @@ Measured on Obsidian 1.16.2, on the export of the golden store (plan 264, sectio
 |---|---|---|
 | Links | Obsidian resolves each link of the format. It counts each one for the backlinks and for the graph. | none |
 | The target of a link to a file name that holds `%` | The `%25` form opens the file for each character. The file name as it is opens the file for `%2F` and not for `%7C`. | `link_target` stays. |
-| Marker lines | Reading view hides each one. Live Preview shows each one as a grey comment line. | Each value block has a visible label line (5.3). |
+| Marker lines | Reading view hides each one. Live Preview shows each one as a grey comment line. | Each value block has a visible heading line (5.3). |
 | Direction in the graph | With a link in each direction, 10 of 14 relations had two arrows. | An incoming entry of `links` is text (7.1). The arrows then equal the relations of the store. |
 | The files that are not entities | `index.md`, the family tables and `trace-edges.md` gave 62 of the 87 lines of the graph. | The export writes no viewer file. `index.md` prints the filter of the graph, and the Excluded files setting as an option. |
 | A value that a viewer reads wrongly | Five things show the rest of the page as code, or hide it. They are an open code fence, `<pre>`, `<script>`, a `$$` block, and a line of `%%`. | The tables and `links` come first (5). A value that ends in an open code fence is fenced (5.2, row 8). |
-| The limit of 120 characters | In one field store, 59 of 100 titles are longer. A family table of 17 columns is narrow at the default width. | The limit stays. A family table shows the token and a preview of 60 characters for a long title (7.2). |
+| The limit of 120 characters | In one field store, 59 of 100 titles are longer. A family table of 17 columns is narrow at the default width. | The limit stays. A longer text shows its preview as a link to the text (5.2, 7.2), by the ruling of 2026-12-28. |
 | A link to a heading of another page | The anchor in the form of a web slug (`format.md#the-rebuild-rule`) opens the file at its top. The text of the heading, with `%20` for each space, lands on the heading (`format.md#The%20rebuild%20rule`). | Each anchor of a guide page is the text of its heading, percent-encoded. A comma and each other reserved character of a URL stay as they are: the viewer does not decode `%2C`. |
 | The journal in the graph | In one field store the journal is 2,856 of 6,693 nodes and near half of the lines. | `index.md` gives the filter with the journal left out first. |
 | A link of stored prose to a file that the folder does not hold | 124 such targets are nodes of the graph of that store. The switch "Existing files only" removes them and nothing else. | `index.md` names the switch: on to read, off to check the links after an edit. |
+
+Measured on Obsidian 1.16.2 on 2026-12-28, for the ruling on the cell of a long text. Each
+result is the same in Reading view and in Live Preview.
+
+| Point | Result | Ruling |
+|---|---|---|
+| A link to a heading of the same page, in a table cell | `[x](FR-001.md#statement%20of%20FR-001)` lands on the heading. The form with no file name, `[x](#…)`, lands too. A click on the link inside a table works in Live Preview. | The cell has the form with the file name: Obsidian's help page gives that form. |
+| How Obsidian finds the heading | By its exact text, with the letter case ignored. It removes no punctuation: `found_by` and `found-by` are two targets. | Two keys that differ only in letter case share one target. `validate` gives a note (section 12). |
+| A heading with `%` in its text | A link with `%25` for that `%` lands on it. | `file_name` writes an odd key or an odd id into a heading. |
+| Two equal headings in one page | The first one wins. A stored text with the same heading line takes the link of a later block. | Accepted as a limit of a reading aid. `validate` gives a note. |
+| A stored text with an open `<pre>` before a later block | Obsidian does not index the heading of the later block. Its link opens the page at the top. | Accepted as a limit. |
+| A link to a heading that the page does not have | The page stays where it is. Obsidian counts no unresolved link. | none |
+| `$$` or `%%` in a table cell | An unclosed one hides nothing after the cell. A closed pair shows as math, or hides its words. | `preview` writes a space for each run of `%%` and of `$$`. |
+| A link of a page to itself | It is in the link cache and in the data of the graph. The graph draws no line and no arrow for it, and the backlinks do not list the page. | The cell is a link. |
+| A stored heading of level 1 or 2 inside a text | It ends the section `Long texts` in the outline and when the section is folded. | Accepted as a limit. |
+| The anchor in another viewer | A viewer that wants a web slug does not find the heading. | The format follows Obsidian. |
 
 The text that `index.md` prints for the graph, in this order. It calls each one a reading
 aid: a filter and the switch hide things, and they prove nothing about the folder.
@@ -851,3 +1012,49 @@ aid: a filter and the switch hide things, and they prove nothing about the folde
 | `path:/^data\/[a-z_]+\//` | The second filter. It keeps each entity file, the journal too. |
 | `Existing files only` | A switch of the graph view. It removes each target that is no file: stored prose can link to a file that the folder does not hold. Switch it on to read. Switch it off to check the links after an edit. |
 | `"userIgnoreFilters": ["index.md", "data/trace-edges.md", "/^data\\/[^\\/]+\\.md$/"]` | A line for `.obsidian/app.json`. It also cleans the local graph. Obsidian's search then leaves those files out. |
+
+## 15. The command `rebuild`
+
+`python tamheed_md rebuild <out-dir>` reads the records of an exported folder and writes
+each file as a fresh export of those records writes it. No store has a part in it. The
+export stays one way: no command writes a folder into a store.
+
+| Point | Rule |
+|---|---|
+| What it reads | The records, with `mdparse.parse`. The left-out items, from `left_out` of `reference/manifest.json`. The registry status of each family: `registered` when `registry.md` has a row with the `type` of the family as its `type_id`. |
+| When it refuses | The target is absent or is no folder. The folder is not in the format. The folder holds a symbolic link or a junction. The folder has another format number: `versions.tool` of `reference/rules.json` is not `TOOL_VERSION`. The shape of the data differs (see below). `reference/manifest.json` is absent, is no JSON, or has another shape than section 10 gives. One of these four files is absent: `data/package.md`, `data/registry.md`, `data/omissions.md`, `data/trace-edges.md`. The reader takes an absent one as a table with no row, and `rebuild` must not hide that loss. A folder stands where the export has a file, or a file where it has a folder. A text of the folder has no UTF-8 form. |
+| A refusal | It builds each file in memory before it writes one. So a refusal writes nothing. The code is 2, and `reason` holds one line. |
+| What it writes | Each file of `expected_files(snapshot, rules, pages_for)` whose bytes differ from the file of the folder, and each such file that the folder lacks. It writes a temporary file beside the file and replaces the file with it in one step. |
+| What it does not write | A file that the export does not have stays, and a note names it. It writes into no folder whose name starts with a dot. |
+| `reference/manifest.json` | Its counts are written again from the records. Its `left_out` stays, with one exception. An item with a column names a cell. A person can replace the left-out reference by hand. Then the cell holds an entity of the folder, or it is empty, or its row is gone. `rebuild` then removes the item and gives a note: `reference/manifest.json: the left-out item <table> <key> <column> no longer applies, and rebuild removes it`. |
+| The promise | After `rebuild`, each file of the export equals a fresh export of the records of the folder, byte for byte. A second `rebuild` writes no file. The spacing that a person gave a record is replaced by the one written form. |
+| The codes | 0 when it wrote, and when it had no file to write. 2 for a refusal and for a fault of the tool. |
+
+**A folder that another plugin version wrote.** This is the operator's ruling of
+2026-12-28. A folder with edits by hand must stay of use after a release of the plugin. So `rebuild` does
+not ask for the `reference/rules.json` of this build. It compares three keys of that file
+with `facts.rules()`: `columns`, `families` and `references`. They are the keys that the
+reader uses. When they are equal, the shape of the data is the same. Then `rebuild` writes
+the folder for this build, with the new `reference/` files and the new guide pages. When
+they differ, it refuses, and the reason names the first table or key that differs. A
+release that changes the shape of a table needs a step that this tool does not have.
+`validate` keeps its rule: it gives the code 2 for a folder of other versions. After
+`rebuild` the folder has the versions of this build.
+
+More rules for `rebuild`:
+
+- It reads the manifest before the records. So with a fault in each, the reason names the
+  manifest.
+- For other `columns`, the reason names the first table in name order. For other `families`
+  or `references`, it names the key.
+- It writes each file with the line ends of the format. A file with carriage returns is
+  written again.
+- `walk` does not enter a folder whose name starts with a dot. So `rebuild` sees no link in
+  such a folder, and writes no file there.
+- After an `OSError` in the middle of the writes, no temporary file stays. Some files are
+  then new and some are old. A second run writes the rest.
+- With no `pages_for`, each guide page of the folder is a file that the export does not
+  have: it stays, with its note. The command line passes `product.pages_for`.
+
+The command line prints each note, and then one line: `rebuilt: <n> files`, or
+`rebuilt: no file differs`. For a refusal it prints `refused: <reason>`.

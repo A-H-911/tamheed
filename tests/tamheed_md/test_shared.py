@@ -280,33 +280,80 @@ class FieldsTest(unittest.TestCase):
 
 
 class PreviewTest(unittest.TestCase):
-    def test_the_preview_of_a_long_title(self):
+    """The start of a long text in a cell (FORMAT.md, section 5.2). Each expected text is written by hand."""
+
+    def test_the_preview_of_a_text(self):
         cases = {
-            "a" * 200: "a" * 60,
-            "First line\nsecond": "First line",
-            "Use `code` and <b> [x] a|b \\ end": "Use code and b> x a b end",
-            "\tlead and   many   spaces ": "lead and many spaces",
-            "x" * 59 + " yz": "x" * 59,
-            "\nonly a second line": "",
-            "`|<": "",
-            "a\x07b": "a b",
+            ("a" * 200, 60): "a" * 60,
+            ("a" * 200, 120): "a" * 120,
+            ("First line\nsecond", 120): "First line second",
+            ("First line\n\n- an item\n- a second item", 120): "First line - an item - a second item",
+            ("Use `code` and <b> [x] a|b \\ end", 120): "Use code and b> x a b end",
+            ("\tlead and   many   spaces ", 120): "lead and many spaces",
+            ("x" * 59 + " yz", 60): "x" * 59,
+            ("\nonly a second line", 120): "only a second line",
+            ("`|<", 120): "",
+            ("a\x07b", 120): "a b",
+            ("Cost is $$5 or more, and a note %%hidden%% follows.", 120): "Cost is 5 or more, and a note hidden follows.",
+            ("50% of $5 stays, and %%% and $$$ go.", 120): "50% of $5 stays, and and go.",
+            ("## A heading\n\n| a | b |", 120): "## A heading a b",
+            ("\u00e9t\u00e9 \u0627\u0644", 3): "\u00e9t\u00e9",
         }
-        for text, want in cases.items():
-            self.assertEqual(md.preview(text), want)
+        for (text, limit), want in cases.items():
+            self.assertEqual(md.preview(text, limit), want, (text, limit))
+
+    def test_the_limits(self):
+        self.assertEqual((md.PREVIEW_RECORD, md.PREVIEW_TABLE, md.PREVIEW_MIN), (120, 60, 40))
 
     def test_a_preview_fits_a_cell_and_a_link_text(self):
         seed = 264
-        letters = "ab |`<[]\\\t\n*_()!#%\u00e9\u0627"
+        letters = "ab |`<[]\\\t\n*_()!#%$\u00e9\u0627"
         for _ in range(3000):
             text = ""
             for _ in range(1 + seed % 90):
                 seed = (seed * 1103515245 + 12345) % 2 ** 31
                 text += letters[seed % len(letters)]
-            short = md.preview(text)
-            self.assertLessEqual(len(short), md.PREVIEW_MAX)
+            short = md.preview(text, md.PREVIEW_TABLE)
+            self.assertLessEqual(len(short), md.PREVIEW_TABLE)
             self.assertFalse(set(short) & set("\n\t|`<[]\\"))
+            self.assertNotIn("%%", short)
+            self.assertNotIn("$$", short)
             self.assertEqual(short, short.strip(" "))
             self.assertNotIn("  ", short)
+            self.assertTrue(md.preview(text, md.PREVIEW_RECORD).startswith(short.rstrip(" ")))
+
+    def test_a_preview_that_fits_its_text(self):
+        text = "The system triages each incoming email.\nIt reads the subject and the sender of each one."
+        whole = "The system triages each incoming email. It reads the subject and the sender of each one."
+        self.assertEqual(md.preview(text, 10 ** 6), whole)
+        self.assertTrue(md.preview_fits(whole[:40], text))       # 40 characters are enough
+        self.assertTrue(md.preview_fits(whole[:41], text))
+        self.assertTrue(md.preview_fits(whole, text))            # the whole text, 88 characters
+        self.assertFalse(md.preview_fits(whole[:39], text))      # one too few
+        self.assertFalse(md.preview_fits("", text))
+        self.assertFalse(md.preview_fits("The system sorts each incoming email. It reads the", text))  # not a start
+        self.assertTrue(md.preview_fits("short `text`"[:0] + "short text", "short `text`"))  # a short text, whole
+        self.assertFalse(md.preview_fits("short", "short `text`"))                          # a part of a short text
+        self.assertTrue(md.preview_fits("", "`|<"))                                         # a text with an empty preview
+        long = "b" * 300
+        self.assertTrue(md.preview_fits("b" * 120, long))
+        self.assertFalse(md.preview_fits("b" * 121, long))       # more than a cell holds
+
+    def test_the_heading_of_a_block(self):
+        self.assertEqual(md.block_heading("column", "exit_criteria", "PH-7"), "exit_criteria of PH-7")
+        self.assertEqual(md.block_heading("field", "found_by", "WBS-40.93"), "field found_by of WBS-40.93")
+        self.assertEqual(md.block_heading("field", "review notes", "FR-001"), "field review%20notes of FR-001")
+        self.assertEqual(md.block_heading("field", "**a**", "FR 9/x"), "field %2A%2Aa%2A%2A of FR%209%2Fx")
+        self.assertEqual(md.block_heading("column", "reason", "execution-plan"), "reason of execution-plan")
+        with self.assertRaises(ValueError):
+            md.block_heading("cell", "x", "y")
+
+    def test_the_anchor_of_a_heading(self):
+        self.assertEqual(md.anchor("exit_criteria of PH-7"), "exit_criteria%20of%20PH-7")
+        self.assertEqual(md.anchor("field review%20notes of FR-001"), "field%20review%2520notes%20of%20FR-001")
+        self.assertEqual(md.anchor("The files, and a comma"), "The%20files,%20and%20a%20comma")
+        self.assertEqual(md.anchor("a `code` name"), "a%20%60code%60%20name")
+        self.assertEqual(md.anchor("a;/?:@&=+$,b~c"), "a;/?:@&=+$,b~c")
 
 
 class LinkTest(unittest.TestCase):
@@ -403,7 +450,10 @@ class TypesTest(unittest.TestCase):
         snap = md.Snapshot({"requirements": []}, [left], {"requirements": "registered"})
         self.assertEqual(snap.left_out[0].column, None)
         self.assertEqual(md.Written("inline", "x"), ("inline", "x"))
-        self.assertEqual(md.TOOL_VERSION, "1")
+        self.assertEqual(md.TOOL_VERSION, "2")
+        self.assertIn("(long)", md.TOKENS)  # the word of format 1 stays reserved
+        block = md.Block("data/requirements/FR-001.md", 9, "statement of FR-001", "marked", "The system", "The system triages.")
+        self.assertEqual((block.line, block.form, block.shown), (9, "marked", "The system"))
         self.assertEqual(md.INLINE_MAX, 120)
 
     def test_the_control_set(self):

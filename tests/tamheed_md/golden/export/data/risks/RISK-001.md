@@ -25,7 +25,7 @@
 | custom field | value |
 | --- | --- |
 | owner_team | "ops" |
-| exposure | (fenced) |
+| exposure | [(fenced)](RISK-001.md#field%20exposure%20of%20RISK-001) |
 | extra | 1 |
 
 <!-- tamheed:built name=links -->
@@ -36,7 +36,9 @@ No links.
 
 <!-- tamheed:end-built name=links -->
 
-**field: exposure**
+## Long texts
+
+### field exposure of RISK-001
 
 <!-- tamheed:value field=exposure -->
 ```json

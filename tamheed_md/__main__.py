@@ -1,8 +1,12 @@
-"""The three commands of the tool: `export`, `validate` and `init`.
+"""The four commands of the tool: `export`, `validate`, `rebuild` and `init`.
 
     python tamheed_md export <package-dir> <out-dir>
-    python tamheed_md validate <out-dir> <package-dir>
+    python tamheed_md validate <out-dir> [<package-dir>]
+    python tamheed_md rebuild <out-dir>
     python tamheed_md init <out-dir> --name <name> --title <title> --profile <profile>
+
+With no package, `validate` compares the folder with its own records. `rebuild` writes the
+derived text of a folder again from its records. Neither needs a store then.
 
 The exit code is 0 for success, 1 when `validate` finds a difference, and 2 for a refusal
 or for a fault of the tool.
@@ -17,9 +21,10 @@ from typing import TextIO
 # `python tamheed_md` puts this folder on the path, and not the folder that holds the package.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tamheed_md import export, one_line, product, validate  # noqa: E402
+from tamheed_md import export, one_line, product, rebuild, validate  # noqa: E402
 
 _RESULT = {0: "clean", 1: "the folder differs from the store", 2: "the check did not run"}
+_ALONE = "the folder differs from its own records"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -30,8 +35,19 @@ def main(argv: list[str] | None = None) -> int:
             report = validate.validate(args.out_dir, args.package_dir, product.pages_for)
             for line in (*report.findings, *report.notes):
                 _say(line, sys.stdout)
-            _say(_RESULT[report.code], sys.stdout)
+            alone = args.package_dir is None and report.code == 1
+            _say(_ALONE if alone else _RESULT[report.code], sys.stdout)
             return report.code
+        if args.command == "rebuild":
+            result = rebuild.rebuild(args.out_dir, product.pages_for)
+            for line in result.notes:
+                _say(line, sys.stdout)
+            if result.code:
+                _say(f"refused: {result.reason}", sys.stderr)
+                return result.code
+            count = len(result.written)
+            _say(f"rebuilt: {count} files" if count else "rebuilt: no file differs", sys.stdout)
+            return 0
         if args.command == "export":
             export.export_data(args.package_dir, args.out_dir, product.pages_for)
         else:
@@ -54,9 +70,11 @@ def _parser() -> argparse.ArgumentParser:
     one = commands.add_parser("export", help="write the store of a package into a new folder")
     one.add_argument("package_dir")
     one.add_argument("out_dir")
-    two = commands.add_parser("validate", help="compare an exported folder with its store")
+    two = commands.add_parser("validate", help="compare an exported folder with its store, or with its own records")
     two.add_argument("out_dir")
-    two.add_argument("package_dir")
+    two.add_argument("package_dir", nargs="?")
+    four = commands.add_parser("rebuild", help="write the derived text of an exported folder again")
+    four.add_argument("out_dir")
     three = commands.add_parser("init", help="write the export of a new and empty package")
     three.add_argument("out_dir")
     for name in ("name", "title", "profile"):

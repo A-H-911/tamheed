@@ -5,6 +5,7 @@ A test never prints the text of a row: it names the file, the table or the case.
 import contextlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -19,7 +20,7 @@ from unittest import mock
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from tamheed_md import mdparse  # noqa: E402
+from tamheed_md import Block, anchor, block_heading, link_target, mdparse  # noqa: E402
 
 GOLDEN = Path(__file__).resolve().parent / "golden"
 EXPORT = GOLDEN / "export"
@@ -42,6 +43,13 @@ PACKAGE = "data/package.md"
 OMISSIONS = "data/omissions.md"
 LINKS = "<!-- tamheed:built name=links -->"
 END_LINKS = "<!-- tamheed:end-built name=links -->"
+LONG = "## Long texts"
+
+
+def link_cell(file: str, kind: str, name: str, record: str, shown: str = "x\u2026") -> str:
+    """Give the cell of a value with a block."""
+    target = link_target(file.rsplit("/", 1)[-1])
+    return f"[{shown}]({target}#{anchor(block_heading(kind, name, record))})"
 
 
 def typed(tables: dict) -> dict:
@@ -129,7 +137,7 @@ class GoldenTest(FolderTest):
                 self.assertEqual(list(row), [column["name"] for column in RULES["columns"][table]], table)
 
     def test_each_malformed_case(self):
-        self.assertGreaterEqual(len(CASES), 39)
+        self.assertGreaterEqual(len(CASES), 49)
         for case in CASES:
             with self.subTest(case["file"]):
                 before = (self.out / case["as"]).read_bytes()
@@ -239,7 +247,7 @@ class TolerantTest(FolderTest):
     def test_more_spaces_around_a_cell(self):
         def widen(text: str) -> str:
             lines = text.split("\n")
-            end = next((n for n, line in enumerate(lines) if line.startswith("**")), len(lines))
+            end = next((n for n, line in enumerate(lines) if line == LONG), len(lines))
             wide = ["|  " + line[1:-1].replace("|", "   |  ") + "   |" if line.startswith("|") else line
                     for line in lines[:end]]
             return "\n".join(wide + lines[end:])
@@ -293,8 +301,9 @@ class TolerantTest(FolderTest):
 
     def test_the_records_of_the_registry_in_another_order(self):
         marker = "<!-- tamheed:record table=entity_types -->"
-        head, *records = self.read(REGISTRY).split(marker)
-        self.write(REGISTRY, head + "".join(marker + record + "\n" for record in reversed(records)))
+        tables, section, blocks = self.read(REGISTRY).partition(LONG)
+        head, *records = tables.split(marker)
+        self.write(REGISTRY, head + "".join(marker + record for record in reversed(records)) + section + blocks)
         self.reads_the_snapshot()
 
     def test_files_that_the_format_does_not_name(self):
@@ -325,7 +334,7 @@ class ValueTest(FolderTest):
         self.assertIn(links, self.value("requirements", 0, "statement"))
 
     def test_the_cell_decides_the_form_of_a_block(self):
-        self.swap(FR3, "This value comes after the open fence.", "```text\nx\n```")
+        self.swap(FR3, "\nThis value comes after the open fence.", "\n```text\nx\n```")
         self.assertTrue(self.value("requirements", 2, "rationale") == "```text\nx\n```\nA viewer shows it as text.")
 
     def test_a_space_that_is_not_u0020_is_part_of_a_value(self):
@@ -333,8 +342,8 @@ class ValueTest(FolderTest):
         self.assertTrue(self.value("requirements", 0, "title") == "\u00a0Triage\u2003")
 
     def test_a_line_break_that_only_splitlines_sees_does_not_end_a_line(self):
-        self.swap(FR1, "- The label set is small.", "- The label\x0b set")
-        self.refuses(FR1, 65, "form")  # a control character in a marked block, on one line
+        self.swap(FR1, "\n- The label set is small.", "\n- The label\x0b set")
+        self.refuses(FR1, 67, "form")  # a control character in a marked block, on one line
         self.swap(FR1, "The label\x0b set", "The label\x7f set")
         self.assertIn("The label\x7f set", self.value("requirements", 0, "custom_attributes"))
 
@@ -488,15 +497,16 @@ class RefusalTest(FolderTest):
                 call(self.out)
 
     def test_a_line_of_spaces_is_not_empty(self):
-        self.swap(FR1, "**column: statement**\n\n", "**column: statement**\n  \n")
-        self.refuses(FR1, 48, "part")  # the label has no marker after it
+        self.swap(FR1, "### statement of FR-001\n\n", "### statement of FR-001\n  \n")
+        self.refuses(FR1, 50, "part")  # the heading has no marker after it
 
     def test_an_empty_file(self):
         self.write(FR1, "")
         self.refuses(FR1, 1, "heading")
 
     def test_a_block_of_another_table(self):
-        block = "**column: objective**\n\n<!-- tamheed:value column=objective -->\na\nb\n<!-- tamheed:end column=objective -->\n"
+        block = ("### objective of FR-002\n\n<!-- tamheed:value column=objective -->\na\nb\n"
+                 "<!-- tamheed:end column=objective -->\n")
         self.write(FR2, self.read(FR2) + "\n" + block)
         self.refuses(FR2, self.line_of(FR2, "<!-- tamheed:value column=objective -->"), "block")
 
@@ -511,28 +521,28 @@ class RefusalTest(FolderTest):
 
     def test_a_primary_key_that_is_null(self):
         self.swap(OMISSIONS, "| entity_type | lesson |", "| entity_type |  |")
-        self.refuses(OMISSIONS, 7, "key")
+        self.refuses(OMISSIONS, 14, "key")
 
     def test_a_primary_key_that_the_codec_refuses(self):
         self.swap(OMISSIONS, "| entity_type | lesson |", "| entity_type | les`son |")
-        self.refuses(OMISSIONS, 7, "form")
+        self.refuses(OMISSIONS, 14, "form")
 
     def test_an_id_that_is_null_or_has_no_file_name(self):
         self.swap(FR1, "| id | FR-001 |", "| id |  |")
         self.refuses(FR1, 7, "name")
         self.write(FR1, (EXPORT / FR1).read_text(encoding="utf-8"))
         self.swap(FR10, "<!-- tamheed:value column=id -->\nFR-10|x", '<!-- tamheed:value column=id -->\n```json\n"FR-\\ud800"\n```')
-        self.swap(FR10, "| id | (long) |", "| id | (fenced) |")
+        self.swap(FR10, "[FR-10 x\u2026]", "[(fenced)]")
         self.refuses(FR10, 7, "name")
 
     def test_an_id_in_a_block_that_the_codec_refuses(self):
         self.swap(FR10, "\nFR-10|x\n", "\nFR-10\n")
-        self.refuses(FR10, 35, "form")
+        self.refuses(FR10, 37, "form")
 
     def test_a_carriage_return_that_no_newline_follows(self):
         for file, old, new, line in (
                 (FR1, "| title | Triage", "| title | Tri\rage", 9),
-                (FR1, "## Scope\n", "#\r# Scope\n", 51),  # inside a marked block that starts at line 50
+                (FR1, "## Scope\n", "#\r# Scope\n", 53),  # inside a marked block that starts at line 52
                 (FR1, "- `derives_from`", "\r- `derives_from`", 41),
                 (REGISTRY, "# Registry\n", "# Registry\r\r\n", 1),
                 (EDGES, "| implements |\n", "| implements |\n\r", 10),
@@ -614,13 +624,13 @@ class RefusalTest(FolderTest):
     def test_the_lowest_line_wins(self):
         self.swap(FR1, "| mvp | 1 |", "| mvp | +1 |")
         self.swap(FR1, "| kind | functional |", "| kind | func`tional |")
-        self.swap(FR1, "**column: statement**", "text")
+        self.swap(FR1, "### statement of FR-001", "text")
         self.refuses(FR1, 8, "form")
 
     def test_a_missing_block_wins_over_the_blocks_after_it(self):
         text = self.read(FR2)
-        start = text.index("**column: rationale**")
-        self.write(FR2, text[:start] + text[text.index("**column: source_span**"):].replace("a hard", "x"))
+        start = text.index("### rationale of FR-002")
+        self.write(FR2, text[:start] + text[text.index("### source_span of FR-002"):].replace("a hard", "x"))
         self.refuses(FR2, 11, "block")
 
     def test_the_field_table(self):
@@ -656,7 +666,7 @@ class RefusalTest(FolderTest):
             self.refuses(SL1, 20, word)
         self.write(SL1, good)
         self.write(PACKAGE, self.read(PACKAGE) + "\n" + links)
-        self.refuses(PACKAGE, 26, "built")
+        self.refuses(PACKAGE, 28, "built")
 
     def test_a_links_block_with_no_end_does_not_take_the_next_block(self):
         self.write(FR1, self.read(FR1).replace(END_LINKS + "\n", "") + END_LINKS + "\n")
@@ -666,23 +676,24 @@ class RefusalTest(FolderTest):
         good = self.read(FR2)
         marker, end = "<!-- tamheed:value column=title -->", "<!-- tamheed:end column=title -->"
         for old, new, line, word in (
-                ("**column: title**\n", "**column: title**\n\n**column: title**\n", 34, "part"),
-                (end, "", 36, "end"),
-                (marker, marker + "\n" + marker, 36, "end"),
-                (end, "x\n<!-- tamheed:record table=requirements -->\n" + end, 36, "form"),
-                (end, end + "\n" + end, 39, "part"),
-                ("**column: title**\n\n" + marker, "**field: a%zz**\n\n<!-- tamheed:value field=a%zz -->", 9, "block")):
+                ("### title of FR-002\n", "### title of FR-002\n\n### title of FR-002\n", 36, "part"),
+                (end, "", 38, "end"),
+                (marker, marker + "\n" + marker, 38, "end"),
+                (end, "x\n<!-- tamheed:record table=requirements -->\n" + end, 38, "form"),
+                (end, end + "\n" + end, 41, "part"),
+                ("### title of FR-002\n\n" + marker,
+                 "### field a%zz of FR-002\n\n<!-- tamheed:value field=a%zz -->", 9, "block")):
             self.write(FR2, good)
             self.swap(FR2, old, new)
             self.refuses(FR2, line, word)
-        self.write(FR2, good + "**field: a%zz**\n<!-- tamheed:value field=a%zz -->\n")
-        self.refuses(FR2, 60, "block")
-        self.write(FR2, good + "**column: title**\n")
-        self.refuses(FR2, 59, "part")
+        self.write(FR2, good + "### field a%zz of FR-002\n<!-- tamheed:value field=a%zz -->\n")
+        self.refuses(FR2, 62, "block")
+        self.write(FR2, good + "### title of FR-002\n")
+        self.refuses(FR2, 61, "part")
 
     def test_a_block_with_no_line(self):
         self.swap(FR2, "[1, 2]\n", "")
-        self.refuses(FR2, 56, "form")
+        self.refuses(FR2, 58, "form")
 
     def test_fences(self):
         good = self.read(FR3)
@@ -693,7 +704,7 @@ class RefusalTest(FolderTest):
                 ("````\n<!-- tamheed:end column=statement -->", "````", "end")):
             self.write(FR3, good)
             self.swap(FR3, old, new)
-            self.refuses(FR3, 35, word)
+            self.refuses(FR3, 37, word)
         self.write(FR3, good[:good.index("\n<!-- tamheed:end column=statement -->")])
         self.refuses(FR3, 11, "block")  # the file stops at the fence: the block of row 11 is absent too
 
@@ -751,7 +762,7 @@ class RefusalTest(FolderTest):
     def test_a_reference_to_the_entity_index_names_a_family(self):
         old = "[DEC-001](../decisions/DEC-001.md)"
         self.write(NFR1, self.read(NFR1).replace(old, "[FR-001](../requirements/FR-001.md)"))
-        self.assertEqual(self.value("requirements", 5, "disposition_reason_ref"), "FR-001")
+        self.assertEqual(self.value("requirements", 6, "disposition_reason_ref"), "FR-001")
         self.write(NFR1, self.read(NFR1).replace("../requirements", "../entity_types"))
         self.refuses(NFR1, 17, "link")
 
@@ -776,6 +787,250 @@ class RefusalTest(FolderTest):
         self.refuses(EDGES, 1, "column")
         self.write(EDGES, "# Edges\n")
         self.refuses(EDGES, 1, "heading")
+
+
+class LinkCellTest(FolderTest):
+    """The cell of a value with a block (FORMAT.md, section 5.2)."""
+
+    def test_the_words_of_a_preview_are_not_compared(self):
+        old = "[This value ends with a newline.\u2026]"
+        for shown in ("\u2026", "other words\u2026", "a](b\u2026", "(fenced)\u2026", "[x](y)\u2026"):
+            self.write(FR2, (EXPORT / FR2).read_text(encoding="utf-8"))
+            self.swap(FR2, old, f"[{shown}]")
+            self.reads_the_snapshot()
+
+    def test_a_cell_that_is_no_link_form(self):
+        good = self.read(FR1)
+        title, owner = "| title | Triage each email |", '| owner | "ops" |'
+        for cell in ("(long)", "(fenced)", "[x)", "[x\u2026]", "[]()", "[(fields)](FR-001.md)", "[(long)](FR-001.md)",
+                     "[x\u2026](FR-001.md#title%20of%20FR-001) x", "[x...](FR-001.md#title%20of%20FR-001)"):
+            for old, line in ((title, 9), (owner, 27)):
+                with self.subTest(cell=ascii(cell), line=line):
+                    self.write(FR1, good)
+                    self.swap(FR1, old, f"{old[:9].rstrip()} {cell} |")
+                    self.refuses(FR1, line, "form")
+
+    def test_the_target_is_the_heading_of_the_block_in_the_same_file(self):
+        good = self.read(FR1)
+        for old, line in (("FR-001.md#statement%20of%20FR-001", 10), ("FR-001.md#field%20review%2520notes%20of%20FR-001", 34),
+                          ("FR-001.md#field%20history%20of%20FR-001", 35)):
+            anchor_only = old.partition("#")[2]
+            for new in ("", "#" + anchor_only, "FR-001.md", old + " ", " " + old, old.lower(), f"./{old}",
+                        f"../requirements/{old}", f"requirements/{old}", old.replace("%20", " "), old.replace("%20", "-"),
+                        old.replace("FR-001.md", "FR-001"), old + "2", "<" + old + ">"):
+                with self.subTest(old=old, new=new):
+                    self.write(FR1, good)
+                    self.swap(FR1, f"({old})", f"({new})")
+                    self.refuses(FR1, line, "link")
+
+    def test_the_name_of_a_file_and_of_a_record_is_encoded_two_times(self):
+        self.swap(FR10, "(FR-10%257Cx.md#", "(FR-10%7Cx.md#")
+        self.refuses(FR10, 7, "link")
+        self.write(FR10, (EXPORT / FR10).read_text(encoding="utf-8"))
+        self.swap(FR10, "of%20FR-10%257Cx)", "of%20FR-10%7Cx)")
+        self.refuses(FR10, 7, "link")
+
+    def test_a_link_cell_in_a_column_of_integers(self):
+        self.swap(FR3, "| mvp | 0 |", f"| mvp | {link_cell(FR3, 'column', 'mvp', 'FR-003')} |")
+        marker = "### rationale of FR-003\n"
+        block = "### mvp of FR-003\n\n<!-- tamheed:value column=mvp -->\n007\n<!-- tamheed:end column=mvp -->\n"
+        self.write(FR3, self.read(FR3) + "\n" + block)
+        self.assertIn(marker, self.read(FR3))
+        self.assertEqual(self.value("requirements", 2, "mvp"), "007")
+
+    def test_a_reference_column_has_no_link_form(self):
+        self.swap(AC1, "[FR-001](../requirements/FR-001.md)", link_cell(AC1, "column", "requirement_id", "AC-001"))
+        self.refuses(AC1, 10, "link")
+
+    def test_a_file_whose_name_the_format_does_not_write(self):
+        file = "data/requirements/FR 2.md"
+        self.write(file, self.read(FR2).replace("FR-002", "FR 2"))
+        self.refuses(file, 7, "name")
+
+    def test_the_id_of_an_entity_in_a_block_with_another_value(self):
+        self.swap(FR10, "\nFR-10|x\n", "\nFR-11|x\n")
+        self.refuses(FR10, 7, "name")
+
+
+class LongTextsTest(FolderTest):
+    """The line `## Long texts` and the heading of each block (FORMAT.md, sections 5 and 5.3)."""
+
+    def test_the_line_in_a_wrong_place(self):
+        good = self.read(FR1)
+        for text, line, word in (
+                (good.replace(LONG + "\n\n", "") + "\n" + LONG + "\n", 50, "heading"),  # after each block
+                (good + "\n" + LONG + "\n", 91, "heading"),
+                (good.replace(LONG, LONG + "\n" + LONG), 49, "heading"),
+                (good.replace(LONG, LONG.lower()), 48, "part"),
+                (good.replace(LONG, LONG + " "), 48, "part"),
+                # the links block comes before the line, and the line is not lost
+                (good.replace(LONG + "\n\n", "").replace(LINKS, LONG + "\n\n" + LINKS), 39, "order")):
+            with self.subTest(line=line, word=word):
+                self.write(FR1, text)
+                self.refuses(FR1, line, word)
+
+    def test_the_line_with_no_block_after_it(self):
+        for file in (SL1, REGISTRY, OMISSIONS, PACKAGE):
+            good = self.read(file)
+            text = good.partition("\n" + LONG)[0]
+            value = "1" if file == REGISTRY else ""  # the cell of a field is never empty
+            self.write(file, "\n".join(line.split("[")[0] + value + " |" if "](" in line and line[0] == "|" else line
+                                       for line in text.split("\n")))
+            mdparse.parse(self.out)  # a record with no block needs no such line
+            self.write(file, self.read(file) + "\n" + LONG + "\n")
+            self.refuses(file, self.line_of(file, LONG), "heading")
+            self.write(file, good)
+
+    def test_the_line_inside_a_value_is_text(self):
+        self.swap(FR1, "\n- The label set is small.", "\n" + LONG)
+        self.assertIn(LONG, self.value("requirements", 0, "custom_attributes"))
+
+    def test_the_heading_of_a_block(self):
+        good, heading = self.read(FR1), "### statement of FR-001"
+        for new in ("# statement of FR-001", "#### statement of FR-001", heading + " ", heading.upper(),
+                    "### statement of FR-002", "### statement", "### field statement of FR-001", "**field: statement**"):
+            with self.subTest(new):
+                self.write(FR1, good)
+                self.swap(FR1, heading, new)
+                self.refuses(FR1, 52, "label")
+        self.swap(FR1, new, "The statement")  # a line that is no heading belongs to no part
+        self.refuses(FR1, 50, "part")
+
+    def test_the_first_fault_of_the_list_wins_on_the_marker_line(self):
+        start = self.read(FR1).partition(LONG)[0]
+        block = "<!-- tamheed:value column=rationale -->\nx\n<!-- tamheed:end column=rationale -->\n"
+        for head, line, word in (("", 1, "label"), ("### x of FR-001\n", 2, "label"),
+                                 ("### rationale of FR-001\n", 2, "heading"),
+                                 (LONG + "\n### rationale of FR-001\n", 3, "block")):
+            text = start.replace(self.cell(start, 10), "| statement |  |").replace(
+                self.cell(start, 34), "| x | 1 |").replace(self.cell(start, 35), "| y | 1 |")
+            self.write(FR1, text + head + block)
+            self.refuses(FR1, 47 + line, word)
+
+    def cell(self, text: str, line: int) -> str:
+        return text.split("\n")[line - 1]
+
+
+class ManyRecordsTest(FolderTest):
+    """The files that hold more than one record (FORMAT.md, section 5)."""
+
+    KPI, LESSON = "column=reason record=kpi", "column=reason record=lesson"
+
+    def omission(self, name: str) -> str:
+        cell = link_cell(OMISSIONS, "column", "reason", name)
+        return (f"<!-- tamheed:record table=omissions -->\n\n| column | value |\n| --- | --- |\n"
+                f"| entity_type | {name} |\n| reason | {cell} |\n\n")
+
+    def block(self, name: str, text: str = "a\nb") -> str:
+        return (f"### reason of {name}\n\n<!-- tamheed:value column=reason record={name} -->\n{text}\n"
+                f"<!-- tamheed:end column=reason record={name} -->\n\n")
+
+    def test_the_records_and_their_blocks_in_another_order(self):
+        head = "# Omissions\n\n"
+        self.write(OMISSIONS, head + self.omission("b") + self.omission("a") + LONG + "\n\n"
+                   + self.block("b", "b\nb") + self.block("a", "a\na"))
+        self.assertEqual(mdparse.parse(self.out)["omissions"],
+                         [{"entity_type": "a", "reason": "a\na"}, {"entity_type": "b", "reason": "b\nb"}])
+        self.assertEqual([block.heading for block in mdparse.blocks(self.out)][-2:], ["reason of b", "reason of a"])
+        self.write(OMISSIONS, head + self.omission("b") + self.omission("a") + LONG + "\n\n"
+                   + self.block("a") + self.block("b"))
+        self.refuses(OMISSIONS, self.line_of(OMISSIONS, "<!-- tamheed:value column=reason record=a -->"), "order")
+
+    def test_a_record_after_the_blocks_of_another(self):
+        self.write(OMISSIONS, "# Omissions\n\n" + self.omission("a") + LONG + "\n\n" + self.block("a")
+                   + self.omission("b") + self.block("b"))
+        self.refuses(OMISSIONS, self.line_of(OMISSIONS, "<!-- tamheed:record table=omissions -->", 2), "record")
+
+    def test_a_line_between_two_records(self):
+        self.swap(OMISSIONS, "\n\n<!-- tamheed:record table=omissions -->\n\n| column | value |\n| --- | --- |\n| entity_type | lesson",
+                  "\n\ntext\n<!-- tamheed:record table=omissions -->\n\n| column | value |\n| --- | --- |\n| entity_type | lesson")
+        self.refuses(OMISSIONS, 10, "part")
+
+    def test_a_marker_that_names_no_record(self):
+        good = self.read(OMISSIONS)
+        for name in ("column=reason", "column=reason record=", "column=reason record=KPI", "column=reason record=a%zz"):
+            self.write(OMISSIONS, good.replace(self.KPI, name))
+            self.refuses(OMISSIONS, 21, "record")
+
+    def test_the_other_refusals_of_a_block(self):
+        good = self.read(OMISSIONS)
+        for old, new, line, word in (
+                ("### reason of kpi", "### reason of lesson", 21, "label"),
+                ("### reason of kpi\n", "", 20, "label"),
+                (f"end {self.KPI}", "end column=reason", 21, "end"),
+                (f"{self.LESSON} -->\nThe", f"{self.KPI} -->\nThe", 15, "block"),
+                (LONG + "\n\n", "", 19, "heading"),
+                ("omissions.md#reason%20of%20kpi", "omissions.md#reason%20of%20lesson", 8, "link")):
+            with self.subTest(word=word, line=line):
+                self.write(OMISSIONS, good)
+                self.swap(OMISSIONS, old, new)
+                self.refuses(OMISSIONS, line, word)
+
+    def test_a_marker_of_a_file_with_one_record_names_no_record(self):
+        for file, name, line in ((PACKAGE, "column=mvp_definition", 13), (FR10, "column=id", 7)):
+            self.write(file, self.read(file).replace(name, name + " record=golden"))
+            self.refuses(file, line, "block")
+            shutil.copyfile(EXPORT / file, self.out / file)
+
+    def keyed(self, link_name: str, value: str) -> str:
+        """Give an omission whose key is in a block of its own."""
+        name, key = link_name, link_cell(OMISSIONS, "column", "entity_type", link_name)
+        file_form = name.replace("|", "%7C")
+        reason = link_cell(OMISSIONS, "column", "reason", name)
+        return (f"# Omissions\n\n<!-- tamheed:record table=omissions -->\n\n| column | value |\n| --- | --- |\n"
+                f"| entity_type | {key} |\n| reason | {reason} |\n\n{LONG}\n\n"
+                f"### entity_type of {file_form}\n\n<!-- tamheed:value column=entity_type record={file_form} -->\n{value}\n"
+                f"<!-- tamheed:end column=entity_type record={file_form} -->\n\n" + self.block(file_form))
+
+    def test_a_primary_key_in_a_block(self):
+        self.write(OMISSIONS, self.keyed("a|b", "a|b"))
+        self.assertEqual(mdparse.parse(self.out)["omissions"], [{"entity_type": "a|b", "reason": "a\nb"}])
+        self.write(OMISSIONS, self.keyed("a|b", "a|c"))
+        self.refuses(OMISSIONS, 7, "link")  # the heading is not the one of the value
+        self.write(OMISSIONS, self.keyed("a|b", "a|b").replace("entity_type%20of%20a%257Cb", "entity_type%20of%20a%7Cb"))
+        self.refuses(OMISSIONS, 7, "link")
+
+    def test_the_name_of_the_package_in_a_block(self):
+        text = self.read(PACKAGE).replace("| name | golden |", f"| name | {link_cell(PACKAGE, 'column', 'name', 'a|b')} |")
+        text = text.replace("of%20golden", "of%20a%257Cb").replace("of golden", "of a%7Cb").replace(
+            LONG + "\n", LONG + "\n\n### name of a%7Cb\n\n<!-- tamheed:value column=name -->\na|b\n<!-- tamheed:end column=name -->\n")
+        self.write(PACKAGE, text)
+        self.assertEqual(self.value("packages", 0, "name"), "a|b")
+
+
+class BlocksTest(FolderTest):
+    def test_the_golden_export(self):
+        got = mdparse.blocks(EXPORT)
+        # A stored text can hold a `### ` line. The heading of a block has the opening marker two lines below.
+        want = [(path.relative_to(EXPORT).as_posix(), heading) for table in [*FAMILIES, "."]
+                for path in ([EXPORT / file for file in (PACKAGE, REGISTRY, OMISSIONS)] if table == "."
+                             else sorted((EXPORT / "data" / table).glob("*.md")))
+                for heading in re.findall("^### (.*)\n\n<!-- tamheed:value ", path.read_text(encoding="utf-8"), re.M)]
+        self.assertGreater(len(want), 15)
+        self.assertEqual([(block.file, block.heading) for block in got], want)
+        for block in got:
+            line = (EXPORT / block.file).read_text(encoding="utf-8").split("\n")[block.line - 1]
+            shown = block.shown if block.form == "fenced" else block.shown + "\u2026"
+            self.assertIn(f"| [{shown}]({link_target(block.file.rsplit('/', 1)[-1])}#{anchor(block.heading)}) |", line)
+
+    def test_the_parts_of_a_block(self):
+        got = [block for block in mdparse.blocks(EXPORT) if block.file in (FR2, NFR1, OMISSIONS)]
+        self.assertIn(Block(FR2, 11, "rationale of FR-002", "marked", "This value ends with a newline.",
+                            "This value ends with a newline.\n"), got)
+        self.assertIn(Block(NFR1, 9, "title of NFR-1", "fenced", "(fenced)", '```json\n"p95\\runder 200 ms"\n```'), got)
+        self.assertEqual([block.line for block in got if block.file == OMISSIONS], [8, 15])
+
+    def test_one_ellipsis_leaves_the_preview(self):
+        self.swap(FR2, "ends with a newline.\u2026]", "ends\u2026\u2026]")
+        self.assertIn("This value ends\u2026", [block.shown for block in mdparse.blocks(self.out)])
+
+    def test_the_refusals_are_those_of_parse(self):
+        for case in CASES:
+            with self.subTest(case["file"]):
+                before = (self.out / case["as"]).read_bytes()
+                shutil.copyfile(GOLDEN / "malformed" / case["file"], self.out / case["as"])
+                self.refuses(case["as"], case["line"], case["reason"], mdparse.blocks)
+                (self.out / case["as"]).write_bytes(before)
 
 
 class PlaceTest(FolderTest):
@@ -934,6 +1189,27 @@ class GrowthTest(FolderTest):
         self.grows_with_the_size(lambda size: self.parses_only(
             AC1, good.replace("[FR-001](../requirements/FR-001.md)", "[" + "](/" * size, 1)), 8000)
 
+    def test_a_long_link_cell(self):
+        good = self.read(FR1)
+        for old, start in (("| Triage each email |", "| "), ('| "ops" |', "| ")):
+            for cell in (lambda size: "[" + "](" * size + ")", lambda size: "[" * size + "\u2026](" + ")" * size,
+                         lambda size: "[" + "x\u2026](FR-001.md#" * size + ")"):
+                self.grows_with_the_size(lambda size: self.parses_only(
+                    FR1, good.replace(old, f"{start}{cell(size)} |", 1)), 20_000)
+
+    def test_many_cells_of_a_record_with_a_long_name(self):
+        """The name of the record comes from a link, so a file can hold a very long one."""
+        def prepare(size: int) -> Callable[[], object]:
+            name = "n" * 20 * size
+            rows = "".join(f"| k{n} | [x\u2026](registry.md#x) |\n" for n in range(size))
+            blocks = "".join(f"### x\n<!-- tamheed:value field=k{n} record={name if not n else 'x'} -->\n" for n in range(size))
+            return self.parses_only(REGISTRY, (
+                "# Registry\n<!-- tamheed:record table=entity_types -->\n| column | value |\n| - | - |\n"
+                f"| type_id | {link_cell(REGISTRY, 'column', 'type_id', name)} |\n| label | x |\n| id_prefix | x |\n"
+                "| generation_class | x |\n| custom_attributes | (fields) |\n\n| custom field | value |\n| - | - |\n"
+                f"{rows}\n{LONG}\n{blocks}"))
+        self.grows_with_the_size(prepare, 1000)
+
     def test_many_opening_markers(self):
         good = self.read(FR1)
         self.grows_with_the_size(lambda size: self.parses_only(
@@ -948,7 +1224,7 @@ class GrowthTest(FolderTest):
         good = self.read(FR1)
 
         def prepare(size: int) -> Callable[[], object]:
-            cells = "".join(f"| key {n} | (long) |\n" for n in range(size))
+            cells = "".join(f"| key {n} | {link_cell(FR1, 'field', f'key {n}', 'FR-001')} |\n" for n in range(size))
             blocks = "".join(f"<!-- tamheed:value field=key%20{n} -->\n" for n in reversed(range(size)))
             return self.parses_only(FR1, good.replace('| owner | "ops" |\n', cells, 1) + blocks)
         self.grows_with_the_size(prepare, 4000)
@@ -981,7 +1257,8 @@ class GrowthTest(FolderTest):
         good = self.read(FR1)
         peaks = []
         for size in (300, 1200):
-            cells = f"| {'k' * 40 * size} | (long) |\n" + "".join(f"| key {n} | (long) |\n" for n in range(size))
+            keys = ["k" * 40 * size, *(f"key {n}" for n in range(size))]
+            cells = "".join(f"| {key} | {link_cell(FR1, 'field', key, 'FR-001')} |\n" for key in keys)
             blocks = "".join(f"<!-- tamheed:value field=key%20{n} -->\n" for n in range(size))
             call = self.parses_only(FR1, good.replace('| owner | "ops" |\n', cells, 1) + blocks)
             tracemalloc.start()

@@ -175,6 +175,10 @@
     "lessons": [],
     "omissions": [
       {
+        "entity_type": "kpi",
+        "reason": "No measure is agreed yet.\n\n<pre>\nThis tag never closes, and the table of the next record must still show."
+      },
+      {
         "entity_type": "lesson",
         "reason": "The work has not started, so it has taught nothing yet. The first lesson comes with the first closed slice, and this row goes then."
       }
@@ -332,6 +336,25 @@
         "source_span": "brief L13",
         "statement": "The text below opens a code fence and never closes it.\n\n```\nthis line is code",
         "title": "A value with a fence that never closes",
+        "verification_method": null
+      },
+      {
+        "custom_attributes": "{\"statement\": \"A field with the name of a column.\\nIt has two lines.\", \"Owner\": \"The first of two keys that differ only in letter case.\\nIt has two lines.\", \"owner\": \"The second of two keys that differ only in letter case.\\nIt has two lines.\", \"found_by\": \"A key with an underscore.\\nIt has two lines.\", \"found-by\": \"A key with a hyphen.\\nIt has two lines.\", \"**priority**\": \"A key that a viewer reads as bold text.\\nIt has two lines.\", \"a#b ^1 50%\": \"A key with characters that a link cannot hold.\\nIt has two lines.\"}",
+        "disposition": null,
+        "disposition_reason_ref": null,
+        "id": "FR-004",
+        "introduced_in": 1,
+        "kind": "functional",
+        "last_referenced": null,
+        "lifecycle_status": "Draft",
+        "mvp": 0,
+        "priority": null,
+        "rationale": "## A heading at the start\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nThe text after the table is long enough to make this value a block of its own, with more than one line.",
+        "retired_in": null,
+        "source_kind": "brief",
+        "source_span": "brief L14",
+        "statement": "Cost is $$5 or more, and a note %%hidden%% follows the `code` name.\n\n### rationale of FR-004\n\nA link to the rationale lands on this heading, the first one.",
+        "title": "Texts and keys that try the links",
         "verification_method": null
       },
       {

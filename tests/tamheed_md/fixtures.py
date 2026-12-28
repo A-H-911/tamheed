@@ -259,6 +259,18 @@ _HOSTILE_TEXT = {
     # 30 levels: the engine refuses a value that nests deeper than 32
     "FR-041": {"custom_attributes": '{"a":' + "[" * 30 + "]" * 30 + "}"},
     "FR-042": {"statement": "<script>alert(1)</script>\n\n![[embed]]\n\n%%hidden%%\n\n$$x^2$$"},
+    # format 2: keys and texts that try the link of a cell and the heading of a block
+    "FR-043": {"custom_attributes": {
+        "statement": "A field with the name of a column.\nIt has two lines.",
+        "Owner": "The first of two keys that differ only in letter case.\nIt has two lines.",
+        "owner": "The second of two keys that differ only in letter case.\nIt has two lines.",
+        "found_by": "A key with an underscore.\nIt has two lines.",
+        "found-by": "A key with a hyphen.\nIt has two lines.",
+        "**priority**": "A key that a viewer reads as bold text.\nIt has two lines.",
+        "a#b ^1 50% %% $$": "A key with characters that a link cannot hold.\nIt has two lines."}},
+    "FR-044": {"statement": "Cost is $$5 or more, and %%a note\n\n<pre>\nThis tag never closes.\n\n"
+                            "### rationale of FR-044\n\nA heading that a later block has too.",
+               "rationale": "## A heading at the start\n\n| a | b |\n| --- | --- |\n\n" + "A long line. " * 20},
 }
 
 

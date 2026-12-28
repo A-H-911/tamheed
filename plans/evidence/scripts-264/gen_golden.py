@@ -92,7 +92,10 @@ TABLES: dict[str, list[dict]] = {
                 {"name": "owner_team"}, {"name": "a|b"}]})),
         row("entity_types", type_id="slice", label="Slice", id_prefix="SL-", generation_class="Conditional"),
     ],
-    "omissions": [row("omissions", entity_type="lesson",
+    "omissions": [row("omissions", entity_type="kpi",
+                      reason="No measure is agreed yet.\n\n<pre>\nThis tag never closes, and the table of the"
+                             " next record must still show."),
+                  row("omissions", entity_type="lesson",
                       reason="The work has not started, so it has taught nothing yet. The first lesson"
                              " comes with the first closed slice, and this row goes then.")],
     "requirements": [
@@ -115,6 +118,22 @@ TABLES: dict[str, list[dict]] = {
             statement="The text below opens a code fence and never closes it.\n\n```\nthis line is code",
             rationale="This value comes after the open fence.\nA viewer shows it as text.",
             mvp=0, lifecycle_status="Draft", source_kind="brief", source_span="brief L13", introduced_in=1),
+        # ruling 15: a text with a heading that equals a later generated one, a field with the name
+        # of a column, keys that differ only in letter case or in punctuation, and odd keys
+        row("requirements", id="FR-004", kind="functional", title="Texts and keys that try the links",
+            statement="Cost is $$5 or more, and a note %%hidden%% follows the `code` name.\n\n"
+                      "### rationale of FR-004\n\nA link to the rationale lands on this heading, the first one.",
+            rationale="## A heading at the start\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nThe text after the table"
+                      " is long enough to make this value a block of its own, with more than one line.",
+            mvp=0, lifecycle_status="Draft", source_kind="brief", source_span="brief L14", introduced_in=1,
+            custom_attributes=md.fields_text({
+                "statement": "A field with the name of a column.\nIt has two lines.",
+                "Owner": "The first of two keys that differ only in letter case.\nIt has two lines.",
+                "owner": "The second of two keys that differ only in letter case.\nIt has two lines.",
+                "found_by": "A key with an underscore.\nIt has two lines.",
+                "found-by": "A key with a hyphen.\nIt has two lines.",
+                "**priority**": "A key that a viewer reads as bold text.\nIt has two lines.",
+                "a#b ^1 50%": "A key with characters that a link cannot hold.\nIt has two lines."})),
         row("requirements", id="FR-9/x", kind="functional", title="An id that needs an encoded file name",
             mvp=0, lifecycle_status="Draft", source_kind="brief", source_span="brief L11", introduced_in=1,
             custom_attributes="{}"),

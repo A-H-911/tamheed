@@ -1,4 +1,4 @@
-"""Compare an exported folder with its store (FORMAT.md, sections 5 to 10).
+"""Compare an exported folder with its store, or with its own records (FORMAT.md, sections 5 to 12).
 
 The check builds a fresh export in memory and compares the folder with it. A finding names a
 place: the file, the table, the id and the column. It never holds the value of a column.
@@ -11,15 +11,17 @@ import posixpath
 from pathlib import Path, PurePosixPath
 from typing import Iterator, NamedTuple
 
-from tamheed_md import (MARK, Files, Row, Snapshot, Tables, export, facts, file_name, is_link, mdparse,
-                        name_text, one_line)
+from tamheed_md import (MARK, Block, Files, Row, Snapshot, Tables, export, facts, file_name, is_link, mdparse,
+                        name_text, one_line, preview_fits)
 
 _RULES = "reference/rules.json"
+_MANIFEST = "reference/manifest.json"
 _EDGES = "trace_edges"
 # The file of each table that is not a family.
 _RECORD_FILES = {"packages": "data/package.md", "entity_types": "data/registry.md",
                  "omissions": "data/omissions.md", _EDGES: "data/trace-edges.md"}
 _LEFT_OUT = " (left out)"
+_DIFFERS = "the file differs from a fresh export"
 _NOT_COMPARED = ("data: the rows and the built blocks were not compared."
                  " Correct the findings above, then run the check again")
 
@@ -28,7 +30,7 @@ class Report(NamedTuple):
     """The result of a check. `code` is 0 for clean, 1 for differences, 2 for a check that did not run."""
     code: int
     findings: list[str]
-    notes: list[str] = []  # what the check did not read. A note does not change the code
+    notes: list[str] = []  # what was not read, and each lost link. A note does not change the code
 
 
 class _Walk(NamedTuple):
@@ -42,9 +44,11 @@ class _Stopped(Exception):
     """The check cannot run. The text is the reason."""
 
 
-def validate(out_dir: str | os.PathLike, package_dir: str | os.PathLike,
+def validate(out_dir: str | os.PathLike, package_dir: str | os.PathLike | None = None,
              pages_for: export.PagesFor | None = None) -> Report:
-    """Compare an exported folder with the store of a package."""
+    """Compare an exported folder with the store of a package. With no package, use its own records."""
+    if package_dir is None:
+        return _validate_alone(Path(out_dir), pages_for)
     try:
         snapshot = export.read_store(package_dir)
     except (export.Refused, OSError) as error:
@@ -65,13 +69,48 @@ def validate_snapshot(out_dir: str | os.PathLike, snapshot: Snapshot,
         rules = facts.rules()
         expected = export.expected_files(snapshot, rules, pages_for)
         _check_versions(root, rules)
-        walk = _walk(root)
-        notes += [one_line(note) for note in walk.notes]
-        for finding in _compare(root, snapshot, rules, expected, walk):
+        found = walk(root)
+        notes += [one_line(note) for note in found.notes]
+        for finding in _compare(root, snapshot, rules, expected, found, notes):
             findings.append(one_line(finding))
     except (export.Refused, _Stopped, OSError) as error:
         return Report(2, [*findings, _stop_line(error)], notes)
     return Report(1 if findings else 0, findings, notes)
+
+
+def _validate_alone(root: Path, pages_for: export.PagesFor | None) -> Report:
+    """Compare a folder with its own records. A manifest that is old gives a note and no finding."""
+    from tamheed_md import rebuild  # not at the top: `rebuild` imports this module
+
+    notes: list[str] = []
+    try:
+        try:
+            snapshot, notes = rebuild.folder_snapshot(root)
+        except mdparse.Malformed as error:
+            _check_versions(root, facts.rules())
+            return Report(1, [one_line(line) for line in _malformed(error)], [*map(one_line, walk(root).notes)])
+        _check_versions(root, facts.rules())
+        lost = [*map(one_line, _lost_references(root, snapshot, facts.rules()))]
+        if lost:  # the writer refuses such records, so there is no fresh export
+            return Report(1, [*lost, _NOT_COMPARED], notes)
+        report = validate_snapshot(root, snapshot, pages_for)
+    except UnicodeEncodeError:
+        return Report(2, [_stop_line(_Stopped("a text of the folder has no UTF-8 form"))], notes)
+    except (export.Refused, _Stopped, OSError) as error:
+        return Report(2, [_stop_line(error)], notes)
+    findings = [finding for finding in report.findings if finding != f"{_MANIFEST}: {_DIFFERS}"]
+    if len(findings) < len(report.findings):
+        report.notes.append(f"{_MANIFEST}: older than the folder, and rebuild writes it again")
+    code = report.code if findings else 0  # a check that stopped has the line of its reason
+    # The two lists hold the same note for a folder that is not checked.
+    return Report(code, findings, [*dict.fromkeys((*notes, *report.notes))])
+
+
+def _malformed(error: mdparse.Malformed) -> tuple[str, str]:
+    """Give the findings for a file that is not in the format."""
+    # The rest of the reason can hold a text of the file. The word alone does not.
+    word = error.reason.split(":")[0]
+    return f"{error.file}, line {error.line}: the file is not in the format ({word})", _NOT_COMPARED
 
 
 def _stop_line(error: Exception) -> str:
@@ -94,7 +133,9 @@ def _check_versions(root: Path, rules: dict) -> None:
         raise _Stopped(f"the versions in {_RULES} are not the versions of this build")
 
 
-def _compare(root: Path, snapshot: Snapshot, rules: dict, expected: Files, walk: _Walk) -> Iterator[str]:
+def _compare(root: Path, snapshot: Snapshot, rules: dict, expected: Files, walk: _Walk,
+             notes: list[str]) -> Iterator[str]:
+    """Give each finding, and add the notes on the value blocks to `notes`."""
     present, links, _ = walk
     yield from (f"{name}: a symbolic link or a junction, and an export holds none" for name in sorted(links))
     yield from (f"{name}: the export does not have this file" for name in sorted(present - expected.keys()))
@@ -102,7 +143,7 @@ def _compare(root: Path, snapshot: Snapshot, rules: dict, expected: Files, walk:
                 if links.isdisjoint((name, *map(str, PurePosixPath(name).parents))))
     changed = {name: text for name in sorted(present & expected.keys())
                if (text := _lines((root / name).read_bytes())) != _lines(expected[name])}
-    yield from (f"{name}: the file differs from a fresh export" for name in changed if not name.startswith("data/"))
+    yield from (f"{name}: {_DIFFERS}" for name in changed if not name.startswith("data/"))
     try:
         # The reader needs the whole folder, and rules that this build wrote.
         if links or _RULES in changed:
@@ -110,15 +151,15 @@ def _compare(root: Path, snapshot: Snapshot, rules: dict, expected: Files, walk:
                 _check_rules(root)
             yield _NOT_COMPARED
             return
-        tables, blocks = mdparse.parse(root), mdparse.built(root)
+        tables, blocks, values = mdparse.parse(root), mdparse.built(root), mdparse.blocks(root)
     except mdparse.Malformed as error:
-        # The rest of the reason can hold a text of the file. The word alone does not.
-        word = error.reason.split(":")[0]
-        yield f"{error.file}, line {error.line}: the file is not in the format ({word})"
-        yield _NOT_COMPARED
+        yield from _malformed(error)
         return
     yield from _rows(tables, snapshot.tables, rules)
     yield from _blocks(blocks, expected, present)
+    yield from (f"{block.file}, line {block.line}: the preview of {block.heading} does not fit its text"
+                for block in values if block.form == "marked" and not preview_fits(block.shown, block.text))
+    notes += map(one_line, _lost_links(values))
     left_out = {item[:3] for item in snapshot.left_out}
     for name, text in changed.items():
         if name.startswith("data/"):
@@ -138,7 +179,7 @@ def _check_rules(root: Path) -> None:
         raise _Stopped(f"{_RULES} does not have the shape of the format") from error
 
 
-def _walk(root: Path) -> _Walk:
+def walk(root: Path) -> _Walk:
     """List the folder. No link is entered. A folder whose name starts with a dot gives a note.
 
     `os.walk` is not in use here: its answer for a junction and for a symbolic link differs.
@@ -234,7 +275,52 @@ def _block(content: bytes, name: str) -> bytes:
     return rest.partition(f"\n{MARK}end-built name={name} -->\n".encode("ascii"))[0] + b"\n"
 
 
+def _lost_links(blocks: list[Block]) -> Iterator[str]:
+    """Give a note for each block that has an equal heading line before its own in the file.
+
+    A viewer takes the first of two equal headings, and it ignores the letter case.
+    """
+    seen: set[tuple[str, str]] = set()  # the file and the text of each heading line so far
+    for block in blocks:
+        place = (block.file, block.heading.lower())
+        if place in seen:
+            yield f'{block.file}: a link to "{block.heading}" lands on another heading'
+        seen.add(place)
+        if block.form == "marked":
+            seen.update((block.file, _heading_text(line).lower()) for line in block.text.split("\n"))
+
+
+def _heading_text(line: str) -> str:
+    """Give the text of a heading line of a value. Give the empty text for each other line."""
+    body = line.lstrip(" ")
+    text = body.lstrip("#")
+    if len(line) - len(body) > 3 or not 1 <= len(body) - len(text) <= 6 or not text.startswith((" ", "\t")):
+        return ""
+    text = text.strip(" \t")
+    start = text.rstrip("#")  # a run of `#` at the end is no text when a space or a tab stands before it
+    return start.rstrip(" \t") if start.endswith((" ", "\t")) else text
+
+
 # --------------------------------------------------------------------------- the references
+
+def _lost_references(root: Path, snapshot: Snapshot, rules: dict) -> Iterator[str]:
+    """Give each reference and each edge end of a folder that names no record of the folder."""
+    ids = {family["table"]: {row["id"] for row in snapshot.tables[family["table"]]} for family in rules["families"]}
+    known = set().union(*ids.values())
+    left_out = {item[:3] for item in snapshot.left_out}
+    for item in sorted(rules["references"], key=lambda item: (item["table"], item["column"])):
+        table, column, target = item["table"], item["column"], item["target"]
+        for row in snapshot.tables[table]:
+            # A target that is no family is `entity_index`: the reference can name each record.
+            if row[column] is None or row[column] in ids.get(target, known) or (table, row["id"], column) in left_out:
+                continue
+            name = file_name(row["id"])
+            yield f"data/{table}/{name}.md: table {table}, id {name}, column {column}: the link has no file"
+    if any(edge[end] not in known for edge in snapshot.tables[_EDGES] for end in ("from_id", "to_id")):
+        name = _RECORD_FILES[_EDGES]
+        text = _lines((root / name).read_bytes()).decode("utf-8")
+        yield from _references(name, text, left_out, rules, walk(root).present)
+
 
 def _references(name: str, text: str, left_out: set[tuple], rules: dict, present: set[str]) -> Iterator[str]:
     """Check the reference cells of one file of the folder.

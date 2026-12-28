@@ -3,68 +3,74 @@
   "cases": [
     {
       "as": "data/requirements/FR-002.md",
-      "file": "long-with-no-block.md",
+      "file": "link-cell-with-no-block.md",
       "line": 9,
       "reason": "block"
     },
     {
       "as": "data/requirements/FR-001.md",
       "file": "block-with-no-cell.md",
-      "line": 65,
+      "line": 67,
       "reason": "block"
     },
     {
       "as": "data/requirements/FR-001.md",
       "file": "two-blocks-for-one-cell.md",
-      "line": 65,
+      "line": 67,
       "reason": "block"
     },
     {
       "as": "data/requirements/FR-002.md",
       "file": "block-out-of-order.md",
-      "line": 36,
+      "line": 38,
       "reason": "order"
     },
     {
       "as": "data/requirements/FR-001.md",
       "file": "links-block-after-a-value-block.md",
-      "line": 52,
+      "line": 54,
       "reason": "order"
     },
     {
       "as": "data/requirements/FR-001.md",
       "file": "simple-text-in-a-block.md",
-      "line": 65,
+      "line": 67,
       "reason": "form"
     },
     {
       "as": "data/requirements/NFR-1.md",
       "file": "fence-too-long.md",
-      "line": 43,
+      "line": 45,
       "reason": "form"
     },
     {
       "as": "data/requirements/FR-001.md",
       "file": "block-with-no-end.md",
-      "line": 50,
+      "line": 52,
       "reason": "end"
     },
     {
       "as": "data/requirements/FR-001.md",
-      "file": "block-with-no-label.md",
-      "line": 48,
-      "reason": "label"
-    },
-    {
-      "as": "data/requirements/FR-001.md",
-      "file": "label-of-another-column.md",
+      "file": "block-with-no-heading.md",
       "line": 50,
       "reason": "label"
     },
     {
       "as": "data/requirements/FR-001.md",
-      "file": "label-with-the-encoded-key.md",
-      "line": 65,
+      "file": "heading-of-another-column.md",
+      "line": 52,
+      "reason": "label"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "the-bold-label-of-format-1.md",
+      "line": 52,
+      "reason": "label"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "heading-with-the-key-as-it-is.md",
+      "line": 67,
       "reason": "label"
     },
     {
@@ -106,7 +112,7 @@
     {
       "as": "data/requirements/FR-001.md",
       "file": "line-in-no-part.md",
-      "line": 48,
+      "line": 50,
       "reason": "part"
     },
     {
@@ -172,7 +178,7 @@
     {
       "as": "data/requirements/FR-002.md",
       "file": "fenced-cell-with-a-block-that-is-no-fence.md",
-      "line": 42,
+      "line": 44,
       "reason": "form"
     },
     {
@@ -184,7 +190,7 @@
     {
       "as": "data/requirements/FR-003.md",
       "file": "closing-fence-with-no-end-marker.md",
-      "line": 35,
+      "line": 37,
       "reason": "end"
     },
     {
@@ -196,7 +202,7 @@
     {
       "as": "data/requirements/FR-001.md",
       "file": "field-blocks-in-another-order.md",
-      "line": 65,
+      "line": 67,
       "reason": "order"
     },
     {
@@ -234,6 +240,60 @@
       "file": "edge-end-that-is-not-a-link.md",
       "line": 5,
       "reason": "link"
+    },
+    {
+      "as": "data/requirements/FR-002.md",
+      "file": "the-word-long-of-format-1.md",
+      "line": 9,
+      "reason": "form"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "link-cell-with-the-anchor-of-another-block.md",
+      "line": 10,
+      "reason": "link"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "link-cell-with-another-file.md",
+      "line": 10,
+      "reason": "link"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "link-cell-with-no-ellipsis.md",
+      "line": 10,
+      "reason": "form"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "no-long-texts-line.md",
+      "line": 50,
+      "reason": "heading"
+    },
+    {
+      "as": "data/requirements/FR-001.md",
+      "file": "a-second-long-texts-line.md",
+      "line": 65,
+      "reason": "heading"
+    },
+    {
+      "as": "data/requirements/FR-9%2Fx.md",
+      "file": "long-texts-line-with-no-block.md",
+      "line": 37,
+      "reason": "heading"
+    },
+    {
+      "as": "data/registry.md",
+      "file": "marker-with-no-record.md",
+      "line": 111,
+      "reason": "record"
+    },
+    {
+      "as": "data/registry.md",
+      "file": "marker-of-a-record-that-the-file-does-not-hold.md",
+      "line": 111,
+      "reason": "record"
     }
   ]
 }

@@ -1,8 +1,9 @@
 """Read an exported folder back into rows (FORMAT.md, sections 2 to 8).
 
-`parse` gives the rows of the records. `built` gives the text of the built blocks as it is
-in the folder. The reader collects each fault of a file and raises the one on the lowest
-line. The reason of a fault starts with the word that FORMAT.md, section 5.6, gives for it.
+`parse` gives the rows of the records, and `blocks` gives their value blocks. `built` gives the
+text of the built blocks as it is in the folder. The reader collects each fault of a file and
+raises the one on the lowest line. The reason of a fault starts with the word that FORMAT.md,
+section 5.6, gives for it.
 """
 from __future__ import annotations
 
@@ -15,8 +16,8 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Collection, NamedTuple
 
-from tamheed_md import (MARK, Files, Row, Tables, Written, fields_of, fields_text, file_name, in_id_order,
-                        is_link, is_simple, link_target, name_text, one_line, target_name)
+from tamheed_md import (MARK, Block, Files, Row, Tables, Written, anchor, block_heading, fields_of, fields_text,
+                        file_name, in_id_order, is_link, is_simple, link_target, name_text, one_line, target_name)
 from tamheed_md import codec
 
 _RULES = "reference/rules.json"
@@ -27,13 +28,16 @@ _PACKAGE = ("packages", "data/package.md", "# Package")
 _COLUMN_HEADER = ["column", "value"]
 _FIELD_HEADER = ["custom field", "value"]
 _LEFT_OUT = " (left out)"  # the end of a reference to a row that the export leaves out
-_BLOCK_FORMS = {"(long)": "marked", "(fenced)": "fenced"}
+_LONG_TEXTS = "## Long texts"
+_FENCED = "(fenced)"  # the text of the link to a fenced block
+_MORE = "\u2026"       # the end of the text of the link to a marked block
 
 _TABLE_NAME = re.compile("[a-z_]+")
 _RECORD = re.compile(f"{MARK}record table=(.*) -->")
 _VALUE = re.compile(f"{MARK}value ((?:column|field)=.*) -->")
 _BUILT = re.compile(f"{MARK}built name=(.*) -->")
-_LABEL = re.compile(r"\*\*(?:column|field): .*\*\*")
+# A heading line of each level, and the bold label of format 1. Before a marker, it is the heading of the block.
+_HEADING = re.compile(r"#{1,6}[ \t].*|\*\*(?:column|field): .*\*\*")
 _FENCE = re.compile("(`{3,})(?:text|json)")
 _SHOWN = 80  # a reason holds this many characters of a name from `rules.json` at most
 _DELIMITER = re.compile(r"[ \t]*:?-+:?[ \t]*")
@@ -66,6 +70,8 @@ class _Cell(NamedTuple):
     store: dict[str, Any]
     key: str
     sql_type: str | None  # None for a custom field
+    shown: str = ""   # the text of the link in the cell, with no ellipsis
+    target: str = ""  # the target of that link
 
 
 class _File:
@@ -73,6 +79,7 @@ class _File:
 
     def __init__(self, root: Path, name: str) -> None:
         self.name = name
+        self.base = link_target(name.rsplit("/", 1)[-1])  # the name of the file in a link to its own headings
         self.faults: list[tuple[int, str]] = []
         self._places: dict[str, list[int]] = {}
         if os.path.islink(root / name):  # `_is_file` finds a junction, which is a folder
@@ -126,38 +133,63 @@ class _File:
 class _Record:
     """One record while the reader builds it."""
 
-    def __init__(self, table: str, start: int) -> None:
+    def __init__(self, table: str, start: int, name: str) -> None:
         self.table = table
         self.start = start
+        self.name = name                    # the value of the first column, as the headings give it
         self.row: Row = {}
         self.fields: dict[str, Any] = {}
         self.read: dict[str, int] = {}      # each column that has its value, with its line
         self.cells: dict[str, _Cell] = {}   # each cell that asks for a block, by its marker name
-        # The marker names that have no block yet, in order. This type gives the first one at once.
-        self.waiting: OrderedDict[str, None] = OrderedDict()
         self.fields_line: int | None = None
+        self.header: int | None = None      # the place of the field table
         self.links: bytes | None = None
-        self.values = False                 # true after the first value block
+        self.blocks: list[Block] = []
+
+
+class _Body:
+    """The records of one file while the reader builds them, and where it is in the value blocks."""
+
+    def __init__(self, many: bool) -> None:
+        self.many = many
+        self.records: list[_Record] = []
+        self.names: dict[str, _Record] = {}  # the word after `record=` in a marker, to its record
+        # The blocks that did not come yet, in order. This type gives the first one at once.
+        self.waiting: OrderedDict[tuple[int, str], _Cell] = OrderedDict()
+        self.lost: set[str] = set()          # the names of the blocks whose marker names no record
+        self.long_texts: int | None = None   # the place of the line `## Long texts`
+        self.values = False                  # true after the first value block
 
 
 # --------------------------------------------------------------------------- the interface
 
 def parse(out_dir: str | Path) -> Tables:
     """Give the rows of an exported folder, in the order of FORMAT.md, section 8."""
-    root = Path(out_dir)
+    return _read(Path(out_dir))[0]
+
+
+def blocks(out_dir: str | Path) -> list[Block]:
+    """Give each value block of the files that `parse` reads, with the same refusals."""
+    return _read(Path(out_dir))[1]
+
+
+def _read(root: Path) -> tuple[Tables, list[Block]]:
     rules = read_rules(root)
     tables: Tables = {table: [] for table in rules.columns}
+    found: list[Block] = []
     for table in rules.families:
-        rows = {str(record.row["id"]): record.row
-                for _, record in _entities(root, table, rules)}
+        records = [record for _, record in _entities(root, table, rules)]
+        rows = {str(record.row["id"]): record.row for record in records}
         tables[table] = [rows[entity_id] for entity_id in in_id_order(rows)]
+        found.extend(block for record in records for block in record.blocks)
     for table, name, heading in (_PACKAGE, _REGISTRY, _OMISSIONS):
         if _is_file(root, name):
-            tables[table] = _records(_File(root, name), table, heading, rules)
+            tables[table], more = _records(_File(root, name), table, heading, rules)
+            found.extend(more)
     table, name, heading = _EDGES
     if _is_file(root, name):
         tables[table] = _edges(_File(root, name), table, heading, rules)
-    return tables
+    return tables, found
 
 
 def built(out_dir: str | Path) -> Files:
@@ -274,7 +306,7 @@ def _entities(root: Path, table: str, rules: _Rules) -> list[tuple[str, _Record]
 
 def _entity(file: _File, table: str, name: str, rules: _Rules) -> _Record:
     file.heading(f"# {name}")
-    record = _one_record(file, table, rules, entity=True)
+    record = _one_record(file, table, rules, name)
     if "id" in record.read and not _names(record.row["id"], name):
         file.fault(record.read["id"], "name", "the id does not give the name of the file")
     file.check()
@@ -288,29 +320,22 @@ def _names(entity_id: object, name: str) -> bool:
         return False
 
 
-def _one_record(file: _File, table: str, rules: _Rules, entity: bool) -> _Record:
-    """Read the record of a file that holds one record."""
+def _one_record(file: _File, table: str, rules: _Rules, entity: str | None) -> _Record:
+    """Read the record of a file that holds one record. `entity` is the name of an entity file."""
     at = _record_start(file, 1)
     if at == len(file.lines):
         file.fault(at, "record", "the file holds no record")
         file.check()
-    record, at = _record(file, at, table, rules, entity)
-    if at < len(file.lines):
-        file.fault(at, "record", "the file must hold one record")
-    return record
+    return _file_records(file, at, table, rules, entity, many=False)[0]
 
 
-def _records(file: _File, table: str, heading: str, rules: _Rules) -> list[Row]:
-    """Read `package.md`, `registry.md` or `omissions.md`."""
+def _records(file: _File, table: str, heading: str, rules: _Rules) -> tuple[list[Row], list[Block]]:
+    """Read `package.md`, `registry.md` or `omissions.md`. Give the rows, and the value blocks."""
     file.heading(heading)
     if table == _PACKAGE[0]:
-        records = [_one_record(file, table, rules, entity=False)]
+        records = [_one_record(file, table, rules, entity=None)]
     else:
-        records = []
-        at = _record_start(file, 1)
-        while at < len(file.lines):
-            record, at = _record(file, at, table, rules, entity=False)
-            records.append(record)
+        records = _file_records(file, _record_start(file, 1), table, rules, entity=None, many=True)
     key = next(column["name"] for column in rules.columns[table] if column["pk"])
     rows: dict[str, Row] = {}
     for record in records:
@@ -323,7 +348,7 @@ def _records(file: _File, table: str, heading: str, rules: _Rules) -> list[Row]:
             file.fault(record.start, "key", "a second record has the same primary key")
         rows[str(value)] = record.row
     file.check()
-    return [rows[value] for value in sorted(rows)]
+    return [rows[value] for value in sorted(rows)], [block for record in records for block in record.blocks]
 
 
 def _record_start(file: _File, at: int) -> int:
@@ -367,29 +392,93 @@ def _edges(file: _File, table: str, heading: str, rules: _Rules) -> list[Row]:
 
 # --------------------------------------------------------------------------- a record
 
-def _record(file: _File, at: int, table: str, rules: _Rules, entity: bool) -> tuple[_Record, int]:
-    """Read the record that starts at a marker line. Give the place after it too."""
-    record = _Record(table, at)
+def _file_records(file: _File, at: int, table: str, rules: _Rules, entity: str | None, many: bool) -> list[_Record]:
+    """Read the records from the first marker line to the end of the file, with their value blocks."""
+    body = _Body(many)
+    while at < len(file.lines):
+        if not file.match(_RECORD, at):
+            at = _part(file, body, at, entity is not None)
+            continue
+        if body.records and not many:
+            file.fault(at, "record", "the file must hold one record")
+            break
+        if body.values or body.long_texts is not None:
+            file.fault(at, "record", "the tables of each record must come before the value blocks")
+        at = _record_tables(file, body, at, table, rules, entity)
+    if body.long_texts is not None and not body.values:
+        file.fault(body.long_texts, "heading", "no value block comes after this line")
+    for (_, name), cell in body.waiting.items():
+        if name not in body.lost:  # the marker of a lost block has the fault
+            file.fault(cell.line, "block", f"the cell has no block {name}")
+    for record in body.records:
+        _finish(file, record, rules.columns[table][0]["name"], entity is not None)
+    return body.records
+
+
+def _record_tables(file: _File, body: _Body, at: int, table: str, rules: _Rules, entity: str | None) -> int:
+    """Read the tables of the record that starts at a marker line. Give the place after them."""
+    record = _Record(table, at, _text_of(link_target(entity or "")))
     if file.lines[at] != f"{MARK}record table={table} -->":
         file.fault(at, "table", f"the record must be one of {table}")
     at = file.skip(_columns(file, record, file.skip(at + 1), rules))
-    header = at if at < len(file.lines) and _cells(file.lines[at]) == _FIELD_HEADER else None
-    if header is not None:
-        at = _field_table(file, record, header)
+    if at < len(file.lines) and _cells(file.lines[at]) == _FIELD_HEADER:
+        record.header = at
+        at = file.skip(_field_table(file, record, at))
         if record.fields_line is None:
-            file.fault(header, "field", "no cell of the record asks for a field table")
+            file.fault(record.header, "field", "no cell of the record asks for a field table")
     elif record.fields_line is not None:
         file.fault(record.fields_line, "field", "the record has no field table")
-    at = _blocks(file, record, at, entity)
-    for name in record.waiting:
-        file.fault(record.cells[name].line, "block", f"the cell has no block {name}")
-    if header is not None:
+    if entity is None:
+        record.name = _record_name(file, record, rules.columns[table][0]["name"])
+    for name, cell in record.cells.items():
+        # The first test keeps a long name of a record out of the work for each short target.
+        if len(cell.target) <= len(record.name) or cell.target != f"{file.base}#{anchor(_heading(name, record))}":
+            file.fault(cell.line, "link", "the target is not the heading of the block of this cell")
+        body.waiting[record.start, name] = cell
+    body.records.append(record)
+    body.names.setdefault(file_name(record.name), record)
+    return at
+
+
+def _finish(file: _File, record: _Record, first: str, entity: bool) -> None:
+    """Do the checks of a record that need its value blocks."""
+    if not entity and first in record.read and _name_of(record.row[first]) != record.name:
+        file.fault(record.read[first], "link", "the target does not give the name of the record")
+    if record.header is not None:
         text = fields_text(record.fields)
         fields = fields_of(text)
         if fields is None or fields_text(fields) != text:
-            file.fault(header, "field", "the fields do not come back from their normal form")
+            file.fault(record.header, "field", "the fields do not come back from their normal form")
         record.row["custom_attributes"] = text
-    return record, at
+
+
+def _record_name(file: _File, record: _Record, column: str) -> str:
+    """Give the value of the first column. When it is in a block, its link gives it before the block comes."""
+    cell = record.cells.get(f"column={column}")
+    if cell is None:
+        return _name_of(record.row.get(column))
+    start = f"{file.base}#{anchor(f'{column} of ')}"
+    return _text_of(cell.target[len(start):]) if cell.target.startswith(start) else ""
+
+
+def _name_of(value: None | str | int) -> str:
+    """Give the text that names a record. A null has a fault of its own."""
+    return "" if value is None else str(value)
+
+
+def _text_of(target: str) -> str:
+    """Give the text whose file name a link holds. Give the empty text for a name that `file_name` does not write."""
+    try:
+        return name_text(target_name(target))
+    except ValueError:
+        return ""
+
+
+def _heading(name: str, record: _Record) -> str:
+    """Give the heading of the block with this marker name."""
+    kind, _, key = name.partition("=")
+    # The marker and the heading of a field hold the same file name of its key.
+    return block_heading("column", key if kind == "column" else f"field {key}", record.name)
 
 
 def _columns(file: _File, record: _Record, at: int, rules: _Rules) -> int:
@@ -426,8 +515,7 @@ def _column_cell(file: _File, record: _Record, line: int, column: dict, text: st
     elif name == "custom_attributes" and text == "(fields)":
         record.fields_line = line
     else:
-        _cell(file, record, f"column={name}", text, _Cell(line, _BLOCK_FORMS.get(text, "inline"), record.row, name,
-                                                          column["type"]))
+        _cell(file, record, f"column={name}", text, _Cell(line, "inline", record.row, name, column["type"]))
 
 
 def _field_table(file: _File, record: _Record, at: int) -> int:
@@ -441,18 +529,24 @@ def _field_table(file: _File, record: _Record, at: int) -> int:
         else:
             key, text = cells
             record.fields[key] = None
-            _cell(file, record, f"field={file_name(key)}", text,
-                  _Cell(line, _BLOCK_FORMS.get(text, "inline"), record.fields, key, None))
+            _cell(file, record, f"field={file_name(key)}", text, _Cell(line, "inline", record.fields, key, None))
     return after
 
 
 def _cell(file: _File, record: _Record, name: str, text: str, cell: _Cell) -> None:
     """Read the value of a cell, or keep the cell until its block comes."""
-    if cell.form == "inline":
+    # One search from the end finds the target, as in `_linked_id`.
+    split = text.rfind("](") if text.startswith("[") and text.endswith(")") else -1
+    if split < 0:
         _store(file, record, cell, Written("inline", text), cell.line)
+        return
+    shown, target = text[1:split], text[split + 2:-1]
+    if shown == _FENCED:
+        record.cells[name] = cell._replace(form="fenced", shown=shown, target=target)
+    elif shown.endswith(_MORE):
+        record.cells[name] = cell._replace(form="marked", shown=shown[:-1], target=target)
     else:
-        record.cells[name] = cell
-        record.waiting[name] = None
+        file.fault(cell.line, "form", "the text of the link is not (fenced) and does not end with an ellipsis")
 
 
 def _store(file: _File, record: _Record, cell: _Cell, written: Written, at: int) -> None:
@@ -529,32 +623,35 @@ def _is_delimiter(line: str, count: int) -> bool:
 
 # --------------------------------------------------------------------------- blocks
 
-def _blocks(file: _File, record: _Record, at: int, entity: bool) -> int:
-    """Read the built block and the value blocks of a record. Give the place after the record."""
-    while at < len(file.lines) and not file.match(_RECORD, at):
-        name = file.match(_BUILT, at)
-        if name:
-            at = _links(file, record, at, name.group(1), entity)
-            continue
-        label = file.lines[at] if file.match(_LABEL, at) else None
-        marker_at = at if label is None else file.skip(at + 1)
-        marker = file.match(_VALUE, marker_at)
-        if marker:
-            at = _value_block(file, record, marker_at, marker.group(1), label)
-            continue
-        if file.lines[at]:
-            file.fault(at, "part", "the line belongs to no part of the record")
-        at += 1
-    return at
+def _part(file: _File, body: _Body, at: int, entity: bool) -> int:
+    """Read the part after the tables that starts at a line. Give the place after it."""
+    if file.lines[at] == _LONG_TEXTS:
+        if body.long_texts is not None:
+            file.fault(at, "heading", "the file holds a second such line")
+        else:
+            body.long_texts = at
+        return at + 1
+    name = file.match(_BUILT, at)
+    if name:
+        return _links(file, body, at, name.group(1), entity)
+    label = file.lines[at] if file.match(_HEADING, at) else None
+    marker_at = at if label is None else file.skip(at + 1)
+    marker = file.match(_VALUE, marker_at)
+    if marker:
+        return _value_block(file, body, marker_at, marker.group(1), label)
+    if file.lines[at]:
+        file.fault(at, "part", "the line belongs to no part of the record")
+    return at + 1
 
 
-def _links(file: _File, record: _Record, at: int, name: str, entity: bool) -> int:
+def _links(file: _File, body: _Body, at: int, name: str, entity: bool) -> int:
     """Read the `links` block of a record. Give the place after it."""
+    record = body.records[-1]
     content, after = _built_block(file, at, name)
     if name != "links" or not entity:
         file.fault(at, "built", "the record cannot hold this built block")
-    elif record.values:
-        file.fault(at, "order", "the links block comes after a value block")
+    elif body.values or body.long_texts is not None:
+        file.fault(at, "order", "the links block comes after the start of the value blocks")
     elif record.links is not None:
         file.fault(at, "built", "the record holds a second links block")
     if content is None:
@@ -593,33 +690,37 @@ def _page_blocks(file: _File, at: int, names: tuple[str, ...], strict: bool) -> 
     return found
 
 
-def _value_block(file: _File, record: _Record, at: int, name: str, label: str | None) -> int:
+def _value_block(file: _File, body: _Body, at: int, marker: str, label: str | None) -> int:
     """Read the value block whose opening marker is at `at`. Give the place after it."""
-    record.values = True
-    cell = record.cells.get(name)
-    text, after = _block_text(file, at, name, cell.form if cell else "marked")
-    if label != _label(name):
-        file.fault(at, "label", f"the label line of the block {name} is absent or wrong")
-    if cell is None or name not in record.waiting:
+    name = marker
+    record: _Record | None = body.records[0]
+    if body.many:
+        name, named, key = marker.partition(" record=")
+        record = body.names.get(key) if named else None
+    cell = record.cells.get(name) if record else None
+    text, after = _block_text(file, at, marker, cell.form if cell else "marked")
+    # The test of the length does the same work as the one for the target of a cell.
+    if label is None or (record and (len(label) <= len(record.name) or label != f"### {_heading(name, record)}")):
+        file.fault(at, "label", f"the heading line of the block {name} is absent or wrong")
+    if not body.values and body.long_texts is None:
+        file.fault(at, "heading", f"the line {_LONG_TEXTS} must come before the first value block")
+    body.values = True
+    if record is None:
+        file.fault(at, "record", f"the marker of the block {name} names no record of the file")
+        body.lost.add(name)
+        return after
+    if cell is None or (record.start, name) not in body.waiting:
         file.fault(at, "block", f"no cell asks for the block {name}, or it is the second one")
         return after
-    if name != next(iter(record.waiting)):
+    if (record.start, name) != next(iter(body.waiting)):
         file.fault(at, "order", f"the block {name} is not the next one that the cells ask for")
-    del record.waiting[name]
+    del body.waiting[record.start, name]
     if text is None:
         file.fault(at, "end", f"the block {name} has no end marker in its place")
-    else:
-        _store(file, record, cell, Written(cell.form, text), at)
+        return after
+    _store(file, record, cell, Written(cell.form, text), at)
+    record.blocks.append(Block(file.name, cell.line + 1, _heading(name, record), cell.form, cell.shown, text))
     return after
-
-
-def _label(name: str) -> str:
-    """Give the label line of the block with this marker name."""
-    kind, _, key = name.partition("=")
-    try:
-        return f"**{kind}: {name_text(key)}**"
-    except ValueError:  # no cell has such a name, and the caller refuses the block
-        return f"**{kind}: {key}**"
 
 
 def _block_text(file: _File, at: int, name: str, form: str) -> tuple[str | None, int]:
