@@ -1,0 +1,392 @@
+{
+  "about": "What each census task of plan 264 covers. census_tool.py scope writes this file.",
+  "engine_version": "6.9.0",
+  "write": {
+    "T2a": [
+      "_attrs",
+      "_by_id",
+      "_caller_journal_error",
+      "_changed_columns",
+      "_check_bodies",
+      "_classify_id_hits",
+      "_columns",
+      "_columns_told",
+      "_commit",
+      "_create_error",
+      "_declaration_error",
+      "_declared_breaches",
+      "_declared_problems",
+      "_discharge_candidates",
+      "_entry_problems",
+      "_enum_hint",
+      "_enum_sets",
+      "_err",
+      "_family_fields",
+      "_glued_match",
+      "_graded_text",
+      "_id_number",
+      "_id_prefix",
+      "_id_universe",
+      "_in_set",
+      "_json_too_deep",
+      "_json_values",
+      "_keys_are_text",
+      "_materialize_merge",
+      "_materialize_substitute",
+      "_merge_patch",
+      "_need_open",
+      "_next_id",
+      "_no_constant",
+      "_no_half_batch",
+      "_nonconforming_entries",
+      "_note_lesson_rows",
+      "_now",
+      "_operator_word",
+      "_pe_num_of",
+      "_plain_vocabulary",
+      "_plugin_skill_names",
+      "_prose_id_pattern",
+      "_readiness_report",
+      "_register_fields",
+      "_register_write_error",
+      "_relation_rule_error",
+      "_repeated_handoff_lines",
+      "_requirement_legs",
+      "_same_json",
+      "_same_value",
+      "_scan_markers",
+      "_scan_prompt_ids",
+      "_scan_prose_ids",
+      "_scan_prose_plain",
+      "_set_words",
+      "_strip_code",
+      "_unique_keys",
+      "_written_hashes",
+      "entity_upsert"
+    ],
+    "T2b": [
+      "_evidence_skills",
+      "_item_error",
+      "_write_entity_type",
+      "_write_package_header",
+      "audit_record",
+      "progress_update",
+      "work_bind"
+    ]
+  },
+  "named": {
+    "T2b": [
+      "trigger:trg_acceptance_criteria_immutable",
+      "trigger:trg_adrs_immutable",
+      "trigger:trg_lessons_immutable",
+      "trigger:trg_requirement_auto_advance",
+      "trigger:trg_standup_reports_draft_moves",
+      "trigger:trg_standup_reports_immutable",
+      "trigger:trg_standup_reports_keep",
+      "trigger:trg_standup_reports_successor",
+      "trigger:index",
+      "filled:audit_verdicts.id",
+      "filled:audit_verdicts.iteration",
+      "filled:audit_verdicts.recorded_at",
+      "filled:feedback.confirmed_at",
+      "filled:packages.created_at",
+      "filled:packages.name",
+      "filled:packages.package_version",
+      "filled:packages.profile",
+      "filled:progress_entries.id",
+      "filled:progress_entries.occurred_at",
+      "filled:*.last_referenced",
+      "event:forced-override",
+      "event:integrity-verified",
+      "event:lesson-confirmed",
+      "event:lesson-promoted"
+    ],
+    "T2c": [
+      "gate:G-COMPLETE",
+      "gate:G-DEC-STATUS",
+      "gate:G-IDS",
+      "gate:G-PROGRESS",
+      "gate:G-REL",
+      "gate:G-REQ-SRC",
+      "gate:G-SET",
+      "gate:G-TRACE"
+    ],
+    "T2d": [
+      "gate:G-CONFLICT",
+      "gate:G-EXEC",
+      "gate:G-HANDOFF",
+      "gate:G-INJECT",
+      "gate:G-OQ",
+      "gate:G-ASM-VISIBLE",
+      "gate:G-BLOAT",
+      "gate:G-CLAIM",
+      "gate:G-CMD-THIN",
+      "gate:G-COUPLING",
+      "gate:G-RISK"
+    ]
+  },
+  "readiness": {
+    "T2c": [
+      {
+        "scope": "package",
+        "rule": "decisions-approved",
+        "severity": "blocking",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "adrs-approved",
+        "severity": "blocking",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "acs-met",
+        "severity": "blocking",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "defects-closed",
+        "severity": "blocking",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "defects-minor",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "risks-discharged",
+        "severity": "blocking",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "deferred-work-reviewed",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "deferred-work-carried",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "open-questions-resolved",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "execution-plans-approved",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "requirements-wired",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "decisions-look-architectural",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "scope-changes-merged",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "open-questions-overdue",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "risk-liveness",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "assumptions-current",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "hypotheses-measurable",
+        "severity": "advisory",
+        "conditional": false
+      }
+    ],
+    "T2d": [
+      {
+        "scope": "package",
+        "rule": "acs-slice-bound",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "clarifications-open",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "prose-ids-resolve",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "prompt-ids-resolve",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "prose-plain-english",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "lessons-confirmed",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "lessons-superseded-binding",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "waivers-open-ended",
+        "severity": "advisory",
+        "conditional": true
+      },
+      {
+        "scope": "package",
+        "rule": "feedback-unanswered",
+        "severity": "advisory",
+        "conditional": true
+      },
+      {
+        "scope": "package",
+        "rule": "register-entries-conform",
+        "severity": "advisory",
+        "conditional": true
+      },
+      {
+        "scope": "package",
+        "rule": "declared-attributes",
+        "severity": "advisory",
+        "conditional": true
+      },
+      {
+        "scope": "package",
+        "rule": "blocks-lifted",
+        "severity": "advisory",
+        "conditional": true
+      },
+      {
+        "scope": "package",
+        "rule": "lessons-note-budget",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "handoff-current",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "package",
+        "rule": "handoff-repeated",
+        "severity": "advisory",
+        "conditional": true
+      },
+      {
+        "scope": "package",
+        "rule": "lessons-stranded",
+        "severity": "advisory",
+        "conditional": true
+      },
+      {
+        "scope": "phase",
+        "rule": "acs-met",
+        "severity": "blocking",
+        "conditional": false
+      },
+      {
+        "scope": "phase",
+        "rule": "slices-closed",
+        "severity": "blocking",
+        "conditional": false
+      },
+      {
+        "scope": "phase",
+        "rule": "wbs-done",
+        "severity": "blocking",
+        "conditional": false
+      },
+      {
+        "scope": "phase",
+        "rule": "defects-closed",
+        "severity": "blocking",
+        "conditional": false
+      },
+      {
+        "scope": "phase",
+        "rule": "defects-minor",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "slice",
+        "rule": "acs-met",
+        "severity": "blocking",
+        "conditional": false
+      },
+      {
+        "scope": "slice",
+        "rule": "wbs-done",
+        "severity": "blocking",
+        "conditional": false
+      },
+      {
+        "scope": "slice",
+        "rule": "defects-closed",
+        "severity": "blocking",
+        "conditional": false
+      },
+      {
+        "scope": "slice",
+        "rule": "defects-minor",
+        "severity": "advisory",
+        "conditional": false
+      },
+      {
+        "scope": "slice",
+        "rule": "execution-plan-approved",
+        "severity": "advisory",
+        "conditional": false
+      }
+    ]
+  }
+}

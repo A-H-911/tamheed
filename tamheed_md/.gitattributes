@@ -1,0 +1,3 @@
+# plan 264: the pages under guide_static are copied into an export, which is LF only
+guide_static/* text eol=lf
+census/*.json text eol=lf

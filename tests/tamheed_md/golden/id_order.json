@@ -1,0 +1,21 @@
+{
+  "about": "Ids in the engine's id order: the prefix up to the first hyphen, then the first number as a number, then the whole id as text.",
+  "cases": [
+    {"name": "a number orders as a number, not as text",
+     "ordered": ["PH-1", "PH-2", "PH-10", "PH-11", "PH-100"]},
+    {"name": "the journal past 999",
+     "ordered": ["PE-001", "PE-002", "PE-999", "PE-1000", "PE-1001"]},
+    {"name": "only the first number counts, and the rest orders as text",
+     "ordered": ["WBS-1", "WBS-1.1", "WBS-1.10", "WBS-1.2", "WBS-2"]},
+    {"name": "the prefix orders first",
+     "ordered": ["AC-2", "ADR-0001", "FR-10", "NFR-1", "PE-1"]},
+    {"name": "equal numbers fall back to the text of the id",
+     "ordered": ["FR-001", "FR-01", "FR-1", "FR-1 ", "FR-1a"]},
+    {"name": "a digit outside ASCII is not part of the number",
+     "ordered": ["FR-1\u0661", "FR-1\u0662", "FR-2", "FR-10"]},
+    {"name": "an underscore is not part of the number",
+     "ordered": ["FR-1_0", "FR-2", "FR-10"]},
+    {"name": "a number too large for 64 bits stops at the largest one",
+     "ordered": ["FR-9223372036854775806", "FR-9223372036854775807", "FR-9223372036854775808", "FR-99999999999999999999"]}
+  ]
+}
