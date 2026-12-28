@@ -1,4 +1,4 @@
-"""The whole product: the pages of an export, and the three commands (plan 264, T13b)."""
+"""The whole product: the pages of an export, and the four commands (plan 264, T13b)."""
 from __future__ import annotations
 
 import contextlib
@@ -270,6 +270,10 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(stop.exception.code, 0)
 
 
+# The last line of `validate <out-dir>` says what a clean folder was tested for, and what not.
+CLEAN_ALONE = "clean: the format, the built text and the rules of reference/rules.json. The guide has the other rules"
+
+
 class FolderAloneTest(unittest.TestCase):
     """`validate <out-dir>` with no store, and `rebuild <out-dir>` (FORMAT.md, sections 12 and 15)."""
 
@@ -289,7 +293,7 @@ class FolderAloneTest(unittest.TestCase):
 
     def test_validate_with_the_folder_alone_is_clean_on_what_export_wrote(self) -> None:
         code, said, errors = run("validate", self.out)
-        self.assertEqual((code, errors, said.strip().split("\n")[-1]), (0, "", "clean"))
+        self.assertEqual((code, errors, said.strip().split("\n")[-1]), (0, "", CLEAN_ALONE))
 
     def test_an_edit_by_hand_then_rebuild_then_clean(self) -> None:
         self.edit_the_start_of_a_text()
@@ -300,8 +304,17 @@ class FolderAloneTest(unittest.TestCase):
         code, said, errors = run("rebuild", self.out)
         self.assertEqual((code, errors), (0, ""))
         self.assertRegex(said.strip().split("\n")[-1], r"^rebuilt: [1-9][0-9]* files$")
-        self.assertEqual(run("validate", self.out)[0::2], (0, ""))
+        self.assertEqual(run("validate", self.out), (0, CLEAN_ALONE + "\n", ""))
         self.assertEqual(run("rebuild", self.out), (0, "rebuilt: no file differs\n", ""))
+
+    def test_a_status_that_does_not_exist_is_a_finding_of_the_folder_alone(self) -> None:
+        record = self.out / "data" / "requirements" / "FR-001.md"
+        text = record.read_text(encoding="utf-8")
+        self.assertEqual(text.count("| lifecycle_status | Approved |"), 1)
+        record.write_bytes(text.replace("| lifecycle_status | Approved |", "| lifecycle_status | Finished |").encode("utf-8"))
+        code, said, _ = run("validate", self.out)
+        self.assertEqual(code, 1)
+        self.assertIn("column lifecycle_status: the value is not one that the schema allows", said)
 
     def test_the_same_edit_with_the_store_says_that_the_folder_differs_from_the_store(self) -> None:
         self.edit_the_start_of_a_text()

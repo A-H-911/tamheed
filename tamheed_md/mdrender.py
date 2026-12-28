@@ -8,7 +8,8 @@ from __future__ import annotations
 from typing import Iterable, NamedTuple
 
 from tamheed_md import (MARK, PREVIEW_RECORD, PREVIEW_TABLE, Files, Row, Snapshot, Tables, Written, anchor,
-                        block_heading, codec, fields_of, file_name, is_simple, link_target, preview)
+                        block_heading, codec, fields_of, file_name, in_id_order, is_simple, link_target,
+                        preview)
 
 _PATH_MAX = 200
 _EDGES = "trace_edges"
@@ -50,7 +51,8 @@ def render(snapshot: Snapshot, rules: dict) -> Files:
 
     A path that is too long and a clash of letter case each raise `ValueError`. An id that
     no family holds does too, unless `left_out` lists the reference. The message names the ids.
-    A left-out reference in a column that names one family raises `ValueError` too.
+    A left-out reference in a column that names one family raises `ValueError` too. So does
+    an id that two families hold: a link to it has two targets.
     """
     tables = snapshot.tables
     families = [family["table"] for family in rules["families"]]
@@ -60,6 +62,7 @@ def render(snapshot: Snapshot, rules: dict) -> Files:
                        frozenset((item.table, item.key, item.column) for item in snapshot.left_out))
     for table in families:
         _check_paths(table, [str(row["id"]) for row in tables[table]])
+    _check_homes(tables, families)
     _check_left_out(snapshot, rules["references"])
     _check_ids(context)
 
@@ -91,6 +94,18 @@ def _check_paths(table: str, ids: list[str]) -> None:
             raise ValueError(f"table {table}: the ids {seen[name.lower()]!a} and {entity_id!a} give file names"
                              " that differ in letter case only")
         seen[name.lower()] = entity_id
+
+
+def _check_homes(tables: Tables, families: list[str]) -> None:
+    """Refuse an id that is a record of two families."""
+    homes: dict[str, list[str]] = {}
+    for table in sorted(families):
+        for row in tables[table]:
+            homes.setdefault(str(row["id"]), []).append(table)
+    shared = in_id_order(entity_id for entity_id, found in homes.items() if len(found) > 1)
+    if shared:
+        first, second = homes[shared[0]][:2]
+        raise ValueError(f"the id {shared[0]!a} is a record of two families: {first} and {second}")
 
 
 def _check_left_out(snapshot: Snapshot, references: list[dict]) -> None:

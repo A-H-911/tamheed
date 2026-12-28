@@ -296,6 +296,19 @@ class RefusalTest(unittest.TestCase):
         self.add("risks", "RISK-7A")
         self.refused("RISK-7a", "RISK-7A")
 
+    def test_one_id_in_two_families(self) -> None:
+        self.add("risks", "RISK-10\u00e9")
+        self.add("decisions", "RISK-10\u00e9")
+        self.refused(ascii("RISK-10\u00e9"), "decisions and risks")
+        self.add("slices", "RISK-9")  # the id order puts 9 before 10
+        self.add("risks", "RISK-9")
+        self.refused("'RISK-9'", "risks and slices")
+
+    def test_one_id_two_times_in_one_family_is_another_fault(self) -> None:
+        self.add("risks", "RISK-9")
+        self.add("risks", "RISK-9")
+        self.refused("differ in letter case only")
+
     def test_a_reference_to_an_id_that_no_family_holds(self) -> None:
         self.snapshot.tables["slices"][0]["phase_id"] = "PH-404"
         self.refused("PH-404")

@@ -87,7 +87,42 @@ def steps_e1(ids: dict) -> list:
         {**second, "type": "requirement", "statement": E1_SECOND}]])]
 
 
+E2_MORE = "A person can change the label of an email at any time."
+E2_SHORT = "Read, label and show each email."
+E3_FIELD = "Keep each email on the premises.\nDelete the copy of the model after each run."
+E3_REASON = "No measure is agreed yet.\nThe first one comes with the first closed phase."
+
+
+def _stored(kind: str, entity_id: str) -> dict:
+    found = srv.entity_query(kind, id=entity_id)["rows"][0]
+    return {key: value for key, value in found.items() if value is not None}
+
+
+def steps_e2(ids: dict) -> list:
+    first = _stored("requirement", "FR-001")
+    return [("entity_upsert", [[
+        {**first, "type": "requirement", "statement": first["statement"] + "\n\n" + E2_MORE},
+        {**_stored("execution-plan", "EP-001"), "type": "execution-plan", "plan": E2_SHORT}]])]
+
+
+def steps_e3(ids: dict) -> list:
+    risk = _stored("risk", "RISK-001")
+    fields = json.loads(risk.get("custom_attributes") or "{}")
+    return [("entity_upsert", [[
+        {**risk, "type": "risk", "custom_attributes": {**fields, "mitigation": E3_FIELD}},
+        {"type": "omission", "entity_type": "kpi", "reason": E3_REASON}]])]
+
+
 JOBS = {
+    "E2": ("full", steps_e2, "Make two changes to this folder.\n\n"
+           "1. The statement of the requirement `FR-001` gets one more paragraph at its end: `" + E2_MORE + "` The rest"
+           " of the statement stays as it is.\n"
+           "2. The plan of the execution plan `EP-001` changes. It is now one line: `" + E2_SHORT + "`"),
+    "E3": ("full", steps_e3, "Make two changes to this folder.\n\n"
+           "1. Give the risk `RISK-001` a new custom field with the name `mitigation`. The other custom fields stay."
+           " Its value is a text of two lines:\n\n```\n" + E3_FIELD + "\n```\n\n"
+           "2. Record an omission: the family of the type `kpi` is left out of this package on purpose. The reason has"
+           " two lines:\n\n```\n" + E3_REASON + "\n```"),
     "E1": ("full", steps_e1, "Make three changes to this folder.\n\n"
            "1. In the execution plan `EP-001`, the first step of the plan changes. It was `1. Read the inbox.` and it is"
            " now `1. Read the shared inbox each minute.` The other steps stay.\n"
@@ -148,7 +183,7 @@ def prepare(field: Path | None) -> None:
         shutil.copytree(store, home / "twin" / store.name)
         _engine(home / "twin" / store.name, steps_of, ids)
         clock = f" The time now is {os.environ['TRIAL_TIME']} (UTC)." if os.environ.get("TRIAL_TIME") else ""
-        text = task if job == "E1" else task.format(**ids)
+        text = task if job.startswith("E") else task.format(**ids)
         (home / "task.txt").write_text(text + clock + "\n\n" + GUIDE + "\n", encoding="utf-8")
         print(job, "prepared:", sum(1 for p in work.rglob("*") if p.is_file()), "files")
     if not only:

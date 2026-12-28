@@ -206,7 +206,15 @@ The last two steps of each recipe are these two.
 [the rebuild rule](format.md#The%20rebuild%20rule). It has one row for each kind of write. When you can
 run a program, `python tamheed_md rebuild <folder>` does each rebuild for you, and
 `python tamheed_md validate <folder>` then checks the folder against its own records. Neither command
-needs the store. When you cannot run a program, do the rebuild and the check by hand. Two points
+needs the store. When you cannot run a program, do the rebuild and the check by hand.
+
+A clean `validate` covers three things. Each file is in the format. The built text fits the
+records. Each value obeys the rules of `reference/rules.json`. Those rules are four. A value is an allowed
+one. A column that must have a value has one. An id fits its pattern. A relation fits its two ends. It
+does not cover a rule that needs the
+state before your write. No command tests that an approved record did not change, that a status took
+a legal step, a gate, or the readiness. Do those checks by hand, as this page and
+[the workflows](workflows.md) say. Two points
 stand beside the rule:
 
 - A new journal entry changes no `links` block of the entities that it names. The reason is

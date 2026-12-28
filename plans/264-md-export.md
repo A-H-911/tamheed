@@ -1362,6 +1362,8 @@ measurements in a second Obsidian. The operator ruled "Yes, build it".
 | 16 | The link has the documented form with the file name. |
 | 19 | `rebuild` carries an edited folder across a release of the plugin, when the tables have the same shape. |
 | 20 | `validate <out-dir>` with no store checks a folder against its own records. |
+| 21 | With a folder alone, `validate` also tests the rules that `reference/rules.json` holds. Its last line says what a clean result covers. |
+| 22 | Two scanned headless jobs for the kinds of edit that the exercise did not try, under 5 USD for each. |
 
 **What Obsidian 1.16.2 does** (FORMAT.md section 14 has each row). A link to a heading of
 the same page lands, in a table cell too, in both views. Obsidian finds a heading by its
@@ -1389,13 +1391,70 @@ are corrected.
 
 | Check | Result |
 |---|---|
-| The suites of the tool | 529 tests, each of the 2,101 lines of `tamheed_md/*.py` |
+| The suites of the tool | 529 tests and each of the 2,101 lines at commit `21b1b5f`. After the review and ruling 21: 552 tests and each of the 2,177 lines, on Python 3.10 to 3.13. |
 | The golden export | The writer gives each of the 35 data files byte for byte. The reader gives the store back. 49 of 49 malformed cases are refused at their line with their word. |
 | The second writer on the field store | The same bytes for each of the 6,612 data files |
 | The field store in format 2 | 6,980 files. `validate` against the store: clean. `validate` with the folder alone: clean. `rebuild`: no file differs. No data file holds `(long)`. |
 | The counts | 11,160 value blocks in the export: 8,269 and 2,056 marked, 9 and 826 fenced, for columns and fields. Each equals the count from the store. 10,325 of 10,325 previews fit. |
 | Obsidian, the field store in both formats | 19,542 links between two different files in each, with the same digest. 201 unresolved targets in each. |
-| Obsidian, each link of a cell | 11,160 of 11,160 reach the heading before their marker. 8,278 of 8,278 links of the family tables find their heading. |
+| Obsidian, each link of a cell | Read from Obsidian's index by the measured rule, and not by a click: 11,160 of the 11,161 links of a record to a heading of its own file reach the heading before their marker. The other one is a link inside a stored text. 8,278 of 8,278 links of the family tables find their heading. Ten links of the look pages were followed in both views. |
+
+**What the exercise does not show.** The agent was told to read only its folder and to run
+no program. Its agent type has no shell, but no call of it was scanned as in the trial, and
+the expected result lay in a folder beside its own. It had no case for a text changed at
+its end, for a text that becomes short again, for a block of a custom field, or for the two
+files whose markers name a record. Three questions that it asked of the guide are open: an
+id that the operator gives, when an edit of a `Draft` record needs a scope change, and the
+commit before a write for a builder with no shell.
+
+**The graph.** With the first filter of `index.md`, the field store has 3,837 dots in both
+formats and the same 4,472 links between two files. In format 2, 3,620 of the dots have a
+link to themselves in the data of the graph. Obsidian draws no line for it. The weight of
+such a dot is 2 more, so the dot is larger: the sum of the weights is 16,184 against 8,946.
+This comes with the link in the cell, and no setting of the graph leaves it out.
+
+**Crafted input** (`probe_r15.py`). Eleven hostile forms of `reference/manifest.json`, each
+through `validate` with the folder alone, `validate` with a store and `rebuild`: no call
+raises, each line is one line, and a refusal of `rebuild` changes no byte. A folder of
+format 1 gives the code 2 in each of the three, and no byte of it changes. The texts of a
+left-out item reach no file but the manifest.
+
+**The independent review of the new code** (after commit `21b1b5f`). One reviewer who
+wrote none of it read `rebuild.py`, the folder-only mode of `validate` and the command line,
+with the rule that a finding needs a run. It found 1 HIGH, 2 MEDIUM and 2 LOW faults. Each
+is fixed, with a test first, and each fix is confirmed by the reviewer's own script.
+
+| Finding | Fix |
+|---|---|
+| HIGH. One id in two families (a record file copied into another folder): `rebuild` wrote links to the wrong family and gave the code 0. | `render` refuses a snapshot in which two families hold one id. Both commands then give the code 2 and write nothing. |
+| MEDIUM. A mistyped link in place of a left-out reference became `<id> (left out)`, and the fault was hidden. | A left-out item applies only while its cell has the words `(left out)`. The mistyped link is then a reference to no record. |
+| MEDIUM. Work that grew with the square of the count of left-out items: 40,000 items took over 20 seconds. | One pass. The same input takes 0.1 seconds. |
+| LOW. A name that differs from a name of the export only in letter case was never repaired on Windows. | A refusal that names it. |
+| LOW. A left-out item with no column was never checked. | It must be of the table of the standup reports or of `trace_edges`. |
+
+What held in that review: no write outside the folder, through a link or into a dot folder.
+A refusal leaves each byte. A fault in the middle of the writes leaves no temporary file,
+and a second run ends the work. 33 crafted forms of `rules.json` and of the manifest raise
+no exception. One small limit stays: a record file with the ending `.MD` is not read. Then
+`rebuild` names it in a note, and `validate` in a finding.
+
+**The seeding** (`fuzz_r15.py`). 2,007 changes of one line to an exported folder, each
+through `validate` with a snapshot and with the folder alone, and each 25th through
+`rebuild` on a copy: no call raised, and each folder that `rebuild` wrote was clean after it.
+
+**The fixed rules** (ruling 21). With a folder alone, `validate` reports a value that is
+not allowed, an empty cell of a column that must have a value, an id that fits no pattern,
+and a relation that does not fit its two ends. No fresh export of a fixture gives such a
+finding. Some rules of the schema are not in `rules.json` and are not tested: a rule over
+two columns, an empty text where the schema asks for a text, a name that must be a type of
+the registry. The contract and the guide say so.
+
+**Two scanned jobs** (ruling 22, `trial.py` jobs E2 and E3). Each is a headless session on
+Claude Opus with the shell forbidden, each call scanned, and the expected result outside its
+reach. E2 added a paragraph at the end of a long text and made a long text short again. E3
+gave a record a long custom field and added a record to `omissions.md`, which then holds two
+records. In both, the rows equal the engine's, the built text is right, and each call that
+ran was a file tool inside the folder. They cost 0.68 and 0.82 USD.
 
 **Open for the operator.** The paid trial ran on format 1. The exercise above is its
 replacement for format 2, by the operator's ruling 13. A release that changes the shape of a

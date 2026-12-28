@@ -10,6 +10,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -323,13 +324,17 @@ class RefusalTest(FolderCase):
 
     def test_a_manifest_of_another_shape(self) -> None:
         content = (self.out / MANIFEST).read_bytes()
-        good = {"table": "risks", "key": "RISK-001", "column": None, "reason": "x"}
+        good = {"table": "risks", "key": "RISK-001", "column": None, "reason": "x"}  # but a record is no left-out item
+        edge = {**good, "table": "trace_edges"}
         cases = (
             lambda manifest: manifest.pop("left_out"),
             lambda manifest: manifest.update(more=1),
             lambda manifest: manifest.update(left_out={}),
+            lambda manifest: manifest["left_out"].append(good),
+            lambda manifest: manifest["left_out"].append({**good, "table": "../.."}),
             *(lambda manifest, item=item: manifest.update(left_out=[item])
-              for item in (7, {}, {**good, "more": "x"}, {**good, "column": []}, {**good, "key": None})),
+              for item in (7, {}, {**edge, "more": "x"}, {**edge, "column": []},
+                           {**edge, "key": None})),
         )
         for number, change in enumerate(cases):
             with self.subTest(number):
@@ -340,6 +345,34 @@ class RefusalTest(FolderCase):
     def test_records_that_no_export_can_hold(self) -> None:
         self.cell("data/acceptance_criteria/AC-001.md", "requirement_id", "[FR-404](../requirements/FR-404.md)")
         self.refused("no family of the snapshot holds these ids: 'FR-404'")
+
+    def test_a_wrong_link_in_the_place_of_a_left_out_reference(self) -> None:
+        """The item does not hide the fault: the cell no longer has the words of a left-out reference."""
+        self.cell(DEFECT, "found_in", "[SL-0O1](../slices/SL-0O1.md)")
+        self.refused("no family of the snapshot holds these ids: 'SL-0O1'")
+        # A checkout can give each file with carriage returns.
+        (self.out / DEFECT).write_bytes((self.out / DEFECT).read_bytes().replace(b"\n", b"\r\n"))
+        self.refused("no family of the snapshot holds these ids: 'SL-0O1'")
+
+    def rename(self, old: str, new: str) -> None:
+        (self.out / old).rename(self.out / new)
+        self.assertIn(Path(new).name, os.listdir((self.out / new).parent))
+
+    def test_a_name_that_differs_only_in_letter_case(self) -> None:
+        """On Windows the two names are one file, so a note that the file stays would be wrong."""
+        for old, new in (("index.md", "Index.md"), ("data/risks", "data/Risks"), ("data/risks.md", "data/RISKS.md"),
+                         ("guide/gates", "guide/Gates"), ("data/registry.md", "data/Registry.md"),
+                         (MANIFEST, "reference/Manifest.json")):
+            with self.subTest(new):
+                self.rename(old, new)
+                self.refused(f"{new}: the name differs from {old} only in letter case")
+                self.rename(new, old)
+        self.assertEqual(rebuild.rebuild(self.out, product.pages_for), rebuild.Rebuilt(0, [], [], ""))
+
+    def test_an_empty_folder_that_differs_only_in_letter_case(self) -> None:
+        shutil.rmtree(self.out / "guide")
+        (self.out / "Guide").mkdir()
+        self.refused("Guide: the name differs from guide only in letter case")
 
     def test_a_text_with_no_bytes(self) -> None:
         """Half of a surrogate pair is JSON, and it has no UTF-8 form."""
@@ -409,6 +442,48 @@ class FolderSnapshotTest(FolderCase):
                                            " applies, and rebuild removes it"])
         self.assertEqual(len(found.left_out), len(SNAPSHOTS["full"].left_out) - 1)
         self.assertTrue(contents(self.out) == before, "the function changed the folder")
+
+    def items(self, *items: dict) -> None:
+        self.json(MANIFEST, lambda manifest: manifest["left_out"].extend({"reason": "x", **item} for item in items))
+
+    def test_an_item_that_names_no_cell(self) -> None:
+        """The key of an item is a text of the folder, and it opens no file."""
+        self.items(*({"table": table, "key": key, "column": column} for table, key, column in (
+            ("../..", "x", "found_in"), ("defects", "../risks/RISK-001", "id"), ("defects", "\ud800", "found_in"),
+            ("defects", "DEF-001", "no_column"), ("packages", "full", "name"))))
+        found, notes = rebuild.folder_snapshot(self.out)
+        self.assertEqual(found.left_out, SNAPSHOTS["full"].left_out)
+        self.assertEqual(len(notes), 5)
+
+    def test_a_long_name(self) -> None:
+        """A note and a reason show 80 characters of a name of the folder."""
+        long = "x" * 100_000
+        self.items({"table": long, "key": long, "column": long})
+        shown = "x" * 80
+        self.assertEqual(rebuild.folder_snapshot(self.out)[1], [
+            f"{MANIFEST}: the left-out item {shown} {shown} {shown} no longer applies, and rebuild removes it"])
+        (self.out / ("y" * 90)).write_bytes(b"x")
+        self.assertEqual(rebuild.rebuild(self.out, product.pages_for).notes[-1],
+                         f"{'y' * 80}: the export does not have this file, and it stays")
+        name = f"data/risks/{'z' * 90}.md"
+        (self.out / name).write_bytes(b"x")
+        self.assertEqual(rebuild.rebuild(self.out).reason,
+                         f"{name[:80]}, line 1: the file is not in the format (heading)")
+
+    def test_the_work_grows_with_the_count_of_the_items(self) -> None:
+        """Four times the items take less than ten times the time, as in the tests of `mdparse`."""
+        content, times = (self.out / MANIFEST).read_bytes(), []
+        for size in (10_000, 40_000):
+            (self.out / MANIFEST).write_bytes(content)
+            self.items(*({"table": "defects", "key": f"DEF-{number}", "column": "found_in"}
+                         for number in range(1000, 1000 + size)))
+            runs = []
+            for _ in range(3):
+                start = time.perf_counter()
+                self.assertEqual(len(rebuild.folder_snapshot(self.out)[1]), size)
+                runs.append(time.perf_counter() - start)
+            times.append(min(runs))
+        self.assertLess(times[1], 10 * times[0] + 0.05)
 
     def test_the_notes_of_rebuild_with_a_refusal(self) -> None:
         """A refusal keeps the note of a dot folder, also when it comes after the snapshot. It drops no item."""

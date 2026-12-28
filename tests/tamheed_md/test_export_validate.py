@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -649,8 +650,8 @@ class LostLinkTest(FolderCase):
         self.notes(statement="### statement of FR-001\nb")
 
 
-class AloneTest(FolderCase):
-    """A folder with no store is compared with its own records."""
+class AloneFolder(FolderCase):
+    """A test with a copy of the export of `full` and its pages, and no store."""
 
     FILE = "data/requirements/FR-001.md"
     RULES, MANIFEST = "reference/rules.json", "reference/manifest.json"
@@ -688,6 +689,10 @@ class AloneTest(FolderCase):
             self.assertNotIn(SECRET, line)
             self.assertTrue(line.isascii() and line.isprintable())
         self.assertTrue(contents(self.out) == before, "the check changed the folder")
+
+
+class AloneTest(AloneFolder):
+    """A folder with no store is compared with its own records."""
 
     def rebuilt(self) -> None:
         """Hold that the folder is clean after a rebuild."""
@@ -833,6 +838,141 @@ class AloneTest(FolderCase):
         (self.out / self.MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
         self.check(2, "the check could not run: a text of the folder has no UTF-8 form",
                    notes=(".viewer: not checked (a folder whose name starts with a dot), 0 files",))
+
+
+class FixedRulesTest(AloneFolder):
+    """A folder alone is tested with the rules of `reference/rules.json`."""
+
+    ALLOWED = "the value is not one that the schema allows"
+    EMPTY = "the column must have a value"
+    RELATION = "table trace_edges, column relation: the relation does not fit its two ends"
+
+    def record(self, name: str, column: str, new: str) -> str:
+        """Write a cell and give the place of a finding there."""
+        text = (self.out / name).read_text(encoding="utf-8")
+        text, count = re.subn(rf"^\| {column} \| [^\n]* \|$", lambda _: f"| {column} | {new} |", text,
+                              flags=re.MULTILINE)
+        self.assertEqual(count, 1, name)
+        (self.out / name).write_bytes(text.encode("utf-8"))
+        table, entity_id = name[:-len(".md")].split("/")[1:]
+        return f"{name}: table {table}, id {entity_id}, column {column}"
+
+    def after(self, *findings: str) -> None:
+        """Hold the findings after a rebuild: the built text is right then, and each fault stays."""
+        self.assertEqual(rebuild.rebuild(self.out, product.pages_for).code, 0)
+        self.check(1 if findings else 0, *findings)
+
+    def test_a_status_that_does_not_exist(self) -> None:
+        place = self.record("data/requirements/FR-002.md", "lifecycle_status", SECRET)
+        self.after(f"{place}: {self.ALLOWED}")
+
+    def test_the_folder_is_still_compared(self) -> None:
+        place = self.record("data/requirements/FR-002.md", "priority", "x")[:-len("priority")]
+        self.record("data/requirements/FR-002.md", "source_kind", SECRET)
+        self.check(1, f"{place}source_kind: {self.ALLOWED}", "data/requirements.md: the built block table is stale")
+
+    def test_an_integer_that_is_not_allowed(self) -> None:
+        place = self.record("data/requirements/FR-002.md", "mvp", "2")
+        self.after(f"{place}: {self.ALLOWED}")
+
+    def test_a_mode_with_a_pattern(self) -> None:
+        fault = f"data/package.md: table packages, id full, column mode: {self.ALLOWED}"
+        for mode, findings in (("stage:3", ()), ("plan", ()), ("stagex", (fault,)), ("Stage:3", (fault,))):
+            with self.subTest(mode):
+                text = (self.out / "data/package.md").read_text(encoding="utf-8")
+                text = re.sub(r"^\| mode \| [^\n]* \|$", f"| mode | {mode} |", text, flags=re.MULTILINE)
+                (self.out / "data/package.md").write_bytes(text.encode("utf-8"))
+                self.after(*findings)
+
+    def test_a_column_with_no_value(self) -> None:
+        """A default of the schema does not fill the cell, and a column that can be null gives nothing."""
+        place = self.record("data/requirements/FR-002.md", "lifecycle_status", "")
+        self.record("data/requirements/FR-002.md", "source_kind", "brief")
+        self.record("data/requirements/FR-002.md", "disposition", "")
+        self.after(f"{place}: {self.EMPTY}")
+
+    def test_the_files_with_many_records(self) -> None:
+        self.edit("data/omissions.md", "| reason | The team holds no standup. |", "| reason |  |")
+        text = (self.out / "data/registry.md").read_text(encoding="utf-8")
+        type_id = re.search(r"^\| type_id \| ([^\n]*) \|$", text, flags=re.MULTILINE).group(1)
+        text = re.sub(r"^\| generation_class \| [^\n]* \|$", f"| generation_class | {SECRET} |", text, count=1,
+                      flags=re.MULTILINE)
+        (self.out / "data/registry.md").write_bytes(text.encode("utf-8"))
+        self.after(f"data/registry.md: table entity_types, id {type_id}, column generation_class: {self.ALLOWED}",
+                   f"data/omissions.md: table omissions, id standup-report, column reason: {self.EMPTY}")
+
+    def test_an_id_that_fits_no_pattern(self) -> None:
+        """`FR-[0-9]*` asks for one digit, and then it takes each text. So `FR-1x` is right in SQLite too."""
+        text = (self.out / "data/requirements/FR-002.md").read_text(encoding="utf-8")
+        for name in ("FR-1x", "FR-x1", "fr-7"):
+            (self.out / f"data/requirements/{name}.md").write_bytes(text.replace("FR-002", name).encode("utf-8"))
+        self.after(*(f"data/requirements/{name}.md: table requirements, id {name}, column id:"
+                     " the id does not fit a pattern of its family" for name in ("FR-x1", "fr-7")))
+
+    def test_two_faults_in_one_record(self) -> None:
+        name = "data/requirements/FR-002.md"
+        one, two = self.record(name, "title", ""), self.record(name, "lifecycle_status", SECRET)
+        self.after(f"{one}: {self.EMPTY}", f"{two}: {self.ALLOWED}")
+
+    def add_edge(self, start: str, end: str, relation: str) -> str:
+        """Add an edge at the end of the table, and give its row."""
+        row = f"| [{start.split('/')[1]}]({start}.md) | [{end.split('/')[1]}]({end}.md) | {relation} |"
+        with (self.out / "data/trace-edges.md").open("ab") as file:
+            file.write(f"{row}\n".encode("ascii"))
+        return row
+
+    def line(self, row: str) -> int:
+        return (self.out / "data/trace-edges.md").read_text(encoding="utf-8").split("\n").index(row) + 1
+
+    def test_a_relation_that_does_not_fit(self) -> None:
+        one, two = "requirements/FR-001", "requirements/FR-002"
+        for start, end, relation, right in (
+                (one, two, "tests", False), (one, two, SECRET, False), (one, "decisions/DEC-001", "supersedes", False),
+                (one, two, "supersedes", True), (one, "decisions/DEC-001", "relates_to", True),
+                (one, two, "derives_from", True)):
+            with self.subTest(relation, right=right):
+                before = contents(self.out)
+                row = self.add_edge(start, end, relation)
+                self.assertEqual(rebuild.rebuild(self.out, product.pages_for).code, 0)
+                self.check(*((0,) if right else (1, f"data/trace-edges.md, line {self.line(row)}: {self.RELATION}")))
+                for name, content in before.items():
+                    (self.out / name).write_bytes(content)
+
+    def test_the_sides_of_a_relation(self) -> None:
+        for rule, right in (({"from": "ANY", "to": ["risk"]}, True), ({"from": ["risk"], "to": "ANY"}, False),
+                            ("ANY", True), ("SAME_TYPE", False), (None, False)):
+            self.assertIs(validate._relation_fits(rule, "test", "risk"), right)
+
+    def test_a_reference_that_names_no_record_and_a_fault(self) -> None:
+        """The edge with the lost end has one finding, and each other fault has its own."""
+        place = self.record("data/requirements/FR-002.md", "lifecycle_status", SECRET)
+        lost = self.line(self.add_edge("requirements/FR-404", "requirements/FR-001", "tests"))
+        self.check(1, f"data/trace-edges.md, line {lost}: table trace_edges, column from_id: the link has no file",
+                   f"{place}: {self.ALLOWED}", validate._NOT_COMPARED)
+
+    def test_a_check_that_stops_keeps_the_faults(self) -> None:
+        place = self.record("data/requirements/FR-002.md", "lifecycle_status", SECRET)
+        with mock.patch.object(export, "expected_files", side_effect=export.Refused("no")):
+            self.check(2, f"{place}: {self.ALLOWED}", "the check could not run: no")
+
+    def test_a_store_gives_no_such_finding(self) -> None:
+        self.record("data/requirements/FR-002.md", "lifecycle_status", SECRET)
+        report = validate.validate(self.out, PACKAGES["full"], product.pages_for)
+        self.assertEqual(report.findings, ["data/requirements/FR-002.md: table requirements, id FR-002,"
+                                           " column lifecycle_status: the value differs from the store"])
+
+    def test_the_patterns_are_those_of_sqlite(self) -> None:
+        connection = sqlite3.connect(":memory:")
+        self.addCleanup(connection.close)
+        rules = facts.rules()
+        patterns = {"a?c", "[^a-c]x", "*", "a*c*", *(item for found in rules["id_patterns"].values() for item in found),
+                    *(item for found in rules["allowed_patterns"].values() for more in found.values()
+                      for item in more)}
+        for pattern in patterns:
+            for text in ("", "abc", "ABC", "dx", "ax", "a\nc", "FR-1", "FR-1x", "FR-x", "fr-1", "NFR-12", "ADR-0001",
+                         "ADR-00012", "stage:", "stage:3", "stagex", "SL-1\n"):
+                answer = connection.execute("SELECT ? GLOB ?", (text, pattern)).fetchone()[0]
+                self.assertEqual(validate._fits(text, [pattern]), bool(answer), (text, pattern))
 
 
 class StoppedTest(FolderCase):

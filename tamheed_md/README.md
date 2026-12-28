@@ -11,7 +11,7 @@ The tool is not part of the plugin. It reads a store and never writes one. No fi
 
 ```bash
 python tamheed_md export <package-dir> <out-dir>      # write the store into a new folder
-python tamheed_md validate <out-dir> <package-dir>    # compare a folder with its store
+python tamheed_md validate <out-dir> [<package-dir>]  # compare a folder with its store, or with its own records
 python tamheed_md rebuild <out-dir>                   # write the derived text of a folder again
 python tamheed_md init <out-dir> --name <name> --title <title> --profile <profile>
 ```
@@ -19,7 +19,7 @@ python tamheed_md init <out-dir> --name <name> --title <title> --profile <profil
 | Command | What it does | Exit code |
 |---|---|---|
 | `export` | Writes the folder. The target must be absent or empty. | 0, or 2 for a refusal |
-| `validate` | Compares the records and the built text of the folder with the store. Each finding names a file, and never a value. With the folder alone, `validate <out-dir>`, it compares the folder with its own records: use that after an edit by hand. | 0 clean, 1 differences, 2 when the check did not run |
+| `validate` | Compares the records and the built text of the folder with the store. Each finding names a file, and never a value. With the folder alone, `validate <out-dir>`, it compares the folder with its own records and tests the rules of `reference/rules.json`. Use that after an edit by hand. It does not test a rule that needs the state before the edit, such as a record that must not change after its approval. | 0 clean, 1 differences, 2 when the check did not run |
 | `rebuild` | Reads the records of an exported folder and writes each file as a fresh export of those records writes it. It needs no store. It writes only a file that differs, and nothing when a file is not in the format. After a release of the plugin, it also brings an edited folder to the new version, when the tables have the same columns. | 0, or 2 for a refusal |
 | `init` | Writes the export of a new and empty package. | 0, or 2 for a refusal |
 

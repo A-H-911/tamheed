@@ -829,8 +829,9 @@ More rules for the table above:
 - **No link is followed.** An export holds no symbolic link and no junction, and a store
   holds none. `is_link(path)` of `tamheed_md/__init__.py` tells if a path is itself one,
   wherever it leads. `mdparse` raises `Malformed` for a link below the folder, line 1, with
-  the word `place`, before it reads it or lists it. `validate` gives the code 1 and one
-  finding for each link, and reads none. `source.read` refuses a store whose `data` folder
+  the word `place`, before it reads it or lists it. With a store, `validate` gives the code
+  1 and one finding for each link, and reads none. With a folder alone it gives the code 2,
+  as `rebuild` does. `source.read` refuses a store whose `data` folder
   or one of whose files is a link: `WrongShape`. `export` refuses a target that is a link.
   The folder that the caller names can itself be reached through a link.
 - A module asks `is_link` for each folder that it enters, and for each file. For a file,
@@ -861,7 +862,8 @@ More rules for the table above:
   `[A-Za-z0-9_-][A-Za-z0-9._-]*`. No part ends with a dot: Windows removes such a dot, and
   the page would land in another folder. The first part is not `data` or `reference`.
 - `validate` compares the rows and the built blocks of `data/`, and not the bytes. So a
-  folder with other padding or more empty lines is clean. It compares each other file with a
+  folder with other padding or more empty lines is clean. A folder with the rows of the edge
+  table in another order is clean too. `rebuild` writes each of them in the one written form. It compares each other file with a
   fresh export, after it reads each carriage return and newline as one newline.
 - A finding of `validate` is one line of printable ASCII. It names the file, the table, the
   key of the row and the column. It holds no value of a column outside the key. The key of
@@ -886,11 +888,40 @@ More rules for the table above:
   then, because the check has no snapshot.
 - With a folder of other versions and a file that is not in the format, the code is 2, as
   it is with a store.
+- **The fixed rules** (the operator's ruling of 2026-12-29). With a folder alone, no store
+  refuses a wrong value. So `validate` also tests the rules that `reference/rules.json`
+  holds, on each record. Each fault is a finding with its file, table, id and column:
+  - A value that is not in `allowed_values` of its column, and that fits no pattern of
+    `allowed_patterns` of it: `... column <column>: the value is not one that the schema allows`.
+  - An empty cell in a column with `notnull` or `pk`: `... column <column>: the column must have a value`.
+  - An id that fits no pattern of `id_patterns` of its table: `... column id: the id does not fit a pattern of its family`.
+  - An edge whose relation is no key of `relations`, or whose two ends are not of the
+    families that the relation allows:
+    `data/trace-edges.md, line <n>: table trace_edges, column relation: the relation does not fit its two ends`.
+  A pattern is a GLOB pattern of SQLite: `*`, `?` and a set in `[ ]`, with `^` for "not".
+  The match looks at the letter case. These findings come with the other findings, and the
+  folder is still compared.
+- **The limits of a clean result.** One kind of rule needs the state before the write. It
+  is no part of this check. Two such rules: a record must not change after its approval,
+  and a status takes only a legal step. The gates and the readiness are no part of it too. A
+  builder tests those by the guide. Some rules of the schema are no part of it too,
+  because `reference/rules.json` does not hold them. One is a rule over two columns. One
+  is an empty text where the schema asks for a text. One is a name that must be a type of
+  the registry. The pattern of an id is the pattern of the schema, so `FR-1x` fits `FR-[0-9]*`.
+- With a folder alone and the code 0, the command line says what the check covers. Its last
+  line is then:
+  `clean: the format, the built text and the rules of reference/rules.json. The guide has the other rules`
+- The fixed rules come from `facts.rules()` of this build. The check of the versions has
+  shown before that the folder is of this build. An edge is tested by its relation and its
+  two ends only, so one wrong relation gives one finding.
 - With a folder alone, `reference/manifest.json` is not compared. A builder does not
   change that file, so its counts are old after each new record. When it differs from a
   fresh export, `validate` gives a note and no finding:
   `reference/manifest.json: older than the folder, and rebuild writes it again`. `validate` imports `rebuild` inside that call, because `rebuild` imports
   `validate`.
+- `render` refuses a snapshot in which two families hold one id: a link to that id would
+  have two targets. It raises `ValueError`, and the text names the id and the two tables. So
+  `rebuild` refuses such a folder, and `validate` with a folder alone gives the code 2.
 - `rebuild.folder_snapshot` raises `export.Refused` for each refusal of section 15 that is
   no fault of a record file. It lets a `mdparse.Malformed` pass, so that the caller chooses
   its line.
@@ -999,7 +1030,7 @@ result is the same in Reading view and in Live Preview.
 | A stored text with an open `<pre>` before a later block | Obsidian does not index the heading of the later block. Its link opens the page at the top. | Accepted as a limit. |
 | A link to a heading that the page does not have | The page stays where it is. Obsidian counts no unresolved link. | none |
 | `$$` or `%%` in a table cell | An unclosed one hides nothing after the cell. A closed pair shows as math, or hides its words. | `preview` writes a space for each run of `%%` and of `$$`. |
-| A link of a page to itself | It is in the link cache and in the data of the graph. The graph draws no line and no arrow for it, and the backlinks do not list the page. | The cell is a link. |
+| A link of a page to itself | It is in the link cache and in the data of the graph. The graph draws no line and no arrow for it, and the backlinks do not list the page. The weight of the dot of that page is 2 more, so the dot is larger. In one field store 3,620 of 3,837 dots have such a link, and the links between two files are the same 4,472 as before. | Accepted with the link. The cell is a link by the operator's ruling. |
 | A stored heading of level 1 or 2 inside a text | It ends the section `Long texts` in the outline and when the section is folded. | Accepted as a limit. |
 | The anchor in another viewer | A viewer that wants a web slug does not find the heading. | The format follows Obsidian. |
 
@@ -1025,8 +1056,8 @@ export stays one way: no command writes a folder into a store.
 | When it refuses | The target is absent or is no folder. The folder is not in the format. The folder holds a symbolic link or a junction. The folder has another format number: `versions.tool` of `reference/rules.json` is not `TOOL_VERSION`. The shape of the data differs (see below). `reference/manifest.json` is absent, is no JSON, or has another shape than section 10 gives. One of these four files is absent: `data/package.md`, `data/registry.md`, `data/omissions.md`, `data/trace-edges.md`. The reader takes an absent one as a table with no row, and `rebuild` must not hide that loss. A folder stands where the export has a file, or a file where it has a folder. A text of the folder has no UTF-8 form. |
 | A refusal | It builds each file in memory before it writes one. So a refusal writes nothing. The code is 2, and `reason` holds one line. |
 | What it writes | Each file of `expected_files(snapshot, rules, pages_for)` whose bytes differ from the file of the folder, and each such file that the folder lacks. It writes a temporary file beside the file and replaces the file with it in one step. |
-| What it does not write | A file that the export does not have stays, and a note names it. It writes into no folder whose name starts with a dot. |
-| `reference/manifest.json` | Its counts are written again from the records. Its `left_out` stays, with one exception. An item with a column names a cell. A person can replace the left-out reference by hand. Then the cell holds an entity of the folder, or it is empty, or its row is gone. `rebuild` then removes the item and gives a note: `reference/manifest.json: the left-out item <table> <key> <column> no longer applies, and rebuild removes it`. |
+| What it does not write | A file that the export does not have stays, and a note names it. It writes into no folder whose name starts with a dot. A name of the folder can differ from a name of the export only in letter case. That is a refusal, because on Windows the two are one file. The reason names it. |
+| `reference/manifest.json` | Its counts are written again from the records. Its `left_out` stays, with one exception. An item with a column names a cell, and it applies only while that cell has the words `(left out)`. A person can replace the left-out reference by hand. The cell is then a link, or it is empty, or its row is gone. `rebuild` then removes the item and gives a note: `reference/manifest.json: the left-out item <table> <key> <column> no longer applies, and rebuild removes it`. An item with no column must be of the table of the standup reports or of `trace_edges`. Each other one is another shape of the manifest. |
 | The promise | After `rebuild`, each file of the export equals a fresh export of the records of the folder, byte for byte. A second `rebuild` writes no file. The spacing that a person gave a record is replaced by the one written form. |
 | The codes | 0 when it wrote, and when it had no file to write. 2 for a refusal and for a fault of the tool. |
 
@@ -1055,6 +1086,8 @@ More rules for `rebuild`:
   then new and some are old. A second run writes the rest.
 - With no `pages_for`, each guide page of the folder is a file that the export does not
   have: it stays, with its note. The command line passes `product.pages_for`.
+- The work on `left_out` grows with the count of its items, and not with the square of it.
+- A note or a reason shows 80 characters of a name from the folder at most.
 
 The command line prints each note, and then one line: `rebuilt: <n> files`, or
 `rebuilt: no file differs`. For a refusal it prints `refused: <reason>`.

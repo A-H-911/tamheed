@@ -23,10 +23,10 @@ print(f"reference {len(mine)} files, writer {len(theirs)} files, in one only: {l
       f" bytes differ: {len(differ)}", dict(by_folder.most_common(6)))
 forms = collections.Counter()
 for text in (b.decode("utf-8") for b in mine.values()):
-    forms["(long) cells"] += text.count("| (long) |")
+    forms["cells that are a link to a text"] += text.count("\u2026](")  # format 2: a preview ends with this
     forms["(fenced) cells"] += text.count("| (fenced) |")
     forms["(fields) cells"] += text.count("| (fields) |")
-    forms["previews in family tables"] += text.count("[(long) ")
+    forms["cells with the old word (long)"] += text.count("| (long) |")
     forms["json fences"] += text.count("\n```json\n") + text.count("\n````json\n")
     forms["text fences"] += text.count("\n```text\n") + text.count("\n````text\n")
 print("shapes that this store exercises:", dict(forms))

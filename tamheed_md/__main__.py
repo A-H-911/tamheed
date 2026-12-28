@@ -24,7 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tamheed_md import export, one_line, product, rebuild, validate  # noqa: E402
 
 _RESULT = {0: "clean", 1: "the folder differs from the store", 2: "the check did not run"}
-_ALONE = "the folder differs from its own records"
+# With a folder alone, the last line says what the check tested, and what it did not.
+_ALONE = {0: "clean: the format, the built text and the rules of reference/rules.json. The guide has the other rules",
+          1: "the folder differs from its own records", 2: _RESULT[2]}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -35,8 +37,7 @@ def main(argv: list[str] | None = None) -> int:
             report = validate.validate(args.out_dir, args.package_dir, product.pages_for)
             for line in (*report.findings, *report.notes):
                 _say(line, sys.stdout)
-            alone = args.package_dir is None and report.code == 1
-            _say(_ALONE if alone else _RESULT[report.code], sys.stdout)
+            _say((_ALONE if args.package_dir is None else _RESULT)[report.code], sys.stdout)
             return report.code
         if args.command == "rebuild":
             result = rebuild.rebuild(args.out_dir, product.pages_for)

@@ -8,11 +8,12 @@ from __future__ import annotations
 import json
 import os
 import posixpath
+from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 from typing import Iterator, NamedTuple
 
 from tamheed_md import (MARK, Block, Files, Row, Snapshot, Tables, export, facts, file_name, is_link, mdparse,
-                        name_text, one_line, preview_fits)
+                        name_text, one_line, preview_fits, target_name)
 
 _RULES = "reference/rules.json"
 _MANIFEST = "reference/manifest.json"
@@ -84,15 +85,17 @@ def _validate_alone(root: Path, pages_for: export.PagesFor | None) -> Report:
 
     notes: list[str] = []
     try:
+        rules = facts.rules()
         try:
             snapshot, notes = rebuild.folder_snapshot(root)
         except mdparse.Malformed as error:
-            _check_versions(root, facts.rules())
+            _check_versions(root, rules)
             return Report(1, [one_line(line) for line in _malformed(error)], [*map(one_line, walk(root).notes)])
-        _check_versions(root, facts.rules())
-        lost = [*map(one_line, _lost_references(root, snapshot, facts.rules()))]
+        _check_versions(root, rules)
+        lost = [*map(one_line, _lost_references(root, snapshot, rules))]
+        faults = [*map(one_line, (*_faults(snapshot.tables, rules), *_edge_faults(root, snapshot.tables, rules)))]
         if lost:  # the writer refuses such records, so there is no fresh export
-            return Report(1, [*lost, _NOT_COMPARED], notes)
+            return Report(1, [*lost, *faults, _NOT_COMPARED], notes)
         report = validate_snapshot(root, snapshot, pages_for)
     except UnicodeEncodeError:
         return Report(2, [_stop_line(_Stopped("a text of the folder has no UTF-8 form"))], notes)
@@ -101,7 +104,8 @@ def _validate_alone(root: Path, pages_for: export.PagesFor | None) -> Report:
     findings = [finding for finding in report.findings if finding != f"{_MANIFEST}: {_DIFFERS}"]
     if len(findings) < len(report.findings):
         report.notes.append(f"{_MANIFEST}: older than the folder, and rebuild writes it again")
-    code = report.code if findings else 0  # a check that stopped has the line of its reason
+    findings = [*faults, *findings]
+    code = max(report.code, 1) if findings else 0  # a check that stopped has the line of its reason
     # The two lists hold the same note for a folder that is not checked.
     return Report(code, findings, [*dict.fromkeys((*notes, *report.notes))])
 
@@ -230,8 +234,7 @@ def _rows(found: Tables, stored: Tables, rules: dict) -> Iterator[str]:
         keys = [column["name"] for column in columns if column["pk"]]
         mine, theirs = _by_key(found.get(table, []), keys), _by_key(stored[table], keys)
         for key in sorted(mine.keys() | theirs.keys()):
-            name = " ".join(map(_key_name, key))
-            place = f"{_RECORD_FILES.get(table, f'data/{table}/{name}.md')}: table {table}, id {name}"
+            place = _place(table, key)
             if key not in theirs:
                 yield f"{place}: a row that the store does not hold"
             elif key not in mine:
@@ -240,6 +243,12 @@ def _rows(found: Tables, stored: Tables, rules: dict) -> Iterator[str]:
                 yield from (f"{place}, column {column['name']}: the value differs from the store"
                             for column in columns
                             if mine[key].get(column["name"]) != theirs[key][column["name"]])
+
+
+def _place(table: str, key: tuple[str, ...]) -> str:
+    """Give the start of a finding for a row: its file, its table and its id."""
+    name = " ".join(map(_key_name, key))
+    return f"{_RECORD_FILES.get(table, f'data/{table}/{name}.md')}: table {table}, id {name}"
 
 
 def _by_key(rows: list[Row], keys: list[str]) -> dict[tuple[str, ...], Row]:
@@ -252,6 +261,61 @@ def _key_name(text: str) -> str:
         return file_name(text)
     except UnicodeEncodeError:
         return ascii(text)[1:-1]
+
+
+# --------------------------------------------------------------------------- the fixed rules
+
+def _faults(tables: Tables, rules: dict) -> Iterator[str]:
+    """Give each value that the schema refuses. The edges have a rule of their own."""
+    for table, columns in rules["columns"].items():
+        if table == _EDGES:
+            continue
+        for key, row in _by_key(tables[table], [column["name"] for column in columns if column["pk"]]).items():
+            for column in columns:
+                fault = _fault(table, column, row[column["name"]], rules)
+                if fault:
+                    yield f"{_place(table, key)}, column {column['name']}: {fault}"
+
+
+def _fault(table: str, column: dict, value: None | str | int, rules: dict) -> str:
+    """Give the words for a value that the schema refuses in this column, or the empty text."""
+    name = column["name"]
+    if value is None:
+        return "the column must have a value" if column["notnull"] or column["pk"] else ""
+    allowed = rules["allowed_values"].get(table, {}).get(name)
+    if allowed and value not in allowed and not _fits(value, rules["allowed_patterns"].get(table, {}).get(name, [])):
+        return "the value is not one that the schema allows"
+    if name == "id" and table in rules["id_patterns"] and not _fits(value, rules["id_patterns"][table]):
+        return "the id does not fit a pattern of its family"
+    return ""
+
+
+def _fits(value: str | int, patterns: list[str]) -> bool:
+    """Tell if a value fits one GLOB pattern of SQLite. The patterns are those of this build."""
+    # The one difference in use between the two languages is the character for "not" in a set.
+    return any(fnmatchcase(str(value), pattern.replace("[^", "[!")) for pattern in patterns)
+
+
+def _edge_faults(root: Path, tables: Tables, rules: dict) -> Iterator[str]:
+    """Give each edge whose relation the engine refuses for its two ends."""
+    types = {row["id"]: family["type"] for family in rules["families"] for row in tables[family["table"]]}
+    name = _RECORD_FILES[_EDGES]
+    for line, (*ends, relation) in _first_table(_lines((root / name).read_bytes()).decode("utf-8")):
+        start, end = (types.get(_linked_id(cell)) for cell in ends)
+        # An end that names no record has a finding of its own.
+        if start and end and not _relation_fits(rules["relations"].get(relation), start, end):
+            yield f"{name}, line {line}: table {_EDGES}, column relation: the relation does not fit its two ends"
+
+
+def _relation_fits(rule: None | str | dict, start: str, end: str) -> bool:
+    if isinstance(rule, dict):
+        return all(rule[side] == "ANY" or kind in rule[side] for side, kind in (("from", start), ("to", end)))
+    return rule == "ANY" or (rule == "SAME_TYPE" and start == end)
+
+
+def _linked_id(cell: str) -> str:
+    """Give the id that a link names. The reader has accepted the link."""
+    return name_text(target_name(posixpath.basename(cell[cell.rfind("](") + 2:-len(".md)")])))
 
 
 # --------------------------------------------------------------------------- the built text

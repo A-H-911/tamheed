@@ -65,7 +65,13 @@ table of a record for each long value. Plan section 11.24 has the whole story. I
   two files are the same in both formats (19,542), and each of the 11,160 links of a cell
   lands on its text.
 - **The trial ran on format 1.** For format 2 a sub-agent with file tools only made three
-  edits by the guide. Its rows equal the engine's, and its built text is right.
+  edits by the guide, and two scanned headless jobs made four more (1.50 USD). In each, the
+  rows equal the engine's and the built text is right.
+- **An independent review of the new code** found 1 HIGH, 2 MEDIUM and 2 LOW faults. Each is
+  fixed. The worst one: with one id in two families, `rebuild` wrote links to the wrong
+  family. `render` now refuses such a folder.
+- **A clean `validate` of a folder alone** covers the format, the built text and the rules
+  of `reference/rules.json`. It does not cover a rule that needs the state before a write.
 
 ## What stays open
 
